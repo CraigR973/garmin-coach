@@ -22,6 +22,8 @@ service's own configuration and nothing in the repository overrides them.
   in-process scheduler), the `/data/backups` volume mount and its Railway domain.
 - No standalone `weekly-review` or `trend-narratives` resource. Do not recreate them.
 - Every variable is `preserve()`: the value stays in Railway and none is in git.
+  A variable set in the console and missing here is deleted by the next apply, so
+  add its `preserve()` line when the variable is added (Decision #515).
 
 ## Before you plan or apply
 

@@ -114,6 +114,21 @@ def test_a_missing_proof_and_a_missing_backup_say_so() -> None:
     assert subject.endswith("2 things to look at")
 
 
+def test_a_proof_carried_while_github_was_unreadable_says_so() -> None:
+    """Decision #515: relying on the last verified proof is visible, not silent."""
+    data = _healthy()
+    data.latest["backup-drill"] = _run(
+        "backup-drill", proof_age_seconds=3 * 86400, carried_forward=1
+    )
+    subject, body = compose(data)
+    assert (
+        "- Offsite restore proof: 3 days old (limit 8), relied on while GitHub could not be read."
+        in body
+    )
+    # The proof still counts, so a carried read alone is not something to look at.
+    assert subject == "[Garmin Coach] Weekly digest: all clear"
+
+
 @pytest.mark.asyncio
 async def test_the_job_skips_without_the_email_route(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "alert_email_relay_url", "")

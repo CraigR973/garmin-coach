@@ -178,7 +178,11 @@ def compose(data: DigestData) -> tuple[str, str]:
         lines.append("- Offsite restore proof: not confirmed this week.")
         attention.append("restore proof")
     else:
-        lines.append(f"- Offsite restore proof: {proof_age // 86400} days old (limit 8).")
+        carried = drill.counters.get("carried_forward")
+        lines.append(
+            f"- Offsite restore proof: {proof_age // 86400} days old (limit 8)"
+            + (", relied on while GitHub could not be read." if carried else ".")
+        )
 
     lines += ["", "DATABASE"]
     egress = data.latest.get("egress-budget")
