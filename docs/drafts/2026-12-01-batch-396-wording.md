@@ -1,4 +1,8 @@
-# Batch 396 — the app's own parts of the brief (for Craig's sign-off)
+# Batch 396 — the app's own parts of the brief (signed off by Craig, 1 Dec)
+
+**Signed off as written on 1 Dec** ("Yes, sign off"), after a before-and-after on real mornings.
+Removing REM's age band from the metrics table (Home and the brief) was asked with it and not
+answered, so the table keeps it.
 
 The daily reviewer's first findings were figures and reasons the brief got wrong although the
 app held the right ones. The app now writes those parts itself, so the model cannot. Every
