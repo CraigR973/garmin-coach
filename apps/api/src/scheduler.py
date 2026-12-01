@@ -89,7 +89,12 @@ from src.services.admin_alerts import (
 from src.services.anthropic_text import USAGE_COUNTERS, AnthropicApiError, add_usage
 from src.services.backup import FULL_BACKUP_WEEKDAY, create_backup
 from src.services.backup_offsite import export_backup_pair
-from src.services.backup_proof import check_offsite_proof
+from src.services.backup_proof import (
+    TRANSIENT_READ_FAILURES,
+    ProofUnreadableError,
+    carried_proof,
+    check_offsite_proof,
+)
 from src.services.conversation_learning import ConversationLearningService
 from src.services.dreo_fan import (
     DreoCredentials,
@@ -671,13 +676,44 @@ async def run_workout_proposal_expiry() -> JobResult:
 
 
 async def run_backup_restore_drill() -> JobResult:
-    """Daily check of the actual off-platform weekly proof, never a local plaintext restore."""
+    """Daily check of the actual off-platform weekly proof, never a local plaintext restore.
+
+    Decision #515: when GitHub cannot be read, the last proof this drill verified still
+    counts until it is eight days old. A transient cause is only logged; one that needs a
+    person (a rejected token, a missing workflow) also emails Craig. A proof GitHub can
+    show us to be missing, failed or stale is a verified answer and still fails.
+    """
     try:
         return JobResult.succeeded(**await check_offsite_proof())
+    except ProofUnreadableError as exc:
+        reason = f"offsite_proof_{exc.reason}"
+        carried = await _carried_backup_proof()
+        if carried is None:
+            _log_backup_operator_alert("backup_restore_drill_failed", reason)
+            return JobResult.failed("backup_restore_drill_failed")
+        log.warning(
+            "backup restore proof carried",
+            reason=exc.reason,
+            proof_age_seconds=carried["proof_age_seconds"],
+        )
+        if exc.reason not in TRANSIENT_READ_FAILURES:
+            _log_backup_operator_alert("backup_proof_unreadable", reason)
+        return JobResult.succeeded(**carried)
     except Exception:
         # Fixed reason only; no credential or third-party response body reaches logs.
         _log_backup_operator_alert("backup_restore_drill_failed", "offsite_proof_unavailable")
         return JobResult.failed("backup_restore_drill_failed")
+
+
+async def _carried_backup_proof() -> dict[str, int] | None:
+    """The last verified proof while it counts; a database fault is not a pass."""
+    try:
+        async with AsyncSessionLocal() as session:
+            return await carried_proof(session, now=datetime.now(UTC))
+    except Exception:
+        # Fixed reason only; a database error can carry the connection string.
+        log.warning("backup restore proof carry failed")
+        return None
 
 
 def _log_backup_operator_alert(kind: str, reason: str) -> None:
@@ -708,6 +744,7 @@ def _log_backup_operator_alert(kind: str, reason: str) -> None:
 _BACKUP_EMAIL_SUBJECTS: dict[str, str] = {
     "backup_failed": "Last night's backup failed",
     "backup_restore_drill_failed": "The offsite restore proof is missing or failed",
+    "backup_proof_unreadable": "The backup check cannot read GitHub; its last proof still counts",
 }
 
 

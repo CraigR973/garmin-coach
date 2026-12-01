@@ -273,6 +273,9 @@ class Settings(BaseSettings):
     backup_b2_bucket_id: str = ""
     backup_b2_key_id: str = ""
     backup_b2_application_key: str = ""
+    # Decision #515: the daily drill reads GitHub's public API. Anonymous reads share 60 an
+    # hour per IP, and Railway's IP is shared; a read-only token raises that to 5,000.
+    backup_proof_github_token: str = ""
 
     # Batch 247.2. `activity_timeseries` retention deletes per-second samples for
     # activities older than 90 days — measured 466,449 rows on 2026-09-02 — from a

@@ -58,6 +58,10 @@ Three rules:
   `railway config plan` and `railway config apply`. The file manages the whole
   project, and a whole-project apply can delete a resource it omits; the plan's
   "to destroy" count must be 0.
+- Adding a variable in the Railway console? Add its name to the `api` service's
+  `env` in `.railway/railway.ts` as `preserve()` in the same change. A variable the
+  file omits is **deleted by the next apply** (1 Dec 2026: four were missing, so a
+  plan showed 4 to destroy). Declaring one before it exists is harmless.
 - Planning needs Node 22.6+ and the SDK pinned in `.railway/package.json`
   (`npm ci --prefix .railway`). See `.railway/README.md`.
 - Every plan shows one change on `api` (`restartPolicyType` and
