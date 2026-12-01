@@ -67,6 +67,11 @@ from src.services.post_workout_analysis import (
     _utcnow,
 )
 from src.services.prompt_metadata import prompt_system_hash
+from src.services.session_clock import (
+    session_prompt_view,
+    walk_session_time,
+    with_local_times,
+)
 
 PROMPT_VERSION = "post-walk-analysis-v6-2026-08-15"
 ANALYSIS_TYPE = "post_walk"
@@ -166,11 +171,15 @@ def active_recovery_walk_context(
     ]
     total_distance_m = sum(activity.distance_m or 0.0 for activity in walks)
     total_duration_min = sum(_minutes(activity.duration_sec) or 0 for activity in walks)
+    # Batch 396: the minutes above are recorded ones, which include standing still.
+    moving = [_minutes(activity.moving_duration_sec) for activity in walks]
+    total_moving_min = sum(minutes or 0 for minutes in moving) if None not in moving else None
     return {
         "windowDays": window_days,
         "deliberateWalkCount": len(walks),
         "totalDistanceM": round(total_distance_m, 1),
         "totalDurationMin": total_duration_min,
+        "totalMovingMin": total_moving_min,
         "advisoryOnly": True,
     }
 
@@ -293,7 +302,10 @@ class PostWalkAnalysisService(PostActivityReadRunner[WalkAnalysisResult]):
                 "analysisRules": _analysis_rules(knowledge_base),
                 "learnedContext": learned_context_packet(knowledge_base),
             },
-            "activity": _walk_activity_packet(activity),
+            "activity": with_local_times(_walk_activity_packet(activity), player.timezone),
+            # Batch 396: each part of the walk's time by name, so a read never has to guess
+            # which of Garmin's three durations was moving, stopped or paused.
+            "sessionTime": walk_session_time(activity, player.timezone),
             "heartRateReview": {
                 "restingHeartRateBpm": daily_metric.resting_heart_rate_bpm
                 if daily_metric
@@ -492,7 +504,7 @@ def build_walk_user_prompt(context_packet: Mapping[str, Any]) -> str:
     return (
         "Generate the post-walk CheckMark analysis from this context packet.\n\n"
         "Context packet JSON:\n"
-        f"{json.dumps(context_packet, ensure_ascii=True, sort_keys=True, default=str)}"
+        f"{json.dumps(session_prompt_view(context_packet), sort_keys=True, default=str)}"
     )
 
 

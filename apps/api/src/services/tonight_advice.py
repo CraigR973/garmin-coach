@@ -32,6 +32,18 @@ ADVICE_SLEEP: Final = "sleep_window"
 ADVICE_LOAD: Final = "load_refuel"
 ADVICE_FEEL: Final = "easy_evening"
 
+#: Batch 396: what "Your heart readings are down" meant, from the signals that were off. The
+#: phrase reached the brief's model, which on 29 and 30 Nov 2026 told him about "heart-rate
+#: readings" that were low and a "heart-rate recovery signal", a different Garmin measure,
+#: on mornings his resting heart rate sat on his usual. Draft for Craig's sign-off
+#: (docs/drafts/2026-12-01-batch-396-wording.md).
+REASON_HRV_WEEK: Final = "Your 7-day HRV average is below your usual"
+REASON_HRV_NIGHT: Final = "Last night's HRV was below your usual"
+REASON_RESTING_HR: Final = "Your resting heart rate is above your usual"
+REASON_HRV_AND_RESTING_HR: Final = (
+    "Your HRV is below your usual and your resting heart rate is above it"
+)
+
 FOLLOWED: Final = "followed"
 NOT_FOLLOWED: Final = "not_followed"
 FOLLOW_ANSWERS: Final = (FOLLOWED, NOT_FOLLOWED)
@@ -120,24 +132,44 @@ def _mapping(value: Any) -> Mapping[str, Any]:
     return value if isinstance(value, Mapping) else {}
 
 
+def _heart_reason(domain: Mapping[str, Any]) -> str | None:
+    """Which of his heart readings was off, named as Home names it; ``None`` if none is said."""
+
+    off = {
+        str(signal.get("signal"))
+        for item in domain.get("signals") or []
+        if (signal := _mapping(item)).get("rating") in ("mild", "marked")
+    }
+    week = any(name.startswith("hrv_7_day") for name in off)
+    night = "hrv_overnight" in off
+    resting = any(name.startswith("resting_hr") for name in off)
+    if resting:
+        return REASON_HRV_AND_RESTING_HR if week or night else REASON_RESTING_HR
+    if week:
+        return REASON_HRV_WEEK
+    return REASON_HRV_NIGHT if night else None
+
+
 def tonight_advice(verdict: Mapping[str, Any]) -> TonightAdvice | None:
     """Tonight's advice for a graded morning, or ``None`` when nothing was off."""
 
     graded = _mapping(verdict.get("graded"))
-    ratings = {
-        str(item.get("domain")): str(item.get("rating"))
+    domains = {
+        str(item.get("domain")): item
         for item in graded.get("domains") or []
         if isinstance(item, Mapping)
     }
     for wanted in ("marked", "mild"):
         for domain, key in _DOMAIN_ADVICE:
-            if ratings.get(domain) == wanted:
+            rated = domains.get(domain, {})
+            if str(rated.get("rating")) == wanted:
                 words = ADVICE_WORDS[key]
+                named = _heart_reason(rated) if key == ADVICE_HRV else None
                 return TonightAdvice(
                     key=key,
                     domain=domain,
                     rating=wanted,
-                    reason=words["reason"],
+                    reason=named or words["reason"],
                     line=words["line"],
                     evidence=words["evidence"],
                 )

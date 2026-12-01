@@ -65,6 +65,7 @@ from src.services.ride_intervals import (
     segment_ride_intervals,
     summarize_execution,
 )
+from src.services.session_clock import session_prompt_view, with_local_times
 from src.services.workout_categories import DAY_CATEGORY_CYCLE, category_for_workout_type
 from src.services.workout_delivery import (
     DEFAULT_FTP_WATTS,
@@ -517,7 +518,7 @@ class PostWorkoutAnalysisService(PostActivityReadRunner[PostWorkoutAnalysisResul
                 "analysisRules": _analysis_rules(knowledge_base),
                 "learnedContext": learned_context_packet(knowledge_base),
             },
-            "activity": _activity_packet(activity),
+            "activity": with_local_times(_activity_packet(activity), player.timezone),
             "timeSeriesSummary": time_series_summary,
             "plannedWorkoutIr": planned_ir,
             "gradingTarget": grading_target.to_packet(),
@@ -845,7 +846,7 @@ def build_post_workout_user_prompt(context_packet: Mapping[str, Any]) -> str:
     return (
         "Generate the post-workout CheckMark analysis from this context packet.\n\n"
         "Context packet JSON:\n"
-        f"{json.dumps(context_packet, ensure_ascii=True, sort_keys=True, default=str)}"
+        f"{json.dumps(session_prompt_view(context_packet), sort_keys=True, default=str)}"
     )
 
 

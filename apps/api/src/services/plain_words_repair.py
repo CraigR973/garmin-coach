@@ -26,6 +26,7 @@ import re
 from collections.abc import Awaitable, Callable, Mapping
 from typing import TYPE_CHECKING, Any, Final
 
+from src.services.brief_app_sections import place_app_sections
 from src.services.coach_policy import STATISTICS_WORDING_LEAKS, statistics_wording_leaks
 from src.services.internal_words import internal_words
 from src.services.morning_output_contract import place_readiness_line, strip_readiness_line
@@ -314,6 +315,9 @@ async def repair_brief(
         )
     except Exception as exc:  # noqa: BLE001 - the original brief always stands
         return markdown, {**record, "outcome": OUTCOME_ERROR, "error": type(exc).__name__}
+    # Batch 396: the app's own sections go back first, so a repair that touched one is judged
+    # (and kept or not) on what he would read.
+    repaired = place_app_sections(packet, repaired) if repaired else repaired
     after = check_brief(packet, repaired)
     old_call, old_rest = _call_and_rest(markdown)
     new_call, new_rest = _call_and_rest(repaired)
@@ -345,10 +349,12 @@ async def finish_brief(
 
     Any copy of the app's readiness line is taken out first, so the repair never trims
     or moves it, then the one repair call (when there is a ``call``), then the line is
-    placed on the mornings it is due.
+    placed on the mornings it is due. Batch 396: the sections the app writes itself (the
+    metrics list, the call on a day with no session, the call's first line) are placed
+    before the repair, so it is never paid to mend words nobody will read.
     """
 
-    text = strip_readiness_line(packet, markdown)
+    text = place_app_sections(packet, strip_readiness_line(packet, markdown))
     repaired: dict[str, Any] = {"attempted": False}
     if call is not None:
         text, repaired = await repair_brief(packet, text, call=call)

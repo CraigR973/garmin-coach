@@ -19,6 +19,7 @@ running loop and returns.
 from __future__ import annotations
 
 import asyncio
+import re
 import uuid
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
@@ -82,6 +83,28 @@ DETAIL_FIELDS: Final = (
     "feedback_kind",
     "analysis_type",
 )
+#: Batch 396: the numbers that are not a figure of Mark's. Dates, his windows ("7-day"),
+#: training zones, the names of a measure or a field, versions, references and ids. Everything
+#: else with a digit in it is one, clock times included (when he went to bed is his).
+_NOT_FIGURES: Final = re.compile(
+    r"""
+      \b\d{4}-\d{2}-\d{2}\b
+    | \b\d{1,2}(?:\s*[–-]\s*\d{1,2})?\s+
+      (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b(?:\s+\d{4}\b)?
+    | \b\d{1,3}-(?:day|night|week|month)\b
+    | \b(?:Zone\s?|Z)[1-7]\b
+    | \bVO2(?:max)?\b | \bSpO2\b
+    | \bv\d{1,3}\b
+    | \b(?:Batch|Decision|PR|item)\s+\#?\d+(?:\.\d+)?\b
+    | \bHTTP\s+\d{3}\b
+    | \b(?=[0-9a-f-]*[a-f])[0-9a-f]{8}(?:-[0-9a-f]{4}){0,3}(?:-[0-9a-f]{12})?\b
+    | \b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b
+    | \b[a-z][a-z0-9]*(?:[A-Z][A-Za-z0-9]*)+\b
+    """,
+    re.VERBOSE,
+)
+_FIGURE: Final = re.compile(r"\d+(?:[.,:/]\d+)*")
+
 #: The reads the daily reviewer checks.
 REVIEWED_ANALYSIS_TYPES: Final = (
     "morning",
@@ -106,6 +129,17 @@ class TransitionError(ValueError):
 
 def _now() -> datetime:
     return datetime.now(UTC).replace(tzinfo=None)
+
+
+def figures_in(text: str) -> list[str]:
+    """The figures in a line that must carry none: every number but a date or a name.
+
+    An item's ``words`` is the only place for what Mark or the coach said and for his
+    figures. The rest is emailed to Craig (the Sunday digest) and may name a pull request in
+    a public repository, so it names the fault by field, surface and date.
+    """
+
+    return _FIGURE.findall(_NOT_FIGURES.sub(" ", text))
 
 
 def clean_detail(fields: Mapping[str, object] | None) -> dict[str, str]:

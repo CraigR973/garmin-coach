@@ -18,7 +18,7 @@ from datetime import UTC, datetime
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
@@ -66,6 +66,18 @@ def _envelope(data: Any) -> dict[str, Any]:
     }
 
 
+def _refuse_figures(where: str, text: str) -> None:
+    """Batch 396: two of the reviewer's first eight summaries carried health figures."""
+
+    found = items.figures_in(text)
+    if found:
+        raise ValueError(
+            f"{where} carries a figure ({', '.join(found)}). Figures and quotes belong in "
+            "words only; name the field, the surface and the date here instead, and write a "
+            "small count as a word."
+        )
+
+
 class ItemIn(BaseModel):
     source: Literal["review", "suggestion"]
     kind: str = Field(min_length=1, max_length=items.KIND_MAX)
@@ -75,6 +87,12 @@ class ItemIn(BaseModel):
     words: dict[str, str] | None = None
     sourceRefs: dict[str, str] = Field(default_factory=dict)
 
+    @field_validator("kind", "summary")
+    @classmethod
+    def _no_figures(cls, value: str, info: ValidationInfo) -> str:
+        _refuse_figures(str(info.field_name), value)
+        return value
+
     @field_validator("detail")
     @classmethod
     def _bounded_detail(
@@ -82,6 +100,10 @@ class ItemIn(BaseModel):
     ) -> dict[str, str | int | float | bool | None]:
         if len(value) > DETAIL_MAX_KEYS:
             raise ValueError("too many detail fields")
+        for name in items.DETAIL_FIELDS:
+            item = value.get(name)
+            if item is not None and not isinstance(item, bool):
+                _refuse_figures(f"detail.{name}", str(item))
         return value
 
 

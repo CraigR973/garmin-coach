@@ -34,7 +34,9 @@ The checks (318.3):
   never bare words, because "miss" and "gate" are ordinary English;
 * ``internal_words``: the app's own words for what it was given — "packet", a field name, a
   raw source label, an ``r=`` figure (Batch 382: the 7 Nov brief said "the packet only gives
-  me today's planned sessions"; ``services.internal_words`` holds the rule).
+  me today's planned sessions"; ``services.internal_words`` holds the rule);
+* ``stage_age_band``: a sleep stage set against an age band (Batch 396: 369.3 forbids it, and
+  nothing looked; 14 of 21 briefs from 11 Nov to 1 Dec 2026 did it).
 
 Pure: no database, no model call. The brief's eval (``services.brief_eval``) scores its
 recorded answers with the same function.
@@ -48,6 +50,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final
 
+from src.services.brief_app_sections import is_app_call
 from src.services.coach_policy import statistics_wording_leaks
 from src.services.internal_words import internal_words
 from src.services.morning_output_contract import CALL_SECTION_MAX_WORDS, TODAYS_CALL_HEADING
@@ -63,6 +66,7 @@ MISS_ENGINE_WORDS: Final = "engine_words"
 MISS_CALL_SHAPE: Final = "call_shape"
 MISS_INTERNAL_WORDS: Final = "internal_words"
 MISS_CALL_SENTENCE: Final = "call_sentence"
+MISS_STAGE_AGE_BAND: Final = "stage_age_band"
 MISSES: Final = (
     MISS_CALL_NOT_FIRST,
     MISS_CALL_OPENING,
@@ -75,6 +79,7 @@ MISSES: Final = (
     MISS_CALL_SHAPE,
     MISS_INTERNAL_WORDS,
     MISS_CALL_SENTENCE,
+    MISS_STAGE_AGE_BAND,
 )
 
 _HEADING = re.compile(r"^\s{0,3}#{1,6}\s+(?P<heading>.+?)\s*#*\s*$", re.MULTILINE)
@@ -114,6 +119,20 @@ _APP_PHRASE_PATTERNS: Final = (
     r"\btargets-held\b",
 )
 _APP_PHRASES = re.compile("|".join(_APP_PHRASE_PATTERNS), re.IGNORECASE)
+#: Batch 396: the words an age band is given in, and the stages it may not be given for. "Age"
+#: on its own is neither: "age-adjusted sleep score" is the app's own name for a figure. The
+#: first set is only ever said of a band, so a stage anywhere in the same paragraph or bullet
+#: is enough ("REM was 10%. That's below the healthy range…"); "for your age" is said of his
+#: VO2max and resting heart rate too, so it needs the stage in its own sentence.
+_AGE_BAND = re.compile(r"\bage[- ](?:band|norm)s?\b|\bhealthy range\b", re.IGNORECASE)
+_FOR_HIS_AGE = re.compile(
+    r"\b(?:for|against|at)\s+(?:your|his|someone\s+your)\s+(?:age|years)\b", re.IGNORECASE
+)
+_SLEEP_STAGE = re.compile(
+    r"\bREM\b|\b(?:deep|light)\s+sleep\b|\bawake\b|\bsleep\s+stages?\b"
+    r"|\*\*(?:deep|light|awake)\b",
+    re.IGNORECASE,
+)
 _READINESS = re.compile(r"\breadiness\b", re.IGNORECASE)
 _SIX_WEEKS = re.compile(r"\b(?:six|6)[- ]weeks?\b", re.IGNORECASE)
 _SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+")
@@ -211,6 +230,7 @@ class BriefCheck:
     missing_openings: tuple[str, ...] = ()
     internal_words: tuple[str, ...] = ()
     incomplete_call_sentence: str | None = None
+    stage_age_lines: tuple[str, ...] = ()
     details: Mapping[str, Any] = field(default_factory=dict)
 
     @property
@@ -229,6 +249,7 @@ class BriefCheck:
             "missingOpenings": list(self.missing_openings),
             "internalWords": list(self.internal_words),
             "incompleteCallSentence": self.incomplete_call_sentence,
+            "stageAgeLines": list(self.stage_age_lines),
         }
 
 
@@ -295,6 +316,24 @@ def _morning_prompt_text() -> str:
     return morning_analysis.SYSTEM_PROMPT
 
 
+def _stage_age_lines(markdown: str) -> tuple[str, ...]:
+    """The lines that set a sleep stage against an age band (Batch 396).
+
+    369.3: in the daily brief a stage is judged against his own usual range only.
+    """
+
+    found: list[str] = []
+    for line in markdown.splitlines():
+        if not _SLEEP_STAGE.search(line):
+            continue
+        if _AGE_BAND.search(line) or any(
+            _FOR_HIS_AGE.search(sentence) and _SLEEP_STAGE.search(sentence)
+            for sentence in _SENTENCE_BREAK.split(line)
+        ):
+            found.append(" ".join(line.split()))
+    return tuple(found)
+
+
 def _restates_readiness_trend(call: str, packet: Mapping[str, Any]) -> bool:
     """Does the call say the six-week readiness trend itself (Batch 377.1)?
 
@@ -348,16 +387,19 @@ def check_brief(packet: Mapping[str, Any], markdown: str) -> BriefCheck:
             misses.append(MISS_CALL_OPENING)
         # Batch 377.1: every word under the call's heading counts, as Mark reads it there.
         call_words = len(re.findall(r"\S+", call))
-        if call_words > CALL_SECTION_MAX_WORDS:
-            misses.append(MISS_CALL_TOO_LONG)
         readiness_in_call = _restates_readiness_trend(call, packet)
-        plain_call = _normalise(re.sub(r"\*\*|__|`", "", call))
-        missing_openings = tuple(
-            opening
-            for opening, pattern in zip(CALL_OPENINGS, _OPENING_PATTERNS, strict=True)
-            if not pattern.search(plain_call)
-        )
-        incomplete_sentence = because_without_main_clause(call)
+        # Batch 396: on a day with no session the app writes the call itself, in words he
+        # already reads on Home: the shape asked of the model's call is not asked of it.
+        if not is_app_call(packet, call):
+            if call_words > CALL_SECTION_MAX_WORDS:
+                misses.append(MISS_CALL_TOO_LONG)
+            plain_call = _normalise(re.sub(r"\*\*|__|`", "", call))
+            missing_openings = tuple(
+                opening
+                for opening, pattern in zip(CALL_OPENINGS, _OPENING_PATTERNS, strict=True)
+                if not pattern.search(plain_call)
+            )
+            incomplete_sentence = because_without_main_clause(call)
     elif headline:
         misses.append(MISS_CALL_OPENING)
 
@@ -413,6 +455,9 @@ def check_brief(packet: Mapping[str, Any], markdown: str) -> BriefCheck:
     internal = internal_words(scrubbed, packet, prompt_text=_morning_prompt_text()).words
     if internal:
         misses.append(MISS_INTERNAL_WORDS)
+    stage_age = _stage_age_lines(markdown)
+    if stage_age:
+        misses.append(MISS_STAGE_AGE_BAND)
 
     return BriefCheck(
         misses=tuple(misses),
@@ -424,5 +469,6 @@ def check_brief(packet: Mapping[str, Any], markdown: str) -> BriefCheck:
         missing_openings=missing_openings,
         internal_words=internal,
         incomplete_call_sentence=incomplete_sentence,
+        stage_age_lines=stage_age,
         details={"heading": TODAYS_CALL_HEADING},
     )

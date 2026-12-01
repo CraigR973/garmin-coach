@@ -154,6 +154,7 @@ from src.services.morning_inputs import (
     morning_input_presence,
     morning_packet_input_presence,
 )
+from src.services.morning_model_view import morning_model_view
 from src.services.morning_output_contract import (
     missing_morning_output_sections,
     morning_output_contract_packet,
@@ -161,6 +162,7 @@ from src.services.morning_output_contract import (
 )
 from src.services.morning_verdict import (  # noqa: F401 — compatibility re-exports
     PLANNED_REST_REASON,
+    WIND_DOWN_DETAIL,
     _breathwork_recommendation,
     _todays_bike_workout,
     graded_verdict_adjustment_packet,
@@ -2881,11 +2883,14 @@ class MorningAnalysisService:
 
 
 def build_morning_user_prompt(context_packet: Mapping[str, Any]) -> str:
+    # Batch 396: the stored morning less what the brief must not use (a sleep stage's age
+    # band, the mean beside a median). The contract reads the packet itself.
+    view = morning_model_view(context_packet)
     return (
         "Generate today's morning CheckMark analysis from this context packet.\n\n"
         f"{morning_output_contract_prompt(context_packet)}\n\n"
         "Context packet JSON:\n"
-        f"{json.dumps(context_packet, ensure_ascii=True, sort_keys=True, default=str)}"
+        f"{json.dumps(view, ensure_ascii=True, sort_keys=True, default=str)}"
     )
 
 
@@ -3643,7 +3648,7 @@ def build_today_actions(
             {
                 "kind": "sleep",
                 "title": "Add a wind-down breathwork session tonight",
-                "detail": "Helps down-regulate the recovery signal before bed.",
+                "detail": WIND_DOWN_DETAIL,
                 "plannedWorkoutId": None,
                 "targetDate": None,
                 "href": "/sleep",

@@ -1223,6 +1223,11 @@ def _workout_has_vo2_intensity(workout: PlannedWorkout) -> bool:
         return "vo2" in (workout.workout_type or "").lower()
 
 
+#: Batch 396: the wind-down action's line, which read "Helps down-regulate the recovery signal
+#: before bed." Draft for Craig's sign-off (docs/drafts/2026-12-01-batch-396-wording.md).
+WIND_DOWN_DETAIL: Final = "A few minutes of slow breathing to settle before bed."
+
+
 def _breathwork_recommendation(
     breathwork_brief: BreathworkBriefResult | None,
     age_adjusted_sleep_score: int | None,
@@ -1239,10 +1244,7 @@ def _breathwork_recommendation(
         if age_adjusted_sleep_score is not None
         else ""
     )
-    return (
-        "Add a short breathwork session today to help down-regulate the recovery signal."
-        f"{context}{sleep_context}"
-    )
+    return f"Add a short breathwork session today to help you wind down.{context}{sleep_context}"
 
 
 #: Batch 313: the plan line of an ordinary rest day, a day with nothing planned inside a

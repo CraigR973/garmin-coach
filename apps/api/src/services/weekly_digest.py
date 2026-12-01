@@ -12,8 +12,9 @@ Codes, counts and the reviewer's own one-line summaries only: never Mark's words
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Final
 from zoneinfo import ZoneInfo
 
@@ -21,6 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.operations import ImprovementItem, JobRun
+from src.services.improvement_items import figures_in
 
 _LONDON: Final = ZoneInfo("Europe/London")
 STORAGE_BUDGET_MB: Final = 500
@@ -61,7 +63,15 @@ async def collect(session: AsyncSession, *, now: datetime | None = None) -> Dige
     )
     for item in items:
         if item.source in ("review", "suggestion") and item.first_seen_utc >= start:
-            data.findings.append({"summary": item.summary, "lane": item.lane, "state": item.state})
+            data.findings.append(
+                {
+                    "summary": item.summary,
+                    "kind": item.kind,
+                    "detail": item.detail or {},
+                    "lane": item.lane,
+                    "state": item.state,
+                }
+            )
         elif item.source in ("alert", "job_outcome"):
             data.alerts[item.kind] += item.occurrences
         elif item.source in ("correction", "pass_on", "dispute") and item.first_seen_utc >= start:
@@ -108,6 +118,27 @@ def _count(counters: dict[str, Any], key: str) -> int | None:
     return int(value) if isinstance(value, int | float) else None
 
 
+def _finding_line(finding: Mapping[str, Any]) -> str:
+    """The reviewer's one line, unless it carries a figure (Batch 396).
+
+    Items are refused with one now; two filed before that (29 Nov 2026) are still stored.
+    """
+
+    summary = str(finding["summary"])
+    if not figures_in(summary):
+        return summary
+    detail = finding.get("detail") or {}
+    said = str(finding.get("kind") or "finding").replace("_", " ")
+    read = str(detail.get("analysis_type") or "").replace("_", " ")
+    try:
+        day = date.fromisoformat(str(detail.get("subject_date")))
+    except ValueError:
+        day = None
+    where = f" in the {read} read" if read else ""
+    when = f" of {day.day} {day:%b}" if day is not None and read else ""
+    return f"{said}{where}{when}; its line carried a figure, so it is left out"
+
+
 def compose(data: DigestData) -> tuple[str, str]:
     """The subject and body. Things to look at: failures, new alerts and findings, backups."""
 
@@ -127,10 +158,8 @@ def compose(data: DigestData) -> tuple[str, str]:
             )
         )
         for finding in data.findings[:12]:
-            lines.append(
-                f"  • {finding['summary']} ({LANE_WORDS.get(finding['lane'], finding['lane'])}, "
-                f"{finding['state']})"
-            )
+            lane = LANE_WORDS.get(finding["lane"], finding["lane"])
+            lines.append(f"  • {_finding_line(finding)} ({lane}, {finding['state']})")
         if len(data.findings) > 12:
             lines.append(f"  • and {len(data.findings) - 12} more")
         attention.append("findings")
