@@ -63,6 +63,7 @@ from src.services.post_workout_analysis import (
     _utcnow,
 )
 from src.services.prompt_metadata import prompt_system_hash
+from src.services.session_clock import session_prompt_view, with_local_times
 
 PROMPT_VERSION = "post-flexibility-analysis-v6-2026-08-15"
 ANALYSIS_TYPE = "post_flexibility"
@@ -375,7 +376,7 @@ class PostFlexibilityAnalysisService(PostActivityReadRunner[FlexibilityAnalysisR
                 "analysisRules": _analysis_rules(knowledge_base),
                 "learnedContext": learned_context_packet(knowledge_base),
             },
-            "activity": _flexibility_activity_packet(activity),
+            "activity": with_local_times(_flexibility_activity_packet(activity), player.timezone),
             "heartRateReview": {
                 "restingHeartRateBpm": resting_hr,
                 "avgHeartRateBpm": avg_hr,
@@ -578,7 +579,7 @@ def build_flexibility_user_prompt(context_packet: Mapping[str, Any]) -> str:
     return (
         "Generate the post-flexibility CheckMark analysis from this context packet.\n\n"
         "Context packet JSON:\n"
-        f"{json.dumps(context_packet, ensure_ascii=True, sort_keys=True, default=str)}"
+        f"{json.dumps(session_prompt_view(context_packet), sort_keys=True, default=str)}"
     )
 
 

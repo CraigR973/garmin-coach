@@ -149,9 +149,23 @@ const WHOLE_NUMBER_METRICS = new Set([
   'average_respiration',
 ]);
 
-/** A whole-number metric's usual range and usual as he reads them (Batch 389). */
-function wholeNumberRow(row: MetricBaselineRow): MetricBaselineRow {
-  if (!WHOLE_NUMBER_METRICS.has(row.metricKey)) return row;
+// Batch 396: a percentage share (REM) prints to one place, so it is judged to one place: the
+// brief's own list on the same page is, and 16.18 against an edge of 16.21 reads "16.2%"
+// beside "16.2–21.4%" on both. Half up, as the server rounds it.
+const oneDecimal = (value: number | null | undefined) =>
+  value == null ? value : Math.floor(value * 10 + 0.5) / 10;
+
+/** A row's reading, usual and usual range as he reads them (Batch 389, Batch 396). */
+function printedRow(row: MetricBaselineRow): MetricBaselineRow {
+  if (!WHOLE_NUMBER_METRICS.has(row.metricKey)) {
+    return {
+      ...row,
+      currentValue: oneDecimal(row.currentValue),
+      baselineMedian: oneDecimal(row.baselineMedian),
+      lowerQuartile: oneDecimal(row.lowerQuartile),
+      upperQuartile: oneDecimal(row.upperQuartile),
+    };
+  }
   const { lowerQuartile: lq, upperQuartile: uq, baselineMedian: median } = row;
   let lower = lq == null ? lq : Math.ceil(lq);
   let upper = uq == null ? uq : Math.floor(uq);
@@ -327,7 +341,7 @@ export function MetricComparisonTable({
   const age = ageComparison ?? { rows: [] };
   // Batch 389: the range and usual he reads are whole for a whole-number metric, and the
   // call is made against the range as printed (Batch 230's rule).
-  const rows = buildRows(baselineRows.map(wholeNumberRow), age.rows);
+  const rows = buildRows(baselineRows.map(printedRow), age.rows);
 
   if (rows.length === 0) {
     return (

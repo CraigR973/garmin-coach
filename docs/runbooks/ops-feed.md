@@ -10,7 +10,7 @@ when 391 starts. Nothing older than 14 days is ever returned (Craig's choice, 24
 | `GET /api/v1/ops/review-feed?since=&cursor=&limit=` | read | Chat turns, reads, ratings, check-ins, unhealthy jobs and queue items, oldest first, at most 300 a page, with a cursor |
 | `GET /api/v1/ops/packets/{analysis_id}` | read | The stored packet a read was written from (inside the window) |
 | `GET /api/v1/ops/items?state=open\|all` | read | Queue items, newest first |
-| `POST /api/v1/ops/items` | write | Files a finding (`source` `review` or `suggestion`) |
+| `POST /api/v1/ops/items` | write | Files a finding (`source` `review` or `suggestion`); 422 if `kind`, `summary` or `detail` carries a figure (Batch 396) |
 | `PATCH /api/v1/ops/items/{id}` | write | Moves an item's state, sets its lane, attaches a proposal |
 
 Every call sends `Authorization: Bearer <token>`. A wrong token, a missing one, or the

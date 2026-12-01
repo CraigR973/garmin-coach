@@ -98,7 +98,9 @@ UptimeRobot (every 5 min) ─► /api/v1/health/jobs ─► "status":"ok" missin
 **The daily self-review (Batch 391, Decision #513).** A Claude Code scheduled task on Craig's Pro plan follows
 `docs/agent-commands/loop-review.md` at 21:30 London: it reads the last 26 hours through `/api/v1/ops` (one
 network secret holds the shared feed token), checks each read and chat answer, files findings in
-`improvement_items` and triages them with a lane and a proposal, in shadow mode (it changes nothing). The
+`improvement_items` and triages them with a lane and a proposal, in shadow mode (it changes nothing). An
+item's figures and quotes live in its `words` only: the app refuses one whose `kind`, `summary` or `detail`
+carries a figure, and the digest leaves such a line out (Batch 396, Decision #516). The
 `weekly-ops-digest` job (Sundays 19:00 London) emails Craig the week: findings by lane, alerts, Mark's points,
 unhealthy jobs, backups, the database against its limits and the intervals.icu countdown, or "all clear".
 
@@ -499,13 +501,16 @@ Assembles a context packet (KB + DB data + rolling trend + plan) and calls Claud
       → VO₂ gate · two-Reds · swaps · weekly mix · reviews
       → night's rows not stored? (Batch 364) the row stands as the call
       │   (missing-data floor: Not enough data) · "inputs" · Try again; no paid brief
-      → paid brief, from the stored packet
-      │   any copy of the readiness line out · one fix-up call for a miss it
-      │   can fix, kept only if every figure stands (Batch 369) · the app's
-      │   readiness line placed, on the mornings it is due (Batch 377) ·
-      │   brief_check (Batch 318; since Batch 382 it also finds the app's own
-      │   words — "packet", a field name, `r=` — and the same fix-up call
-      │   rewrites them) · a miss left alerts Craig
+      → paid brief, from the stored packet less what it must not use: a sleep
+      │   stage's age band, the mean beside a median (morning_model_view, 396)
+      │   any copy of the readiness line out · the parts the app writes itself
+      │   placed over the model's (brief_app_sections, Batch 396): the metrics
+      │   list, the call on a day with no session, the call's first line ·
+      │   one fix-up call for a miss it can fix, kept only if every figure
+      │   stands (Batch 369) · the app's readiness line placed, on the mornings
+      │   it is due (Batch 377) · brief_check (Batch 318; since Batch 382 it also
+      │   finds the app's own words — "packet", a field name, `r=` — and the same
+      │   fix-up call rewrites them) · a miss left alerts Craig
           ✓ prose filled into the row · ready     ← commit 3
           ✗ the row stands · "Today's call is ready" · Try again
     ```
@@ -520,7 +525,10 @@ Assembles a context packet (KB + DB data + rolling trend + plan) and calls Claud
     | **6. Today's call** (`todays_call`, one per morning; DECISIONS #383) | No training → off the bike (a health warning, on any day) → holiday → rest day → no session planned → on Red: recovery day, short and easy, or as planned → easy day (an easy spin below Red) → test day → easy or tempo → take the edge off → long ride shorter → hold the targets (move or hold) → light week → hold the targets (held) → as planned (Amber) → green light. The reading under it is the colour in words: recovered, some fatigue, still recovering. A morning stored before 30 Sep has no actions, so its live sessions are read by the ladder's own rule. |
 
     The replay (`tools/verdict_replay.py` since Batch 341, `scripts/replay_verdicts.py`) grades every stored morning from the inputs it saw and compares the graded verdict with what Mark was shown: on a graded morning a difference is drift; on one stored before 30 Sep it is what the switch changed. `--compare-without` and `--rule-effect` grade every morning with a rule off, or forced on and off (`FORCEABLE_RULES`), and list what it changes and whether a floor weakened (DECISIONS #449).
-  - **Also in the morning packet** (each its own DECISIONS entry): the pre-publication cross-surface agreement gate (Batch 272, #363); the notes reading, which can only add caution (Batch 297, #368); a reported symptom's notice before the brief (Batch 301, #370); the morning stored before its brief is written (Batch 302, #374); the notes reader's eval pinned to its prompt (Batch 307, #376); admin alerts through Sentry (Batch 291, #381); a recorded disruption given first (Batch 347, #432); every figure in plain words (Batches 352–354, #440–#442); the reason line under Home's call (`verdictSummary`) and one usual HRV (Batch 317, #450); the readiness line in plain figures under the call, statistics words in the check with one fix-up call, and REM against his own usual range on every surface (Batch 369, #472); the readiness line placed by the app, and "domain", "autonomic" and a call without its "Because" or "This would change it:" in the check (Batch 377, #473); a heart-rate jump on yesterday's or today's ride asks once on Home's symptom card and eases a hard session until he answers, and a check-in blood pressure of 180/110 or above asks for his GP or 111 and eases one too (160/100 a watch notice) (Batch 370, #474); and the chronic structural action (Batches 171, 182, 194, #252, #263, #276), which never changes the colour.
+  - **Also in the morning packet** (each its own DECISIONS entry): the pre-publication cross-surface agreement gate (Batch 272, #363); the notes reading, which can only add caution (Batch 297, #368); a reported symptom's notice before the brief (Batch 301, #370); the morning stored before its brief is written (Batch 302, #374); the notes reader's eval pinned to its prompt (Batch 307, #376); admin alerts through Sentry (Batch 291, #381); a recorded disruption given first (Batch 347, #432); every figure in plain words (Batches 352–354, #440–#442); the reason line under Home's call (`verdictSummary`) and one usual HRV (Batch 317, #450); the readiness line in plain figures under the call, statistics words in the check with one fix-up call, and REM against his own usual range on every surface (Batch 369, #472); the readiness line placed by the app, and "domain", "autonomic" and a call without its "Because" or "This would change it:" in the check (Batch 377, #473); the metrics list, the call on a day with no session and the call's first line written by the app, and a stage's age band kept from the model and found by the check (Batch 396, #516); a heart-rate jump on yesterday's or today's ride asks once on Home's symptom card and eases a hard session until he answers, and a check-in blood pressure of 180/110 or above asks for his GP or 111 and eases one too (160/100 a watch notice) (Batch 370, #474); and the chronic structural action (Batches 171, 182, 194, #252, #263, #276), which never changes the colour.
+- **Every post-session read's clock (Batch 396, #516):** the stored packet carries the session's local start
+  and end beside its UTC ones; what the model is sent holds no UTC stamp, and a walk's recorded, moving, stopped
+  and paused minutes by name (`services/session_clock.py`).
 - **Post-workout:** performance (power/HR/zones/cadence/PC/stamina/TE) · Mark's post-ride check-in
   (RPE / legs / feel / niggles, when present) · workout rating · guided recovery protocol (specific,
   timed) · impact on tomorrow. For a **structured** ride, execution is graded **per work interval**

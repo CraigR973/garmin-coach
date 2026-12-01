@@ -349,6 +349,31 @@ describe('MetricComparisonTable', () => {
     expect(within(rowFor('Sleep score')).getByText(/just below, still typical/)).toBeTruthy();
   });
 
+  it('judges a percentage share on the figures it prints (Batch 396)', () => {
+    // 16.18 against an edge of 16.21 prints as 16.2% against 16.2–21.4%: inside, as the
+    // brief's own list says on the same page. Judged unrounded it read "just below".
+    const at = (currentValue: number): MetricBaselineRow[] => [
+      {
+        metricKey: 'rem_sleep_pct',
+        label: 'REM sleep',
+        currentValue,
+        baselineMedian: 18.96,
+        lowerQuartile: 16.21,
+        upperQuartile: 21.44,
+      },
+    ];
+    const { unmount } = render(
+      <MetricComparisonTable rows={at(16.18)} ageComparison={{ rows: [] }} />,
+    );
+    const row = rowFor('REM sleep');
+    expect(within(row).getByText('16.2%')).toBeTruthy();
+    expect(within(row).getByText('16.2–21.4%')).toBeTruthy();
+    expect(within(row).getByText('in range')).toBeTruthy();
+    unmount();
+    render(<MetricComparisonTable rows={at(16.1)} ageComparison={{ rows: [] }} />);
+    expect(within(rowFor('REM sleep')).getByText(/just below, still typical/)).toBeTruthy();
+  });
+
   it('states REM against its age band as well as his own range (Batch 230)', () => {
     const rem: MetricBaselineRow[] = [
       {

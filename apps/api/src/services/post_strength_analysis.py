@@ -79,6 +79,7 @@ from src.services.post_workout_analysis import (
     _utcnow,
 )
 from src.services.prompt_metadata import prompt_system_hash
+from src.services.session_clock import session_prompt_view, with_local_times
 from src.services.strength_brief import (
     WINDOW_12W_DAYS,
     StrengthBriefResult,
@@ -341,7 +342,7 @@ class PostStrengthAnalysisService(PostActivityReadRunner[StrengthAnalysisResult]
                 "analysisRules": _analysis_rules(knowledge_base),
                 "learnedContext": learned_context_packet(knowledge_base),
             },
-            "activity": _strength_activity_packet(activity),
+            "activity": with_local_times(_strength_activity_packet(activity), player.timezone),
             # Batch 340 (FC331-06): what he lifted, from the watch's own record.
             "sessionLoad": session_load(
                 activity.activity_name,
@@ -543,7 +544,7 @@ def build_strength_user_prompt(context_packet: Mapping[str, Any]) -> str:
     return (
         "Generate the post-strength CheckMark analysis from this context packet.\n\n"
         "Context packet JSON:\n"
-        f"{json.dumps(context_packet, ensure_ascii=True, sort_keys=True, default=str)}"
+        f"{json.dumps(session_prompt_view(context_packet), sort_keys=True, default=str)}"
     )
 
 

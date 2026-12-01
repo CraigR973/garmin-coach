@@ -105,6 +105,7 @@ def test_active_recovery_context_is_advisory_and_deliberate_only() -> None:
         "deliberateWalkCount": 1,
         "totalDistanceM": 3200,
         "totalDurationMin": 35,
+        "totalMovingMin": None,
         "advisoryOnly": True,
     }
 

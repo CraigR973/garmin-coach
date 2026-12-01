@@ -59,6 +59,7 @@ from src.services.post_activity_state import (
     mark_post_activity_generation,
     prepare_post_activity_generation,
 )
+from src.services.session_clock import session_prompt_view
 from src.services.workload_budget import workload_slot
 
 log = structlog.get_logger(__name__)
@@ -261,10 +262,12 @@ class PostActivityReadRunner[ResultT](ABC):
             raw_response = dict(generation.raw_response)
             repair = repair_call or (anthropic_repair_call if client is None else None)
             if repair is not None:
+                # Batch 396: the names it was sent as well as the names that are stored.
+                names = {"stored": context_packet, "sent": session_prompt_view(context_packet)}
                 async with workload_slot(workload="anthropic", user_id=player.id):
                     output_markdown, repaired = await repair_internal_words(
                         output_markdown,
-                        context_packet,
+                        names,
                         call=repair,
                         prompt_text=self.system_prompt,
                     )
@@ -272,7 +275,7 @@ class PostActivityReadRunner[ResultT](ABC):
                     raw_response["plainWordsRepair"] = repaired
                     if repaired.get("outcome") != OUTCOME_REPAIRED:
                         left = internal_words(
-                            output_markdown, context_packet, prompt_text=self.system_prompt
+                            output_markdown, names, prompt_text=self.system_prompt
                         )
                         admin_alert(
                             log,

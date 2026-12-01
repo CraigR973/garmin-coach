@@ -89,6 +89,39 @@ def _band_number(value: float) -> str:
     return f"{value:g}"
 
 
+def _personal_half(position: str, low: float, high: float) -> str:
+    return f"{position} your own usual range ({_number(low)}–{_number(high)}%)"
+
+
+def personal_statement(statement: Mapping[str, Any]) -> dict[str, Any] | None:
+    """A statement with the personal half only, or ``None`` when it has none (Batch 396).
+
+    For the daily brief's model: since Batch 369.3 a stage is judged there against his own
+    usual range alone, and a statement holding both halves was being given with both. Trends
+    states both, so ``sleep_stage_statement`` and what is stored are unchanged.
+    """
+    value, position = statement.get("value"), statement.get("personalPosition")
+    low, high = statement.get("personalLow"), statement.get("personalHigh")
+    if (
+        not isinstance(value, int | float)
+        or not isinstance(position, str)
+        or not isinstance(low, int | float)
+        or not isinstance(high, int | float)
+    ):
+        return None
+    half = _personal_half(position, float(low), float(high))
+    return {
+        "metricKey": statement.get("metricKey"),
+        "label": statement.get("label"),
+        "value": value,
+        "unit": statement.get("unit"),
+        "personalLow": low,
+        "personalHigh": high,
+        "personalPosition": position,
+        "statement": f"{statement.get('label')} {_number(float(value))}% is {half}.",
+    }
+
+
 def sleep_stage_statement(
     metric_key: str,
     *,
@@ -128,10 +161,7 @@ def sleep_stage_statement(
     personal_position: str | None = None
     if has_personal and low_q is not None and high_q is not None:
         personal_position = _position(float(value), float(low_q), float(high_q))
-        halves.append(
-            f"{personal_position} your own usual range "
-            f"({_number(float(low_q))}–{_number(float(high_q))}%)"
-        )
+        halves.append(_personal_half(personal_position, float(low_q), float(high_q)))
     if not halves:
         return None
     # "but" when the two halves point different ways (Batch 230: "normal for him AND
