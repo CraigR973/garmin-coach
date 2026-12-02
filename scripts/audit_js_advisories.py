@@ -23,50 +23,11 @@ REVIEWED_ADVISORIES: dict[str, ReviewedAdvisory] = {
             "React Router 7 migration is tracked separately."
         ),
     ),
-    "GHSA-jjmj-jmhj-qwj2": ReviewedAdvisory(
-        severity="moderate",
-        reason=(
-            "React Router DOM open redirect leading to XSS. No query-controlled "
-            "redirect target was found; React Router 7 migration is tracked separately."
-        ),
-    ),
     "GHSA-337j-9hxr-rhxg": ReviewedAdvisory(
         severity="moderate",
         reason=(
             "React Router SSR hydration constructor injection. Not applicable to "
             "this Vite client-only declarative-mode app."
-        ),
-    ),
-    "GHSA-2v37-7h3g-55p8": ReviewedAdvisory(
-        severity="high",
-        reason=(
-            "nanoid infinite-loop-on-size-zero, only reachable via postcss's "
-            "internal ID generation (build-time only, never user input, never "
-            "called with size=0). Pulled in transitively by tailwindcss/vite/"
-            "autoprefixer dev tooling, not shipped to the browser bundle."
-        ),
-    ),
-    "GHSA-vfj7-8cjw-p6xm": ReviewedAdvisory(
-        severity="high",
-        reason=(
-            "braces stack exhaustion on deeply nested patterns (<= 3.0.3; no fixed "
-            "version yet). Reached only through tailwindcss's build-time file globbing "
-            "(chokidar, fast-glob, micromatch), via the tailwindcss-animate plugin. The "
-            "patterns are the repo's own Tailwind content globs, never user input, and "
-            "nothing of it ships to the browser bundle. Approved by Craig, 3 Oct 2026; "
-            "revisit when a fixed braces is published."
-        ),
-    ),
-    "GHSA-rj75-hqrm-r3gf": ReviewedAdvisory(
-        severity="moderate",
-        reason=(
-            "postcss-selector-parser quadratic parsing of flat selectors (< 7.1.6; fixed "
-            "only in 7.x, and tailwindcss 3.4 and postcss-nested require ^6, whose last "
-            "release, 6.1.4, is affected). Reached only through tailwindcss's build-time "
-            "selector parsing, via the tailwindcss-animate plugin, on the repo's own CSS; "
-            "the advisory itself says build-time use on trusted sources is not affected, "
-            "and nothing of it ships to the browser bundle. Batch 314, 6 Oct 2026, decided "
-            "under Craig's delegation of 6 Oct; revisit with a Tailwind 4 move or a 6.x fix."
         ),
     ),
     "GHSA-x8j4-g9rr-8j87": ReviewedAdvisory(
