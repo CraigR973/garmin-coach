@@ -6,10 +6,13 @@
 
 ## Now
 
-**2 Dec, 23:05 GMT — Batch 398 is built: four reviewed JS audit exceptions are retired (Decision #519).** On branch `chore/js-audit-retire-exceptions`, to merge outside 06:00–11:00 London.
-- *What changes:* three of the advisories now have a fixed version inside the range the app declares, taken by lockfile-only bumps: React Router 6.30.6 with its router core 1.23.4 (GHSA-jjmj), `postcss-selector-parser` 6.1.5 (GHSA-rj75) and `nanoid` 3.3.18 (GHSA-2v37). GitHub withdrew the fourth (braces, GHSA-vfj7) on 23 Oct. The four left are React Router 6 advisories fixed only in 7.x, and go with the React Router 7 move.
-- *What anyone notices:* nothing. The router's path resolution is the only app code that changes: a navigation target that looks like another site (`//host/x`) now stays inside the app. The built CSS is byte-identical, and the nanoid bump leaves the whole build byte-identical.
-- *Gate:* pytest 4,038 passed, 0 skipped (throwaway Postgres 16); ruff, format and mypy clean; `pnpm -r test` 62 + 722; web build and lint (0 errors); the JS audit passes without the four, and the new list fails on `main`'s lockfile with exactly the three bumped advisories. Routing driven in the built-in browser. CI not yet run.
+**2 Dec, 22:59 GMT — Batch 398 is live: four reviewed JS audit exceptions are retired (Decision #519).** [PR #462](https://github.com/CraigR973/garmin-coach/pull/462) squash-merged at 22:58 GMT as `b8d1df867070002ee2c0d591822c598e5f3c5236`.
+- *What changed:* three advisories now have their fix in the lockfile, inside the ranges the app declares: React Router 6.30.6 with its router core 1.23.4 (GHSA-jjmj), `postcss-selector-parser` 6.1.5 (GHSA-rj75) and `nanoid` 3.3.18 (GHSA-2v37). GitHub withdrew the fourth (braces, GHSA-vfj7) on 23 Oct. The four left are React Router 6 advisories fixed only in 7.x (GHSA-wrjc, GHSA-337j and #518's two), and go with the React Router 7 move.
+- *What anyone notices:* nothing. The router's path resolution is the only app code that changed: a navigation target that looks like another site (`//host/x`) now stays inside the app. The CSS is byte-identical.
+- *Gate:* pytest 4,038 passed, 0 skipped (throwaway Postgres 16); ruff, format and mypy clean; `pnpm -r test` 62 + 722; web build and lint (0 errors); both CI waves green at the final head, the dependency audit included. Routing driven in the built-in browser against the local dev server.
+- *Production:* live on Railway by 22:58:43 GMT (its deploy started at 22:58:15). Both hosts report `b8d1df8`, ready with `db: ok`, the private routes 401 and the job check clean; web `/` and `/login` 200. The served React Router chunk is the new one (`react-vendor-DPprWP3q.js`, its router core without the absolute-URL pass-through) and the CSS file is unchanged.
+
+**Next:** the React Router 7 move retires the last four exceptions; nothing else is due from this batch.
 
 **2 Dec, 15:23 GMT — Batch 397 is live: the same coach question cannot be stored, answered and paid for twice (Decision #517).** [PR #461](https://github.com/CraigR973/garmin-coach/pull/461) squash-merged at 15:23 GMT as `86866812b68222aa935c68904ae1bd86e54e82c2`.
 - *What happened:* a coach answer is written and stored whether or not the phone is still connected. On 26 Nov Vercel's proxy cut the request at exactly 120.0 seconds (its fixed limit; the chat's own is 180), 0.3 s after the answer was written; the phone said it had failed, and 23 s later the same words came again. On 24 Nov the second request came while the first was still being answered; what took the first from the phone is not established (Railway's 7-day logs had expired six hours earlier). 2 of 71 answers since 21 Oct outlasted the proxy.
@@ -2969,6 +2972,8 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 ---
 
 ## Log
+
+**2 Dec — Four reviewed JS audit exceptions retired ([PR #462](https://github.com/CraigR973/garmin-coach/pull/462), `b8d1df8`, Decision #519).** Three advisories now have their fixes inside the declared ranges (React Router 6.30.6 with router core 1.23.4, `postcss-selector-parser` 6.1.5, `nanoid` 3.3.18; lockfile only) and GitHub withdrew the braces one; the four left wait for React Router 7.
 
 **2 Dec — Batch 396's first real brief is right on its five findings; they are verified.** Read privately against its packet at 11:20 GMT; 224a28aa (the walk read) waits for a post-walk read by the new code. A new fault, not 396's: the model gave the time asleep as the total the stage percentages share (the same family as Batch 142's time in bed against time asleep), left unfiled so tonight's reviewer run tests whether it finds it; its 1 Dec run read an age-band line and filed nothing.
 
