@@ -6,6 +6,8 @@
 
 ## Now
 
+**2 Dec, 10:05 GMT — Batch 397 is built: the same coach question can no longer be stored, answered and paid for twice (Decision #517).** On branch `fix/batch-397-chat-question-once`, to merge after 11:00 London. On 26 Nov Vercel's proxy cut the request at its 120-second limit just after the answer was stored; on 24 Nov a second request arrived while the first was still being answered. The server now answers the same words once, the conversation says which question is being answered (`meta.answering`), and the phone keeps the question in the box until the conversation holds it. No prompt, version, pass-on rule or Mark-facing word changes.
+
 **1 Dec, 19:32 GMT — Batch 396 is live: the app writes the parts of the brief it already knows, so the daily reviewer's first findings cannot recur (Decision #516).** [PR #460](https://github.com/CraigR973/garmin-coach/pull/460) squash-merged at 19:30 GMT as `03ae6966bff1e6c5b616423dc53560d9040d4bfd`; Craig's "Yes, fix them now", and "Yes, sign off" for the words (1 Dec).
 - *What it does:* the brief's metrics list, the call on a day with no session and the call's first line are the app's (`brief_app_sections`, placed in `finish_brief` before the one repair call); the model is not sent a sleep stage's age band or the mean beside a median (`morning_model_view`), and `brief_check` finds a band that gets in anyway (`stage_age_band`); all four post-session reads are sent local times, and a walk's minutes by name (`session_clock`); tonight's reason names the heart reading that was off; a reviewer's item that carries a figure in `kind`, `summary` or `detail` is refused and the digest leaves such a line out.
 - *No prompt text or version changed,* so nothing stored is withdrawn and no paid test was due.

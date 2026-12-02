@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { toast } from 'sonner';
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import { CoachLauncher } from './CoachLauncher';
 import { ORIGIN_PROMPTS, openCoach, originForPath } from '@/lib/coachOrigin';
 import {
@@ -634,5 +635,521 @@ describe('CoachLauncher — the weekly-review latch (Batch 255)', () => {
         originKind: 'next_plan',
       });
     });
+  });
+});
+
+// --- Batch 397: a question whose answer did not come back ---------------------
+
+describe('CoachLauncher — a question whose answer did not come back (Batch 397)', () => {
+  const QUESTION = "Is Saturday's ride still the long one?";
+  const ANSWER = 'Yes, two hours and easy.';
+  const EARLIER = [
+    threadMessage({
+      id: '00000000-0000-4000-8000-000000000041',
+      role: 'user',
+      originKind: 'home',
+      content: 'How is my week looking?',
+    }),
+    threadMessage({
+      id: '00000000-0000-4000-8000-000000000042',
+      originKind: 'home',
+      content: 'On track.',
+    }),
+  ];
+  const TURN = [
+    threadMessage({
+      id: '00000000-0000-4000-8000-000000000043',
+      role: 'user',
+      originKind: 'home',
+      content: QUESTION,
+      createdAtUtc: '2026-08-06T07:00:00Z',
+    }),
+    threadMessage({
+      id: '00000000-0000-4000-8000-000000000044',
+      originKind: 'home',
+      content: ANSWER,
+      createdAtUtc: '2026-08-06T07:00:00Z',
+    }),
+  ];
+  /** What the phone gets when its request is cut: by Vercel after 120 seconds, or by the network. */
+  const CUT = new TypeError('Failed to fetch');
+
+  /** The coach's side: what is stored, what is being answered, and each question as it arrives. */
+  function fakeCoach() {
+    const coach = {
+      stored: [...EARLIER],
+      answering: null as string | null,
+      /** Set to make the conversation itself unreachable. */
+      unreachable: false,
+      /** Set to hold the conversation back until it is called. */
+      holdThread: false,
+      releaseThread: () => {},
+      posts: [] as string[],
+      reads: 0,
+      answer: (_body: unknown) => {},
+      cut: (_error: unknown) => {},
+    };
+    apiFetchMock.mockImplementation(
+      async (_path: string, options?: { method?: string; body?: string }) => {
+        if (options?.method === 'POST') {
+          coach.posts.push(JSON.parse(options.body ?? '{}').question);
+          return new Promise((resolve, reject) => {
+            coach.answer = resolve;
+            coach.cut = reject;
+          });
+        }
+        coach.reads += 1;
+        if (coach.unreachable) throw CUT;
+        if (coach.holdThread) {
+          await new Promise<void>((resolve) => {
+            coach.releaseThread = resolve;
+          });
+        }
+        return {
+          data: [...coach.stored],
+          meta: { hasMore: false, answering: coach.answering },
+        };
+      },
+    );
+    return coach;
+  }
+
+  const box = () => screen.getByLabelText<HTMLTextAreaElement>('Ask your coach a question');
+  const thinking = () => screen.queryByLabelText('Your coach is thinking');
+  const pane = () => screen.getByRole('list', { name: 'Coach conversation' });
+
+  function setup(route = '/') {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={[route]}>
+          <CoachLauncher
+            userId="00000000-0000-4000-8000-000000000185"
+            timeZone="Europe/London"
+          />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    return { user, queryClient, ...view };
+  }
+
+  async function open(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByLabelText('Ask about today'));
+    await screen.findByText('On track.');
+  }
+
+  async function send(user: ReturnType<typeof userEvent.setup>, question = QUESTION) {
+    await user.type(box(), question);
+    await user.click(screen.getByRole('button', { name: /^ask$/i }));
+    await waitFor(() => expect(thinking()).toBeTruthy());
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    apiFetchMock.mockReset();
+    vi.mocked(toast.error).mockReset();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('shows the stored answer when the request was cut as it was stored (26 Nov 2026)', async () => {
+    const coach = fakeCoach();
+    const { user } = setup();
+    await open(user);
+    await send(user);
+
+    coach.stored.push(...TURN);
+    await act(async () => coach.cut(CUT));
+
+    expect(await screen.findByText(ANSWER)).toBeTruthy();
+    expect(within(pane()).getAllByText(QUESTION)).toHaveLength(1);
+    await waitFor(() => expect(thinking()).toBeNull());
+    expect(box().value).toBe('');
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(coach.posts).toEqual([QUESTION]);
+  });
+
+  it('says nothing about a question until it has read the thread', async () => {
+    const coach = fakeCoach();
+    const { user } = setup();
+    await open(user);
+    await send(user);
+
+    coach.stored.push(...TURN);
+    coach.holdThread = true;
+    await act(async () => coach.cut(CUT));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(2_000)));
+
+    expect(thinking()).toBeTruthy();
+    expect(box().disabled).toBe(true);
+    expect(toast.error).not.toHaveBeenCalled();
+
+    await act(async () => coach.releaseThread());
+    expect(await screen.findByText(ANSWER)).toBeTruthy();
+    expect(box().value).toBe('');
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('keeps looking for an answer that is still being written when the request is cut', async () => {
+    const coach = fakeCoach();
+    const { user } = setup();
+    await open(user);
+    await send(user);
+
+    coach.answering = QUESTION;
+    const readsBefore = coach.reads;
+    await act(async () => coach.cut(CUT));
+    await waitFor(() => expect(coach.reads).toBeGreaterThan(readsBefore));
+
+    // As far as he can see nothing has happened: his question, and the coach thinking.
+    expect(within(pane()).getByText(QUESTION)).toBeTruthy();
+    expect(thinking()).toBeTruthy();
+    expect(box().disabled).toBe(true);
+    expect(box().value).toBe('');
+    expect(toast.error).not.toHaveBeenCalled();
+
+    coach.stored.push(...TURN);
+    coach.answering = null;
+    await act(async () => void (await vi.advanceTimersByTimeAsync(5_000)));
+
+    expect(await screen.findByText(ANSWER)).toBeTruthy();
+    expect(within(pane()).getAllByText(QUESTION)).toHaveLength(1);
+    expect(thinking()).toBeNull();
+    expect(box().disabled).toBe(false);
+    expect(box().value).toBe('');
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(coach.posts).toEqual([QUESTION]);
+
+    // And it stops looking once there is nothing to look for.
+    const readsWhenAnswered = coach.reads;
+    await act(async () => void (await vi.advanceTimersByTimeAsync(30_000)));
+    expect(coach.reads).toBe(readsWhenAnswered);
+  });
+
+  it('keeps a question that was not stored in the box, says so once, and can send it again', async () => {
+    const coach = fakeCoach();
+    const { user } = setup();
+    await open(user);
+    await send(user);
+
+    await act(async () => coach.cut(CUT));
+
+    await waitFor(() => expect(box().value).toBe(QUESTION));
+    expect(thinking()).toBeNull();
+    expect(box().disabled).toBe(false);
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(toast.error).toHaveBeenCalledWith(
+      "We couldn't confirm that change. Refresh before trying again.",
+    );
+
+    await user.click(screen.getByRole('button', { name: /^ask$/i }));
+    await waitFor(() => expect(coach.posts).toEqual([QUESTION, QUESTION]));
+    coach.stored.push(...TURN);
+    await act(async () => coach.answer({ data: {} }));
+    expect(await screen.findByText(ANSWER)).toBeTruthy();
+    await waitFor(() => expect(box().value).toBe(''));
+    expect(toast.error).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives the question back when the answer it was waiting for fails', async () => {
+    const coach = fakeCoach();
+    const { user } = setup();
+    await open(user);
+    await send(user);
+    coach.answering = QUESTION;
+    await act(async () => coach.cut(CUT));
+    await waitFor(() => expect(thinking()).toBeTruthy());
+    expect(toast.error).not.toHaveBeenCalled();
+
+    coach.answering = null;
+    await act(async () => void (await vi.advanceTimersByTimeAsync(5_000)));
+
+    await waitFor(() => expect(box().value).toBe(QUESTION));
+    expect(thinking()).toBeNull();
+    expect(toast.error).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a question that is being answered after the page was reloaded, and then its answer', async () => {
+    // 24 Nov 2026: the second send came while the first was still being answered, from a page
+    // that no longer knew it had asked. A fresh page knows nothing but what the coach tells it.
+    const coach = fakeCoach();
+    coach.answering = QUESTION;
+    const { user } = setup();
+    await open(user);
+
+    expect(within(pane()).getByText(QUESTION)).toBeTruthy();
+    expect(thinking()).toBeTruthy();
+    expect(box().disabled).toBe(true);
+
+    coach.stored.push(...TURN);
+    coach.answering = null;
+    await act(async () => void (await vi.advanceTimersByTimeAsync(5_000)));
+
+    expect(await screen.findByText(ANSWER)).toBeTruthy();
+    expect(thinking()).toBeNull();
+    expect(box().disabled).toBe(false);
+    expect(coach.posts).toEqual([]);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['fails', (coach: ReturnType<typeof fakeCoach>) => coach.cut(CUT)],
+    ['comes back', (coach: ReturnType<typeof fakeCoach>) => coach.answer({ data: {} })],
+  ])('shows an answer the thread brings before its own request %s', async (_how, end) => {
+    // A request can hang on a dead connection long after the answer was stored, and the thread
+    // is read again whenever the app comes back into view.
+    const coach = fakeCoach();
+    const { user, queryClient } = setup();
+    await open(user);
+    await send(user);
+
+    coach.stored.push(...TURN);
+    await act(async () => void (await queryClient.refetchQueries({ queryKey: ['coach-thread'] })));
+
+    expect(await screen.findByText(ANSWER)).toBeTruthy();
+    expect(within(pane()).getAllByText(QUESTION)).toHaveLength(1);
+    expect(thinking()).toBeNull();
+    expect(box().disabled).toBe(false);
+    expect(box().value).toBe('');
+
+    // He can go on to the next question, and the old request ending does not touch it.
+    await user.type(box(), 'And Sunday?');
+    await act(async () => end(coach));
+    expect(box().value).toBe('And Sunday?');
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('never shows an answered question as still waiting', async () => {
+    // The turn is stored an instant before the coach stops saying it is being answered.
+    const coach = fakeCoach();
+    coach.stored.push(...TURN);
+    coach.answering = QUESTION;
+    const { user } = setup();
+    await open(user);
+
+    expect(await screen.findByText(ANSWER)).toBeTruthy();
+    expect(within(pane()).getAllByText(QUESTION)).toHaveLength(1);
+    expect(thinking()).toBeNull();
+  });
+
+  it('holds the question and the dots until the answer is on screen', async () => {
+    // The POST comes back first and the thread is fetched again after it. In between, the
+    // question used to vanish, with no answer yet and the box open to ask it again.
+    const coach = fakeCoach();
+    const { user } = setup();
+    await open(user);
+    await send(user);
+
+    coach.stored.push(...TURN);
+    coach.holdThread = true;
+    const readsBefore = coach.reads;
+    await act(async () => coach.answer({ data: {} }));
+    await waitFor(() => expect(coach.reads).toBeGreaterThan(readsBefore));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1_000)));
+
+    expect(within(pane()).getByText(QUESTION)).toBeTruthy();
+    expect(thinking()).toBeTruthy();
+    expect(box().disabled).toBe(true);
+
+    await act(async () => coach.releaseThread());
+    expect(await screen.findByText(ANSWER)).toBeTruthy();
+    expect(thinking()).toBeNull();
+    expect(box().disabled).toBe(false);
+    expect(box().value).toBe('');
+  });
+
+  it('empties the box when the answer arrived but the thread could not be fetched', async () => {
+    const coach = fakeCoach();
+    const { user } = setup();
+    await open(user);
+    await send(user);
+
+    coach.unreachable = true;
+    await act(async () => coach.answer({ data: {} }));
+
+    expect(await screen.findByText(/could not load your conversation/i)).toBeTruthy();
+    expect(box().value).toBe('');
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('empties the box when a question it gave back turns out to have been stored', async () => {
+    const coach = fakeCoach();
+    const { user, queryClient } = setup();
+    await open(user);
+    await send(user);
+
+    // Nothing reaches the coach for a while, so it cannot say what became of the question.
+    coach.unreachable = true;
+    await act(async () => coach.cut(CUT));
+    await waitFor(() => expect(box().value).toBe(QUESTION));
+    expect(toast.error).toHaveBeenCalledTimes(1);
+
+    coach.unreachable = false;
+    coach.stored.push(...TURN);
+    await act(async () => void (await queryClient.refetchQueries({ queryKey: ['coach-thread'] })));
+
+    expect(await screen.findByText(ANSWER)).toBeTruthy();
+    await waitFor(() => expect(box().value).toBe(''));
+    expect(toast.error).toHaveBeenCalledTimes(1);
+  });
+
+  it('never empties the box of words he has changed since', async () => {
+    const coach = fakeCoach();
+    const { user, queryClient } = setup();
+    await open(user);
+    await send(user);
+    coach.unreachable = true;
+    await act(async () => coach.cut(CUT));
+    await waitFor(() => expect(box().value).toBe(QUESTION));
+
+    await user.type(box(), ' And Sunday?');
+    coach.unreachable = false;
+    coach.stored.push(...TURN);
+    await act(async () => void (await queryClient.refetchQueries({ queryKey: ['coach-thread'] })));
+
+    expect(await screen.findByText(ANSWER)).toBeTruthy();
+    expect(box().value).toBe(`${QUESTION} And Sunday?`);
+  });
+
+  it('does not take the same words asked another day for the question it lost', async () => {
+    const coach = fakeCoach();
+    coach.stored.push(...TURN);
+    const { user } = setup();
+    await open(user);
+    await send(user);
+
+    await act(async () => coach.cut(CUT));
+
+    await waitFor(() => expect(box().value).toBe(QUESTION));
+    expect(toast.error).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not take a question asked elsewhere since for the one it lost', async () => {
+    const coach = fakeCoach();
+    const { user } = setup();
+    await open(user);
+    await send(user);
+
+    coach.stored.push(
+      threadMessage({
+        id: '00000000-0000-4000-8000-000000000045',
+        role: 'user',
+        originKind: 'home',
+        content: 'Asked on the other phone?',
+      }),
+      threadMessage({
+        id: '00000000-0000-4000-8000-000000000046',
+        originKind: 'home',
+        content: 'Answered there.',
+      }),
+    );
+    await act(async () => coach.cut(CUT));
+
+    expect(await screen.findByText('Answered there.')).toBeTruthy();
+    expect(box().value).toBe(QUESTION);
+    expect(toast.error).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not guess when it had not loaded the conversation before he asked', async () => {
+    const coach = fakeCoach();
+    coach.unreachable = true;
+    const { user } = setup();
+    await user.click(screen.getByLabelText('Ask about today'));
+    await screen.findByText(/could not load your conversation/i);
+    await user.type(box(), QUESTION);
+    await user.click(screen.getByRole('button', { name: /^ask$/i }));
+    await waitFor(() => expect(coach.posts).toEqual([QUESTION]));
+
+    // The same words are there, but whether they are today's it cannot know.
+    coach.unreachable = false;
+    coach.stored.push(...TURN);
+    await act(async () => coach.cut(CUT));
+
+    await waitFor(() => expect(box().value).toBe(QUESTION));
+    expect(toast.error).toHaveBeenCalledTimes(1);
+  });
+
+  it('still shows the question and the dots after the sheet is closed and opened again', async () => {
+    const coach = fakeCoach();
+    const { user } = setup();
+    await open(user);
+    await send(user);
+
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByLabelText('Ask your coach a question')).toBeNull());
+    await open(user);
+
+    expect(within(pane()).getByText(QUESTION)).toBeTruthy();
+    expect(thinking()).toBeTruthy();
+    expect(box().disabled).toBe(true);
+
+    coach.stored.push(...TURN);
+    await act(async () => coach.answer({ data: {} }));
+    expect(await screen.findByText(ANSWER)).toBeTruthy();
+  });
+
+  it('keeps a question given back while the sheet was closed', async () => {
+    const coach = fakeCoach();
+    const { user } = setup();
+    await open(user);
+    await send(user);
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByLabelText('Ask your coach a question')).toBeNull());
+
+    await act(async () => coach.cut(CUT));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+    await open(user);
+
+    expect(box().value).toBe(QUESTION);
+    expect(thinking()).toBeNull();
+  });
+
+  it('keeps what he typed when the sheet is closed and opened again', async () => {
+    fakeCoach();
+    const { user } = setup();
+    await open(user);
+    await user.type(box(), 'Half a ques');
+
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByLabelText('Ask your coach a question')).toBeNull());
+    await open(user);
+
+    expect(box().value).toBe('Half a ques');
+  });
+
+  it('sends nothing for a blank box, or while a question is being answered', async () => {
+    const coach = fakeCoach();
+    const { user } = setup();
+    await open(user);
+    await user.type(box(), '   ');
+    fireEvent.submit(box().closest('form') as HTMLFormElement);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(100)));
+    expect(coach.posts).toEqual([]);
+    expect(thinking()).toBeNull();
+    expect(toast.error).not.toHaveBeenCalled();
+
+    await user.clear(box());
+    await send(user);
+    fireEvent.submit(box().closest('form') as HTMLFormElement);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(100)));
+    expect(coach.posts).toEqual([QUESTION]);
+  });
+
+  it('lets him ask again when the coach cannot be reached to say what it is doing', async () => {
+    const coach = fakeCoach();
+    coach.answering = QUESTION;
+    const { user } = setup();
+    await open(user);
+    expect(box().disabled).toBe(true);
+
+    coach.unreachable = true;
+    await act(async () => void (await vi.advanceTimersByTimeAsync(5_000)));
+
+    expect(await screen.findByText(/could not load your conversation/i)).toBeTruthy();
+    expect(box().disabled).toBe(false);
   });
 });

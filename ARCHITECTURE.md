@@ -688,6 +688,28 @@ voice, pass-on tool, high effort and usage-store migration for a monitored produ
 Chat used `coach-chat-v31-2026-11-02`, high effort and a 24,576-token ceiling
 through that cleanup, which changed none of those settings or prompt words.
 
+**Batch 397 — one question, one answer (Decision #517).** A coach answer is written and
+stored whether or not the phone still holds the connection it asked on, and Vercel's proxy
+gives up on a request after 120 seconds, below the chat's 180-second limit. So the phone does
+not decide what became of a question from how its request ended:
+`GET /api/v1/coach/messages` says which of his questions is being answered
+(`meta.answering`), the launcher shows that question as on its way and looks every three
+seconds until it is answered (also on a page that has just loaded), and what he typed stays in
+the box until the conversation holds it. `BriefChatService.ask` answers the same words once: a
+repeat of the newest turn within five minutes (`REPEAT_WINDOW`) returns that turn, and a
+repeat of a question still being answered waits for it, in memory and holding no database
+connection, and fails with it. Neither is paid for or counted again.
+
+```
+ ask ──▶ the same words being answered now? ──yes──▶ wait for that answer ──▶ same turn
+              │ no                                          └─ it failed ──▶ failed too
+              ▼
+         the newest turn, under 5 min old? ──yes──▶ that stored turn (nothing paid)
+              │ no
+              ▼
+         one paid answer ──▶ stored, whether or not the phone is still there
+```
+
 **Batch 389 — one number called his sleep score, and his usual figures whole
 (Decision #506; live 15 Nov, PR #451, `545232d7`).** The graded sleep reading rates
 the age-adjusted score. When that differs from Garmin's, the reading carries Garmin's

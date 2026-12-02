@@ -199,6 +199,28 @@ These jobs send web push notifications and write audit rows to `analyses`.
 | `sentCount: 0` in audit row | No push subscription registered, or push service rejected | Expected until user has subscribed in the PWA settings; not a job failure |
 | Thermal alert not fired at >20°C | No recent Hive reading (stale by >2 h) | Stale-source alert fires instead; check Hive sync |
 
+## Coach chat: an answer that did not reach the phone
+
+A coach answer is stored whether or not the phone is still connected, so "it did not answer"
+usually means the request was cut, not that nothing was written. Railway's edge log says which
+(kept 7 days to the hour, per deployment; `--since`/`--until` are needed for anything older
+than the last hour):
+
+```bash
+railway deployment list --service api --limit 40 --json
+railway logs --service api --http --json --lines 2000 --filter '@path:/api/v1/coach/messages' --since 2026-11-26T09:10:00Z --until 2026-11-26T09:30:00Z <deployment-id>
+```
+
+- `httpStatus` 499 with `totalDuration` 120000 is Vercel's proxy: it gives up on a request
+  after 120 seconds. The timestamp is when the request ended, not when it began.
+- 499 with a shorter duration is the phone, or the network in between.
+- No access line from uvicorn for a POST whose turn is stored means the same: it logs nothing
+  for a client that has gone.
+- `coach_answer_usage` (app log) gives the model time; add about 4 seconds before it.
+- `coach_question_repeated` (app log) is a question sent again and answered once
+  (Decision #517): `waited` says whether it joined an answer still being written.
+- A turn's `created_utc` in `coach.brief_messages` is when the question arrived.
+
 ## Backup
 
 The daily 03:00 UTC backup calls `pg_dump` and writes a compressed custom-format
