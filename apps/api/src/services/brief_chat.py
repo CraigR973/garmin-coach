@@ -49,7 +49,7 @@ import re
 import time
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Protocol
 from zoneinfo import ZoneInfo
 
@@ -140,6 +140,7 @@ __all__ = [
     "PROPOSAL_MARKER_CLOSE",
     "PROPOSAL_MARKER_OPEN",
     "QUESTION_MAX_LENGTH",
+    "REPEAT_WINDOW",
     "SYSTEM_PROMPT",
     "THREAD_PAGE_LIMIT",
     "ThreadPage",
@@ -149,6 +150,7 @@ __all__ = [
     "BriefChatService",
     "BriefChatTurn",
     "internal_vocabulary_hits",
+    "question_being_answered",
 ]
 
 ROLE_USER = "user"
@@ -164,6 +166,26 @@ MAX_HISTORY_TURNS_IN_PROMPT = 10
 #: so the API returns a recent window rather than everything Mark has ever asked.
 THREAD_PAGE_LIMIT = 60
 QUESTION_MAX_LENGTH = 1000
+
+#: Batch 397: how long the same words, with nothing said since, are the same question sent
+#: again. It runs from when the first arrived, so it must outlast the longest answer (the
+#: 180-second limit) and leave time to notice and re-send. Both real ones came within 143 s.
+REPEAT_WINDOW = timedelta(minutes=5)
+
+#: The questions being answered in this process, by whose and their words. An answer is
+#: written and stored whether or not the phone still holds the connection it asked on, so a
+#: repeat that arrives meanwhile waits here for that answer instead of paying for a second.
+#: In memory, as the paid-work budget is: the API runs as one process, and Decision #310
+#: ruled out a database lock held across a paid call.
+_answering: dict[tuple[uuid.UUID, str], asyncio.Event] = {}
+
+
+def question_being_answered(user_id: uuid.UUID) -> str | None:
+    """The question of this person's that is being answered now, if one is."""
+    return next((question for asker, question in _answering if asker == user_id), None)
+
+
+_COULD_NOT_ANSWER = "The coach couldn't answer just now. Please try again in a moment."
 
 # Batch 260: v14 names the three new past-data capabilities together. Tools
 # render before the cached prefix, so shipping them separately would invalidate
@@ -911,8 +933,7 @@ def _guard_mark_answer(answer: str, profile_id: uuid.UUID) -> str:
             banned_terms=remaining,
         )
         raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="The coach couldn't answer just now. Please try again in a moment.",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_COULD_NOT_ANSWER
         )
     return guarded
 
@@ -1298,6 +1319,85 @@ class BriefChatService:
         # both anchored to Mark's local day (179.3/179.4); a test that cannot
         # name "today" cannot exercise either.
         now = now or _utcnow()
+
+        # Batch 397: one question, one answer. No ``await`` may come between looking for the
+        # same question under way and marking this one, or two could both believe they are
+        # the first.
+        key = (player.id, cleaned)
+        under_way = _answering.get(key)
+        if under_way is not None:
+            # The wait is as long as an answer, so the connection goes back first: a queue of
+            # waiters each holding one is how the app was once shut out (Decision #310).
+            if commit:
+                await self.session.commit()
+            await under_way.wait()
+            repeat = await self._answered_already(player, cleaned, now, waited=True)
+            if repeat is None:
+                # It failed, so this fails with it. Paying again is for him to choose.
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_COULD_NOT_ANSWER
+                )
+            return repeat
+        _answering[key] = finished = asyncio.Event()
+        try:
+            repeat = await self._answered_already(player, cleaned, now)
+            if repeat is not None:
+                return repeat
+            return await self._answer(
+                player,
+                analysis,
+                cleaned,
+                origin_kind=origin_kind,
+                origin_date=origin_date,
+                client=client,
+                commit=commit,
+                now=now,
+            )
+        finally:
+            del _answering[key]
+            finished.set()
+
+    async def _answered_already(
+        self, player: Profile, question: str, now: datetime, *, waited: bool = False
+    ) -> BriefChatTurn | None:
+        """The stored turn this question already became, when it is one sent again.
+
+        The newest turn, in the same words, within the window. Where it was asked from does
+        not decide it: a question re-sent after the app was reopened comes from whatever page
+        that landed on.
+        """
+        newest = await self._recent_messages(player.id, limit=2)
+        if [row.role for row in newest] != [ROLE_USER, ROLE_ASSISTANT]:
+            return None
+        asked, answered = newest
+        # A turn's two rows share one time; a message the coach sent by itself shares none.
+        if asked.created_utc != answered.created_utc or asked.content != question:
+            return None
+        since = now - asked.created_utc
+        if since > REPEAT_WINDOW:
+            return None
+        log.info(
+            "coach_question_repeated",
+            profile_id=str(player.id),
+            seconds_since_asked=round(since.total_seconds()),
+            waited=waited,
+        )
+        return BriefChatTurn(user_message=asked, assistant_message=answered)
+
+    async def _answer(
+        self,
+        player: Profile,
+        analysis: Analysis | None,
+        cleaned: str,
+        *,
+        origin_kind: str | None,
+        origin_date: date | None,
+        client: BriefChatClient | None,
+        commit: bool,
+        now: datetime,
+    ) -> BriefChatTurn:
+        """Pay for one answer and store the turn."""
+        analysis_id = analysis.id if analysis is not None else None
         local_today = local_date(now, player.timezone)
         await self._enforce_daily_cap(player, local_today)
 

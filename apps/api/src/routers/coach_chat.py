@@ -46,7 +46,12 @@ from src.services.anthropic_text import (
     anthropic_http_status,
     anthropic_user_message,
 )
-from src.services.brief_chat import QUESTION_MAX_LENGTH, BriefChatError, BriefChatService
+from src.services.brief_chat import (
+    QUESTION_MAX_LENGTH,
+    BriefChatError,
+    BriefChatService,
+    question_being_answered,
+)
 from src.services.nudge_alerts import NudgeAlertService
 
 log: structlog.stdlib.BoundLogger = structlog.get_logger(__name__)
@@ -82,6 +87,9 @@ class CoachThreadMeta(ApiMeta):
     """
 
     hasMore: bool = False
+    #: Batch 397: his question that is being answered now, so a phone that lost its request,
+    #: or its page, shows it as on its way instead of unsent.
+    answering: str | None = None
 
 
 class CoachThreadEnvelope(BriefMessageListEnvelope):
@@ -100,10 +108,15 @@ async def list_coach_messages(
     returned is the window immediately older than it. Without it, the newest
     window — which is what every existing caller gets, unchanged.
     """
+    # Read before the messages: a turn is stored before its question stops being answered, so
+    # one that is not being answered here is either among the messages or was never stored.
+    answering = question_being_answered(player.id)
     page = await BriefChatService(db).thread(player, before=before)
     return CoachThreadEnvelope(
         data=[serialize_message(row) for row in page.messages],
-        meta=CoachThreadMeta(generatedAtUtc=generated_at(), hasMore=page.has_more),
+        meta=CoachThreadMeta(
+            generatedAtUtc=generated_at(), hasMore=page.has_more, answering=answering
+        ),
         errors=[],
     )
 

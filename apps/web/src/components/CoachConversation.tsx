@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef } from 'react';
 import { MessageCircle, Send } from 'lucide-react';
 import type { BriefMessage } from '@coach/shared';
 import { Button } from '@/components/ui/button';
@@ -55,7 +55,11 @@ export interface CoachConversationProps {
   status?: CoachConversationStatus;
   /** Shown next to the error copy when `status === 'error'`. */
   onRetry?: () => void;
-  pending: boolean;
+  /** What is in the box; the launcher keeps it, so it outlives the sheet (Batch 397). */
+  draft: string;
+  onDraftChange: (draft: string) => void;
+  /** The question being answered, shown until the thread holds it. While there is one, the box waits. */
+  pendingQuestion: string | null;
   onAsk: (question: string) => void;
   /** Rendered in a scrolling pane when the thread can grow unbounded. */
   scrollMessages?: boolean;
@@ -76,24 +80,18 @@ export function CoachConversation({
   emptyHint,
   status = 'ready',
   onRetry,
-  pending,
+  draft,
+  onDraftChange,
+  pendingQuestion,
   onAsk,
   scrollMessages = false,
   hasMore = false,
   loadingMore = false,
   onLoadMore,
 }: CoachConversationProps) {
-  const [question, setQuestion] = useState('');
-  // The turn Mark just sent, shown immediately rather than waiting for the
-  // round trip and thread-invalidation to bring it back (Batch 193.5 /
-  // UX192-06) — cleared as soon as `pending` drops, whether that is success
-  // (the real turns replace it) or failure (the toast covers it).
-  const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
+  const pending = pendingQuestion !== null;
   const scrollRef = useRef<HTMLOListElement>(null);
 
-  useEffect(() => {
-    if (!pending) setPendingQuestion(null);
-  }, [pending]);
   const dateKeyFormatter = useMemo(
     () =>
       new Intl.DateTimeFormat('en-GB', {
@@ -133,6 +131,8 @@ export function CoachConversation({
     // Retain that boundary if a stale/malformed cached payload reaches this
     // presentation component; it must not take down the rest of a read page.
     if (!Array.isArray(messages)) return [];
+    // The turn Mark just sent is shown immediately rather than waiting for the
+    // round trip to bring it back (Batch 193.5 / UX192-06).
     if (!pendingQuestion) return messages;
     const optimisticTurn: BriefMessage = {
       id: 'optimistic-pending-turn',
@@ -187,11 +187,9 @@ export function CoachConversation({
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    const trimmed = question.trim();
+    const trimmed = draft.trim();
     if (!trimmed || pending) return;
-    setPendingQuestion(trimmed);
     onAsk(trimmed);
-    setQuestion('');
   }
 
   return (
@@ -310,14 +308,14 @@ export function CoachConversation({
         <Textarea
           aria-label={inputLabel}
           placeholder={placeholder}
-          value={question}
-          onChange={(event) => setQuestion(event.target.value)}
+          value={pending ? '' : draft}
+          onChange={(event) => onDraftChange(event.target.value)}
           maxLength={MAX_QUESTION_LENGTH}
           className="min-h-[64px]"
           disabled={pending}
         />
         <div className="flex justify-end">
-          <Button type="submit" size="sm" disabled={pending || !question.trim()}>
+          <Button type="submit" size="sm" disabled={pending || !draft.trim()}>
             <Send className="mr-2 h-4 w-4" aria-hidden />
             Ask
           </Button>
