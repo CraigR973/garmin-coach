@@ -3143,6 +3143,7 @@ Merge and deploy follow the close-out gate; no paid call, nothing regenerated (C
 - *Rejected:* an idempotency key from the phone (a reopened app loses it, which is how 26 Nov happened, and it needs a column); sending again automatically (resumed after a long time in the background it would pay twice by itself); storing the question before its answer (reverses Batch 143's rule that no half turn is ever stored); lowering the limit below the proxy's (throws away answers that arrive).
 - *The trade:* a deliberate re-ask of the same words within five minutes gets the same answer. It has happened at most once in 341 questions (25 Sep, 96 s apart; whether that one was deliberate cannot be told).
 - *Not changed:* every prompt, tool wording and version, what the coach says, the pass-on rules, the daily cap, and any Mark-facing words. The two stored pairs are left as they are.
+- *Live (2 Dec):* [PR #461](https://github.com/CraigR973/garmin-coach/pull/461) squash-merged at 15:23 GMT as `8686681`; both CI waves 16 of 16 at the final head `6344fe8`, the dependency audit included. In the deployed container, on a rolled-back transaction, a repeat of a question still being answered waited for it and got the same turn with one model call; `meta.answering` named the question during and nothing after; nothing was left behind. The reviewer's item for the question sent twice is moved to shipped.
 
 ### 2026-12-02 — The two React Router 6 advisories of 2 Dec are reviewed exceptions
 

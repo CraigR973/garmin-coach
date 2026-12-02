@@ -688,7 +688,7 @@ voice, pass-on tool, high effort and usage-store migration for a monitored produ
 Chat used `coach-chat-v31-2026-11-02`, high effort and a 24,576-token ceiling
 through that cleanup, which changed none of those settings or prompt words.
 
-**Batch 397 — one question, one answer (Decision #517).** A coach answer is written and
+**Batch 397 — one question, one answer (Decision #517; live 2 Dec, PR #461, `8686681`).** A coach answer is written and
 stored whether or not the phone still holds the connection it asked on, and Vercel's proxy
 gives up on a request after 120 seconds, below the chat's 180-second limit. So the phone does
 not decide what became of a question from how its request ended:
