@@ -24,7 +24,11 @@
 - *Queue:* the five findings and the `brief_check` alert moved to shipped (verified once the first real brief is read); the 26 Nov chat fault to shipped (#514; no coach chat since, so not yet seen live); the backup false alarm (#515) and the late strength read (#510; the 25 Nov backstop wrote the next one) verified; the 25 Nov weather outage dismissed. Two suggestions stay open: the question sent twice (being fixed in its own session, branch `claude/laughing-morse-34e910`) and the recovery-week HRV wording (Mark's).
 - *Words:* signed off as written, `docs/drafts/2026-12-01-batch-396-wording.md`.
 
-**Next:** read the first real brief (2 Dec) and the first post-session read, above all `raw_response.briefCheck` for `stage_age_band`, because how the model writes without the band is untested; then move 396's items to verified. The 6 Dec digest must carry no health figure. Craig's: whether REM's age band leaves the metrics table on Home and the brief (asked 1 Dec, not answered), and the GitHub token (`docs/runbooks/backup-proof-token.md`). 391.8 (go or no-go for 392 and 393) after the 6 and 13 Dec digests.
+**2 Dec, 11:21 GMT — the first real brief by the new code is right on all five findings, and they are verified.** Read privately against its packet: no sleep stage set against an age band (prose or list), `briefCheck` passed with no misses, the HRV usual given one way, the Body Battery usual the median, the call the app's with the holiday as the reason. 285eae5e, 6a78bd8d, 4af27ee3, d4ab3ca3 and the `brief_check` alert 0d141433 moved to verified (proposals kept, a `checked` line added to each outcome). The walk finding 224a28aa stays shipped: no post-session read since the deploy.
+- *New fault, not 396's:* the prompt asks the model to say what total the stage percentages share (`MORNING_STAGE_RULE`'s sentence in `morning_analysis.py`), the packet holds no such figure, and on 2 Dec the model gave the time asleep instead of deep + light + REM + awake. An old-code brief (22 Nov) added it up right, and nothing 396 withholds carries it. The fix is the app's figure or the app's sentence; not filed, so tonight's reviewer run is a test of whether it finds it.
+- *The reviewer missed one:* its 1 Dec run fetched that day's brief, which set REM against an age band (its own standing-decision check), and filed nothing.
+
+**Next:** check tonight's reviewer run for a `figure_mismatch` on the 2 Dec brief; the first post-walk read by the new code, then 224a28aa to verified. The 6 Dec digest must carry no health figure. Craig's: whether REM's age band leaves the metrics table on Home and the brief (asked 1 Dec, not answered), and the GitHub token (`docs/runbooks/backup-proof-token.md`). 391.8 (go or no-go for 392 and 393) after the 6 and 13 Dec digests.
 
 **Gotchas:**
 - A shipped item is still open, so a new alert with its fingerprint (`brief_check`, `generation_failure`) adds an occurrence to it instead of opening a new row, until it is verified.
@@ -2959,6 +2963,8 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 ---
 
 ## Log
+
+**2 Dec — Batch 396's first real brief is right on its five findings; they are verified.** Read privately against its packet at 11:20 GMT; 224a28aa (the walk read) waits for a post-walk read by the new code. A new fault, not 396's: the model gave the time asleep as the total the stage percentages share (the same family as Batch 142's time in bed against time asleep), left unfiled so tonight's reviewer run tests whether it finds it; its 1 Dec run read an age-band line and filed nothing.
 
 **2 Dec — One coach question, one answer ([PR #461](https://github.com/CraigR973/garmin-coach/pull/461), `8686681`, Decision #517).** The 26 Nov repeat was Vercel's 120-second proxy limit cutting a request whose answer was stored; the server now answers the same words once and the phone shows a question being answered until it is. Two React Router 6 advisories became reviewed exceptions on the same PR (Decision #518, Craig approved).
 
