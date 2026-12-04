@@ -3162,3 +3162,7 @@ Merge and deploy follow the close-out gate; no paid call, nothing regenerated (C
 - *Left:* `GHSA-wrjc-x8rr-h8h6` and `GHSA-337j-9hxr-rhxg` (both `< 7.18.0`) and #518's `GHSA-x8j4-g9rr-8j87` and `GHSA-7m2v-44vx-v55w`. All four are React Router 6 advisories and go with the React Router 7 move.
 - *Not changed:* the gate's logic, any app code, prompt or migration, and nothing Mark sees.
 - *Live (2 Dec):* [PR #462](https://github.com/CraigR973/garmin-coach/pull/462) squash-merged at 22:58 GMT as `b8d1df8`; both CI waves green at the final head, the dependency audit included. Both hosts serve it; production's React Router chunk is the new one and its CSS file is unchanged.
+
+### 2026-12-04 — Batch 399: the brief is given the total its sleep-stage shares are of
+
+520. **The stored sleep block carries the stage percentages' total in minutes (deep + light + REM + awake), the model is told it beside the basis it already reads, and the brief's check flags a stated total that is not it.** Craig's "Yes, fix it" (4 Dec), on the fault Batch 396's first real brief showed (2 Dec).
