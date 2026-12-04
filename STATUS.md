@@ -6,6 +6,15 @@
 
 ## Now
 
+**4 Dec, 19:17 GMT — Batch 399 is live: the brief is given the total its sleep-stage shares are of, and a wrong one is caught (Decision #520).** [PR #463](https://github.com/CraigR973/garmin-coach/pull/463) squash-merged at 19:09 GMT as `db873df878a74368dce203cf250503fa0ca9d304`; Craig's "Yes, fix it" (4 Dec).
+- *What it does:* the stored sleep block carries `measuredSleepMin`, the sum of the four stage minutes it lists; the model's view says "Last night that total was N minutes." after the stage basis it is told to state (`morning_model_view`); `brief_check` flags `stage_total`, a total more than two minutes from it in a sentence about measured sleep (the evidence is stored with the brief as `stageTotals`, the alert names the miss only, the repair does not try it); the brief's eval counts it hard.
+- *Why:* the prompt asks for that total and the morning held no figure for it. 4 of the 39 totals stated since 1 Aug were the time asleep (16 Sep, 20 Sep, 1 Oct, 2 Dec); the daily reviewer read the 2 Dec one and filed nothing.
+- *No prompt text or version changed,* so nothing stored is withdrawn and no paid test was due.
+- *Gate:* pytest 4,062 passed, 0 skipped (throwaway Postgres); ruff, format, mypy clean; `pnpm -r test` 62 + 722; web build and lint (0 errors); both CI waves 16 of 16; 18 of 18 deliberate breaks each fail a test.
+- *Production (19:10:42 to 19:17 GMT):* `db873df` on both hosts; ready `db: ok`; the private routes 401; web 200; `/health/jobs` ok. No container smoke: on 4 Dec this Mac's network passed only HTTPS (Railway SSH and direct database connections opened and then timed out), so the evidence was a line-for-line SQL port of the check over every stored brief since 1 Aug: all four wrong totals flagged, none of the 35 right ones.
+
+**Next:** read the 5 Dec brief: `sleep.measuredSleepMin` stored, any total it states is that one, `raw_response.briefCheck.stageTotals` empty. Everything under Batch 396's **Next** still stands.
+
 **2 Dec, 22:59 GMT — Batch 398 is live: four reviewed JS audit exceptions are retired (Decision #519).** [PR #462](https://github.com/CraigR973/garmin-coach/pull/462) squash-merged at 22:58 GMT as `b8d1df867070002ee2c0d591822c598e5f3c5236`.
 - *What changed:* three advisories now have their fix in the lockfile, inside the ranges the app declares: React Router 6.30.6 with its router core 1.23.4 (GHSA-jjmj), `postcss-selector-parser` 6.1.5 (GHSA-rj75) and `nanoid` 3.3.18 (GHSA-2v37). GitHub withdrew the fourth (braces, GHSA-vfj7) on 23 Oct. The four left are React Router 6 advisories fixed only in 7.x (GHSA-wrjc, GHSA-337j and #518's two), and go with the React Router 7 move.
 - *What anyone notices:* nothing. The router's path resolution is the only app code that changed: a navigation target that looks like another site (`//host/x`) now stays inside the app. The CSS is byte-identical.
@@ -2972,6 +2981,8 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 ---
 
 ## Log
+
+**4 Dec — The brief's sleep-stage total ([PR #463](https://github.com/CraigR973/garmin-coach/pull/463), `db873df`, Decision #520).** The morning holds the total the stage percentages are shares of and tells the model it; the brief check flags a wrong one. 4 of the 39 totals stated since 1 Aug were the time asleep.
 
 **2 Dec — Four reviewed JS audit exceptions retired ([PR #462](https://github.com/CraigR973/garmin-coach/pull/462), `b8d1df8`, Decision #519).** Three advisories now have their fixes inside the declared ranges (React Router 6.30.6 with router core 1.23.4, `postcss-selector-parser` 6.1.5, `nanoid` 3.3.18; lockfile only) and GitHub withdrew the braces one; the four left wait for React Router 7.
 

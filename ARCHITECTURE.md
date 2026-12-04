@@ -502,7 +502,8 @@ Assembles a context packet (KB + DB data + rolling trend + plan) and calls Claud
       → night's rows not stored? (Batch 364) the row stands as the call
       │   (missing-data floor: Not enough data) · "inputs" · Try again; no paid brief
       → paid brief, from the stored packet less what it must not use: a sleep
-      │   stage's age band, the mean beside a median (morning_model_view, 396)
+      │   stage's age band, the mean beside a median (morning_model_view, 396);
+      │   told last night's stage total, which the sleep block now holds (399)
       │   any copy of the readiness line out · the parts the app writes itself
       │   placed over the model's (brief_app_sections, Batch 396): the metrics
       │   list, the call on a day with no session, the call's first line ·
@@ -510,7 +511,8 @@ Assembles a context packet (KB + DB data + rolling trend + plan) and calls Claud
       │   stands (Batch 369) · the app's readiness line placed, on the mornings
       │   it is due (Batch 377) · brief_check (Batch 318; since Batch 382 it also
       │   finds the app's own words — "packet", a field name, `r=` — and the same
-      │   fix-up call rewrites them) · a miss left alerts Craig
+      │   fix-up call rewrites them; since Batch 399 a wrong stage total, which
+      │   it cannot, as it keeps every figure) · a miss left alerts Craig
           ✓ prose filled into the row · ready     ← commit 3
           ✗ the row stands · "Today's call is ready" · Try again
     ```
