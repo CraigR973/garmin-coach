@@ -129,16 +129,23 @@ Supabase:
 
 After `CI` succeeds for a `main` merge, the `Production deploy freshness`
 workflow polls both the direct Railway health URL and Vercel's same-origin
-`/api/v1/health` for that exact merge SHA. It retries for at most 15 minutes;
-timeout, network failure, `sha=unknown`, or a stale SHA fails the workflow and
-emits a GitHub error annotation. That failing workflow is the independent alert
+`/api/v1/health` for that exact merge SHA, or a newer commit that contains it
+(Batch 400, Decision #521: a second push inside the 15 minutes used to fail the
+first run, 29 of the 30 failures before 2 Dec 2026). Whether a newer commit
+contains the merge is asked of GitHub's compare API with the workflow's own
+read-only token. It retries for at most 15 minutes; timeout, network failure,
+`sha=unknown`, a stale SHA, or a newer one GitHub does not vouch for fails the
+workflow and emits a GitHub error annotation, and each path's line says which. That failing workflow is the independent alert
 for the dropped-webhook incident class; it does not run inside the API scheduler.
 
-The same bounded check can be run manually without credentials:
+The same bounded check can be run manually without credentials (GitHub answers
+60 compare questions an hour without a token; drop `--repository` to accept
+only the exact commit):
 
 ```bash
 python3 scripts/monitor_deploy_freshness.py \
   --expected-sha "$(git rev-parse HEAD)" \
+  --repository CraigR973/garmin-coach \
   --endpoint railway=https://api-production-e2bc7.up.railway.app/api/v1/health \
   --endpoint vercel=https://garmin-coach-one.vercel.app/api/v1/health
 ```
