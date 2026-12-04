@@ -3174,3 +3174,7 @@ Merge and deploy follow the close-out gate; no paid call, nothing regenerated (C
 - *Decided on Craig's behalf (overrulable):* the sum of the rounded stage minutes rather than the rounded sum of their seconds (the brief lists the minutes); a tolerance of two minutes; a hard miss in the eval; no figure in the alert; the repair not asked to try. Trends, the monthly read and the coach chat are not given the total: not seen wrong there, and not this batch.
 - *Not changed:* the prompt, its version and everything stored (nothing withdrawn, no paid test); the basis Home and Trends show; any Mark-facing words; the repair's scope.
 - *Live (4 Dec):* [PR #463](https://github.com/CraigR973/garmin-coach/pull/463) squash-merged at 19:09 GMT as `db873df`; both CI waves 16 of 16 at the final head; both hosts serve it. The first brief written with the figure is 5 Dec's.
+
+### 2026-12-04 — Batch 400: the deploy check passes when a newer deploy contains the commit
+
+521. **The `Production deploy freshness` check counts a host as live when it serves the expected commit or a newer one that contains it, asked of GitHub's compare API with the workflow's own read-only token; anything else still fails after 15 minutes.** Craig's "yes, fix the deploy check" (4 Dec).
