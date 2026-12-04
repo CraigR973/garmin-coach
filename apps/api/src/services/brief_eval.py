@@ -12,7 +12,8 @@ moves without a new run. Until the first run there is no recording, and CI says 
 rather than failing: the run is paid and is Craig's go (``RUN_THE_EVAL``).
 
 The gate (provisional, Decision #453): no case quotes a colour word or a figure the
-morning does not hold, on any pass, and at least nine in ten cases pass every check.
+morning does not hold, or a wrong total for the stage percentages (Batch 399), on any
+pass, and at least nine in ten cases pass every check.
 
 Pure: no database, no model call.
 """
@@ -26,7 +27,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from src.services import morning_analysis
-from src.services.brief_check import MISS_COLOUR_WORDS, MISS_UNKNOWN_FIGURES
+from src.services.brief_check import MISS_COLOUR_WORDS, MISS_STAGE_TOTAL, MISS_UNKNOWN_FIGURES
 from src.services.morning_output_contract import TODAYS_CALL_INSTRUCTION
 
 RECORD_DIR: Final = (
@@ -35,7 +36,9 @@ RECORD_DIR: Final = (
 PRODUCTION_MODEL: Final = "claude-sonnet-5"
 
 #: Misses that fail the gate on any case, on any pass.
-HARD_MISSES: Final = frozenset({MISS_COLOUR_WORDS, MISS_UNKNOWN_FIGURES})
+#: Batch 399 adds a wrong total for the sleep-stage percentages: a figure told to him as a
+#: fact that is not the one the morning holds for it.
+HARD_MISSES: Final = frozenset({MISS_COLOUR_WORDS, MISS_UNKNOWN_FIGURES, MISS_STAGE_TOTAL})
 #: The share of cases that must pass every check on every pass.
 MIN_CLEAN_SHARE: Final = 0.9
 

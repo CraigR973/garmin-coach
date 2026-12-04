@@ -13,6 +13,12 @@ The model was handed two things it must not use and then told not to use them:
 Neither reaches the model now. The stored packet is untouched: the metrics table, Trends, the
 coach and the daily reviewer read what they read before, and the prompt's words are the same.
 
+Batch 399 adds one thing the model is told: last night's total for the stage percentages
+(measured sleep, deep + light + REM + awake), after the basis it is asked to state
+(``ageComparison.sleepStagePctBasis``, the same sentence as a stage row's ``basis``). The
+prompt asks for that total, and the morning held no figure for it: on 2 Dec 2026 the brief
+gave the time asleep, which leaves the awake minutes out.
+
 Pure: no database, no model call.
 """
 
@@ -21,6 +27,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, Final
 
+from src.services.age_norms import SLEEP_STAGE_PCT_BASIS_NOTE
 from src.services.metric_statements import personal_statement
 
 #: ``ageComparison.sleepRows`` that are stages; sleep length and restless moments are not.
@@ -29,6 +36,29 @@ STAGE_KEYS: Final = frozenset(
 )
 _STAGE_FIELDS: Final = ("metricKey", "label", "value", "unit")
 _HRV_WEEK: Final = "hrv_7_day_avg_ms"
+#: Batch 399: said after the stage basis, with the stored ``sleep.measuredSleepMin``.
+_TOTAL_SENTENCE: Final = "Last night that total was {minutes} minutes."
+
+
+def _total_sentence(packet: Mapping[str, Any]) -> str | None:
+    sleep = packet.get("sleep")
+    total = sleep.get("measuredSleepMin") if isinstance(sleep, Mapping) else None
+    if not isinstance(total, int) or isinstance(total, bool) or total <= 0:
+        return None
+    return _TOTAL_SENTENCE.format(minutes=total)
+
+
+def stage_basis(packet: Mapping[str, Any]) -> str | None:
+    """The stage basis the model reads, with last night's total; None without a total."""
+
+    sentence = _total_sentence(packet)
+    return None if sentence is None else f"{SLEEP_STAGE_PCT_BASIS_NOTE} {sentence}"
+
+
+def _with_total(basis: Any, sentence: str) -> Any:
+    if not isinstance(basis, str) or not basis.strip() or sentence in basis:
+        return basis
+    return f"{basis} {sentence}"
 
 
 def _without(value: Mapping[str, Any], *names: str) -> dict[str, Any]:
@@ -101,4 +131,19 @@ def morning_model_view(packet: Mapping[str, Any]) -> dict[str, Any]:
         view["ageComparison"] = _age_comparison(view["ageComparison"])
     if "yesterdayLoad" in view:
         view["yesterdayLoad"] = _yesterday(view["yesterdayLoad"])
+    sentence = _total_sentence(packet)
+    if sentence is not None:
+        comparison = view.get("ageComparison")
+        if isinstance(comparison, dict) and "sleepStagePctBasis" in comparison:
+            basis = _with_total(comparison["sleepStagePctBasis"], sentence)
+            view["ageComparison"] = {**comparison, "sleepStagePctBasis": basis}
+        if isinstance(view.get("metricsVsBaselines"), list):
+            view["metricsVsBaselines"] = [
+                {**row, "basis": _with_total(row["basis"], sentence)}
+                if isinstance(row, Mapping)
+                and row.get("metricKey") in STAGE_KEYS
+                and "basis" in row
+                else row
+                for row in view["metricsVsBaselines"]
+            ]
     return view

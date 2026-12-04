@@ -36,7 +36,12 @@ The checks (318.3):
   raw source label, an ``r=`` figure (Batch 382: the 7 Nov brief said "the packet only gives
   me today's planned sessions"; ``services.internal_words`` holds the rule);
 * ``stage_age_band``: a sleep stage set against an age band (Batch 396: 369.3 forbids it, and
-  nothing looked; 14 of 21 briefs from 11 Nov to 1 Dec 2026 did it).
+  nothing looked; 14 of 21 briefs from 11 Nov to 1 Dec 2026 did it);
+* ``stage_total``: a sentence about measured sleep that gives, as the total the stage
+  percentages are shares of, a number of minutes more than two from it (Batch 399: 4 of the
+  39 sentences that gave one from 1 Aug to 2 Dec 2026 gave the time asleep, which leaves the
+  awake minutes out). The one repair call keeps every figure, so it is not asked to mend
+  this; the alert names the miss and the figures stay with the brief.
 
 Pure: no database, no model call. The brief's eval (``services.brief_eval``) scores its
 recorded answers with the same function.
@@ -67,6 +72,7 @@ MISS_CALL_SHAPE: Final = "call_shape"
 MISS_INTERNAL_WORDS: Final = "internal_words"
 MISS_CALL_SENTENCE: Final = "call_sentence"
 MISS_STAGE_AGE_BAND: Final = "stage_age_band"
+MISS_STAGE_TOTAL: Final = "stage_total"
 MISSES: Final = (
     MISS_CALL_NOT_FIRST,
     MISS_CALL_OPENING,
@@ -80,6 +86,7 @@ MISSES: Final = (
     MISS_INTERNAL_WORDS,
     MISS_CALL_SENTENCE,
     MISS_STAGE_AGE_BAND,
+    MISS_STAGE_TOTAL,
 )
 
 _HEADING = re.compile(r"^\s{0,3}#{1,6}\s+(?P<heading>.+?)\s*#*\s*$", re.MULTILINE)
@@ -133,6 +140,22 @@ _SLEEP_STAGE = re.compile(
     r"|\*\*(?:deep|light|awake)\b",
     re.IGNORECASE,
 )
+#: Batch 399: a number of minutes given as a total ("the same 420-minute total", "a total of
+#: 460 minutes", "460 minutes in total", "460 minutes of measured sleep"), looked for only in
+#: a sentence about measured sleep.
+_STAGE_TOTAL = re.compile(
+    r"(?<![\d.])(\d{2,4})[- ]minute total\b"
+    r"|\btotal of (?:about |around |roughly )?(\d{2,4}) min(?:ute)?s?\b"
+    r"|(?<![\d.])(\d{2,4}) min(?:ute)?s? (?:in )?total\b"
+    r"|(?<![\d.])(\d{2,4}) min(?:ute)?s? of measured sleep\b",
+    re.IGNORECASE,
+)
+_MEASURED_SLEEP = re.compile(
+    r"\bmeasured sleep\b|\bdeep\s*\+\s*light\s*\+\s*REM\s*\+\s*awake\b", re.IGNORECASE
+)
+_STAGE_MINUTES: Final = ("deepSleepMin", "lightSleepMin", "remSleepMin", "awakeSleepMin")
+#: Four stages each rounded to the minute sum to within two minutes of their seconds' total.
+STAGE_TOTAL_TOLERANCE_MIN: Final = 2
 _READINESS = re.compile(r"\breadiness\b", re.IGNORECASE)
 _SIX_WEEKS = re.compile(r"\b(?:six|6)[- ]weeks?\b", re.IGNORECASE)
 _SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+")
@@ -231,6 +254,7 @@ class BriefCheck:
     internal_words: tuple[str, ...] = ()
     incomplete_call_sentence: str | None = None
     stage_age_lines: tuple[str, ...] = ()
+    stage_totals: tuple[str, ...] = ()
     details: Mapping[str, Any] = field(default_factory=dict)
 
     @property
@@ -250,6 +274,7 @@ class BriefCheck:
             "internalWords": list(self.internal_words),
             "incompleteCallSentence": self.incomplete_call_sentence,
             "stageAgeLines": list(self.stage_age_lines),
+            "stageTotals": list(self.stage_totals),
         }
 
 
@@ -331,6 +356,44 @@ def _stage_age_lines(markdown: str) -> tuple[str, ...]:
             for sentence in _SENTENCE_BREAK.split(line)
         ):
             found.append(" ".join(line.split()))
+    return tuple(found)
+
+
+def _stage_total(packet: Mapping[str, Any]) -> int | None:
+    """The total the stage percentages are shares of, in minutes (Batch 399).
+
+    The stored ``sleep.measuredSleepMin``; for a morning stored before it, the sum of the
+    stage minutes the sleep block holds, which is how it is made.
+    """
+
+    sleep = _mapping(packet.get("sleep"))
+    total = sleep.get("measuredSleepMin")
+    if isinstance(total, int) and not isinstance(total, bool):
+        return total if total > 0 else None
+    minutes = [
+        value
+        for value in (sleep.get(key) for key in _STAGE_MINUTES)
+        if isinstance(value, int | float) and not isinstance(value, bool)
+    ]
+    return round(sum(minutes)) if minutes else None
+
+
+def _stage_totals(packet: Mapping[str, Any], markdown: str) -> tuple[str, ...]:
+    """Each total given for the stage percentages that is not theirs: "420 against 460"."""
+
+    total = _stage_total(packet)
+    if total is None:
+        return ()
+    found: list[str] = []
+    for line in markdown.splitlines():
+        for sentence in _SENTENCE_BREAK.split(line):
+            if not _MEASURED_SLEEP.search(sentence):
+                continue
+            for match in _STAGE_TOTAL.finditer(sentence):
+                said = int(next(group for group in match.groups() if group))
+                wrong = f"{said} against {total}"
+                if abs(said - total) > STAGE_TOTAL_TOLERANCE_MIN and wrong not in found:
+                    found.append(wrong)
     return tuple(found)
 
 
@@ -458,6 +521,9 @@ def check_brief(packet: Mapping[str, Any], markdown: str) -> BriefCheck:
     stage_age = _stage_age_lines(markdown)
     if stage_age:
         misses.append(MISS_STAGE_AGE_BAND)
+    stage_totals = _stage_totals(packet, markdown)
+    if stage_totals:
+        misses.append(MISS_STAGE_TOTAL)
 
     return BriefCheck(
         misses=tuple(misses),
@@ -470,5 +536,6 @@ def check_brief(packet: Mapping[str, Any], markdown: str) -> BriefCheck:
         internal_words=internal,
         incomplete_call_sentence=incomplete_sentence,
         stage_age_lines=stage_age,
+        stage_totals=stage_totals,
         details={"heading": TODAYS_CALL_HEADING},
     )

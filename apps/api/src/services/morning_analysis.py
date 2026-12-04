@@ -2973,6 +2973,11 @@ def _sleep_packet(
         "lightSleepMin": _minutes(row.light_sleep_sec),
         "remSleepMin": _minutes(row.rem_sleep_sec),
         "awakeSleepMin": _minutes(row.awake_sleep_sec),
+        # Batch 399: the total the stage percentages are shares of. Asked to say what that
+        # total is and given no figure for it, the brief gave the time asleep, which leaves
+        # the awake minutes out, in 4 of the 39 sentences that named one (1 Aug to 2 Dec
+        # 2026).
+        "measuredSleepMin": _measured_sleep_min(row),
         "averageSpo2Pct": row.average_spo2_pct,
         "lowestSpo2Pct": row.lowest_spo2_pct,
         "averageRespiration": row.average_respiration,
@@ -3887,6 +3892,21 @@ def _date_label(value: date) -> str:
 
 def _minutes(seconds: int | None) -> int | None:
     return round(seconds / 60) if seconds is not None else None
+
+
+def _measured_sleep_min(row: Sleep) -> int | None:
+    """Measured sleep in minutes, deep + light + REM + awake: the stage percentages' total.
+
+    Batch 399. The sum of each stage's own rounded minutes, as the sleep block lists them,
+    so the figures the brief gives add up for him; the percentages divide by the same
+    stages' seconds (``age_norms.measured_sleep_sec``), never more than two minutes away. A
+    stage that was not recorded is left out, as the percentages leave it out; None when no
+    stage was recorded.
+    """
+
+    stages = (row.deep_sleep_sec, row.light_sleep_sec, row.rem_sleep_sec, row.awake_sleep_sec)
+    minutes = [round(seconds / 60) for seconds in stages if seconds is not None]
+    return sum(minutes) if minutes else None
 
 
 def _time_in_bed_min(row: Sleep) -> int | None:
