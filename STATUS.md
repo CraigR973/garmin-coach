@@ -6,6 +6,15 @@
 
 ## Now
 
+**5 Dec, 16:57 GMT — Batch 402 is live: knee-friendly dumbbell sessions (Decision #524).** [PR #466](https://github.com/CraigR973/garmin-coach/pull/466) squash-merged at 16:54 GMT as `9af66f4af9ba9665501fe61c44bdee41d2e8391b`; Craig's "all as recommended" (5 Dec).
+- *What changed:* Dumbbells A's reverse lunge is a glute bridge and Dumbbells B's step-up a goblet squat, in the next plan's template, the watch's moves and A's harder-version line. A is still recognised on the watch by its Romanian deadlift.
+- *His sessions:* `tools.dumbbell_swap` ran in the deployed container at 16:56 GMT: a dry run found 12 (6 A, 6 B, 10 Dec to 16 Jan), and `--commit --expect 12` wrote each as a new version stamped `operator_edit`, with 12 `workout_edited` audit rows holding the reason. Read back: none of the 12 names either move. Today's Dumbbells B was already done, so it stays as recorded.
+- *His watch:* the 10 Dec Dumbbells A he put on his watch at 00:08 still has the lunge. His next "Put on watch" tap takes it off and puts the new one up; the app still writes to Garmin only when he asks.
+- *Gate:* pytest 4,117 passed, 0 skipped; ruff, format, mypy clean; `pnpm -r test` 62 + 722; web build and lint (0 errors); both CI waves 16 of 16; 18 of 18 deliberate breaks each fail a test.
+- *Production (16:55:35 to 16:57 GMT):* `9af66f4` on both hosts; ready `db: ok`; the private routes 401; web 200; `/health/jobs` ok.
+
+**Next:** Craig tells Mark: the two moves are swapped, and one tap on "Put on watch" replaces the copy already on his watch. The A sessions' 2 Nov move reason is no longer attached to them (the coach says Craig changed them); nothing else is due.
+
 **5 Dec, 12:37 GMT — Batch 401 is live: the web app runs React Router 7, and the dependency audit has no reviewed exceptions left (Decision #522).** [PR #465](https://github.com/CraigR973/garmin-coach/pull/465) squash-merged at 12:36 GMT as `303ae743374b1437b96bc73f9dea0363388c7b6e`; Craig's "2) yes" (5 Dec).
 - *What changed:* `react-router-dom` 6.30 → 7.18.6, keeping the package name; only the router moved in the lockfile; no app code changed. The audit's last four exceptions (all React Router 6) are retired, so any new advisory fails CI until someone reviews it.
 - *What anyone notices:* nothing, except that a page whose code is not yet loaded now keeps the current page on screen instead of flashing the loading skeleton (v7 runs navigation as a transition).
@@ -2997,6 +3006,8 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 ---
 
 ## Log
+
+**5 Dec — Knee-friendly dumbbell sessions ([PR #466](https://github.com/CraigR973/garmin-coach/pull/466), `9af66f4`, Decision #524).** A's reverse lunge is a glute bridge and B's step-up a goblet squat, in the next plan, on the watch and in the 12 upcoming sessions (new versions, reason recorded).
 
 **5 Dec — The web app moves to React Router 7 ([PR #465](https://github.com/CraigR973/garmin-coach/pull/465), `303ae74`, Decision #522).** No app code changed; the dependency audit's last four reviewed exceptions are retired.
 
