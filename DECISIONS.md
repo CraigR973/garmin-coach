@@ -3202,3 +3202,7 @@ Merge and deploy follow the close-out gate; no paid call, nothing regenerated (C
 - *Split off:* a complaint about two dumbbell moves on 24 Nov was answered with alternatives but not passed on, and every later session kept both moves (Batch 402). An answer on 5 Dec failed after #514's continuation also came back with reasoning only and no text (Batch 403).
 - *Not recorded:* whether the three emails reached Craig's inbox; whether Mark was told why Dumbbells A moved to Thursdays (#484's interim).
 - *Not changed:* the coach's prompt, tools or version.
+
+### 2026-12-05 — Batch 402: knee-friendly dumbbell sessions
+
+524. **Dumbbells A's reverse lunge becomes a glute bridge and Dumbbells B's step-up a goblet squat, in the next plan, on his watch and in every upcoming session; each changed session is a new version stamped as Craig's edit, with its reason.** Craig's "all as recommended" (5 Dec).
