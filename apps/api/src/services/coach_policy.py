@@ -620,6 +620,8 @@ INTERNAL_SOURCE_BASIS: dict[str, str] = {
     # Batch 381: a move Craig made, or one made on his decision. Its reason, when the
     # move recorded one, travels beside it as ``moveReason``.
     "operator_move": "moved to this day by Craig, not by you",
+    # Batch 402: a session's content Craig changed (``tools.dumbbell_swap``).
+    "operator_edit": "changed by Craig, not by you",
     "weekly_restructure": "moved when the week was rearranged",
     "interval_editor": "edited in the app's interval editor",
     "reset_week": "eased to a recovery week",
