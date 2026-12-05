@@ -6,6 +6,14 @@
 
 ## Now
 
+**5 Dec, 17:13 GMT — Batch 403 is live: a coach answer that stays empty gets one last try with thinking off (Decision #525).** [PR #467](https://github.com/CraigR973/garmin-coach/pull/467) squash-merged at 17:11 GMT as `51933be64ec961b69592701a526ea6202f0663e2`; Craig's "all as recommended" (5 Dec).
+- *What it does:* when a tool-loop answer and #514's "Please continue" retry both come back as reasoning only, the same messages go once more with thinking off and tools off, on a model known to accept it. A third empty answer fails as before.
+- *Why:* at 10:04 GMT on 5 Dec a coach answer failed that way; Mark got an error.
+- *Gate:* pytest 4,124 passed, 0 skipped; ruff, format, mypy clean; `pnpm -r test` 62 + 722; web build and lint (0 errors); both CI waves 16 of 16; 6 of 6 deliberate breaks each fail a test.
+- *Production (17:12:20 to 17:13 GMT):* `51933be` on both hosts; ready `db: ok`; the private routes 401; web 200; `/health/jobs` ok. In the deployed container, the production model (`claude-sonnet-5`, adaptive thinking) gets the last try with thinking `disabled`.
+
+**Next:** the next real empty answer shows `anthropic_empty_answer_thinking_off` in the API logs; with `answered=true`, item 52cd1684 (shipped, 2 occurrences) can be marked verified. A switch to Claude Sonnet 5.5 must add its own entry (`between_tools`).
+
 **5 Dec, 16:57 GMT — Batch 402 is live: knee-friendly dumbbell sessions (Decision #524).** [PR #466](https://github.com/CraigR973/garmin-coach/pull/466) squash-merged at 16:54 GMT as `9af66f4af9ba9665501fe61c44bdee41d2e8391b`; Craig's "all as recommended" (5 Dec).
 - *What changed:* Dumbbells A's reverse lunge is a glute bridge and Dumbbells B's step-up a goblet squat, in the next plan's template, the watch's moves and A's harder-version line. A is still recognised on the watch by its Romanian deadlift.
 - *His sessions:* `tools.dumbbell_swap` ran in the deployed container at 16:56 GMT: a dry run found 12 (6 A, 6 B, 10 Dec to 16 Jan), and `--commit --expect 12` wrote each as a new version stamped `operator_edit`, with 12 `workout_edited` audit rows holding the reason. Read back: none of the 12 names either move. Today's Dumbbells B was already done, so it stays as recorded.
@@ -3006,6 +3014,8 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 ---
 
 ## Log
+
+**5 Dec — A coach answer that stays empty gets one last try with thinking off ([PR #467](https://github.com/CraigR973/garmin-coach/pull/467), `51933be`, Decision #525).** After #514's retry is empty too, the same messages go once more with thinking off and tools off on Claude Sonnet 5.
 
 **5 Dec — Knee-friendly dumbbell sessions ([PR #466](https://github.com/CraigR973/garmin-coach/pull/466), `9af66f4`, Decision #524).** A's reverse lunge is a glute bridge and B's step-up a goblet squat, in the next plan, on the watch and in the 12 upcoming sessions (new versions, reason recorded).
 
