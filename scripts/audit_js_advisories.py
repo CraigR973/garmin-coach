@@ -14,44 +14,10 @@ class ReviewedAdvisory:
     reason: str
 
 
-REVIEWED_ADVISORIES: dict[str, ReviewedAdvisory] = {
-    "GHSA-wrjc-x8rr-h8h6": ReviewedAdvisory(
-        severity="moderate",
-        reason=(
-            "React Router 6 open-redirect bypass. This app uses client-side "
-            "declarative routing and same-origin-normalized navigation targets; "
-            "React Router 7 migration is tracked separately."
-        ),
-    ),
-    "GHSA-337j-9hxr-rhxg": ReviewedAdvisory(
-        severity="moderate",
-        reason=(
-            "React Router SSR hydration constructor injection. Not applicable to "
-            "this Vite client-only declarative-mode app."
-        ),
-    ),
-    "GHSA-x8j4-g9rr-8j87": ReviewedAdvisory(
-        severity="high",
-        reason=(
-            "React Router 6 polynomial-time ReDoS in matchPath/matchRoutes trailing-slash "
-            "handling; fixed only in 7.18.3 and 8.3.1, and 6.30.6, the last 6.x, is "
-            "affected. This app matches routes only in the browser, on the path of the "
-            "page the user opened, so a crafted link can at most stall that user's own "
-            "tab; nothing matches routes on a server. Approved by Craig, 2 Dec 2026; "
-            "revisit with the React Router 7 move."
-        ),
-    ),
-    "GHSA-7m2v-44vx-v55w": ReviewedAdvisory(
-        severity="moderate",
-        reason=(
-            "React Router 6 open redirect via a tab character in redirect() paths; fixed "
-            "only in 7.18.3 and 8.3.1. This app never calls redirect(): it has no "
-            "data-router loaders or actions and navigates with <Navigate> and navigate() "
-            "to its own paths. Approved by Craig, 2 Dec 2026; revisit with the React "
-            "Router 7 move."
-        ),
-    ),
-}
+#: Batch 401 (Decision #522): empty since the move to React Router 7.18.6, which fixes the last
+#: four (GHSA-wrjc-x8rr-h8h6, GHSA-337j-9hxr-rhxg, GHSA-x8j4-g9rr-8j87, GHSA-7m2v-44vx-v55w).
+#: Add an entry only for an advisory reviewed and approved as not applicable, with its reason.
+REVIEWED_ADVISORIES: dict[str, ReviewedAdvisory] = {}
 
 FAIL_SEVERITIES = {"high", "critical"}
 
