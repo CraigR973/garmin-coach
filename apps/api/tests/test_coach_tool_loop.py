@@ -15,8 +15,10 @@ from anthropic.types import Message
 from src.config import settings
 from src.services.anthropic_text import (
     MAX_TOOL_ROUNDS,
+    THINKING_OFF,
     ToolResult,
     generate_anthropic_text_with_tools,
+    thinking_off_for,
 )
 from src.services.morning_analysis import MorningAnalysisError
 
@@ -104,16 +106,16 @@ class _Recorder:
 
 
 async def _run(executor: _Recorder, **overrides: Any) -> Any:
+    options: dict[str, Any] = {"model_name": "claude-test", **overrides}
     return await generate_anthropic_text_with_tools(
         api_key="test-key",
-        model_name="claude-test",
         max_tokens=4096,
         system_prompt="system",
         user_prompt="How did I sleep on 12 August?",
         error_cls=MorningAnalysisError,
         tools=TOOLS,
         execute_tool=executor,
-        **overrides,
+        **options,
     )
 
 
@@ -536,3 +538,98 @@ async def test_a_continuation_cut_off_or_refused_is_still_loud(stop: str) -> Non
 
     with pytest.raises(MorningAnalysisError, match=stop):
         await _run(_Recorder())
+
+
+# -- Batch 403: an answer that stays empty gets one last try with thinking off ---------------
+
+SONNET_5 = "claude-sonnet-5"
+
+
+@pytest.mark.asyncio
+async def test_on_sonnet_5_a_second_empty_answer_gets_one_last_try_with_thinking_off() -> None:
+    """5 Dec 2026: the continuation came back as reasoning only too, and Mark got an error."""
+
+    lookup = {"startDate": "2026-11-01", "endDate": "2026-11-30"}
+    empty = {"stop_reason": "end_turn", "content": EMPTY_ANSWERS["thinking_only"]}
+    _Scripted.load(
+        {"stop_reason": "tool_use", "content": [_tool_use("tu_1", "get_sleep_nights", lookup)]},
+        {**empty, "usage": {"input_tokens": 30, "output_tokens": 3}},
+        {**empty, "usage": {"input_tokens": 31, "output_tokens": 3}},
+        {
+            "stop_reason": "end_turn",
+            "content": [{"type": "text", "text": "Here is your month."}],
+            "usage": {"input_tokens": 50, "output_tokens": 20},
+        },
+    )
+
+    result = await _run(_Recorder(), model_name=SONNET_5, thinking={"type": "adaptive"})
+
+    assert result.output_markdown == "Here is your month."
+    assert result.api_calls == 4
+    continuation, last_try = _Scripted.payloads[2], _Scripted.payloads[3]
+    assert continuation["thinking"] == {"type": "adaptive"}
+    assert last_try["thinking"] == {"type": "disabled"}
+    assert last_try["tool_choice"] == {"type": "none"}
+    # The same conversation: neither empty response is echoed back.
+    assert last_try["messages"] == continuation["messages"]
+    assert last_try["messages"][-1] == {"role": "user", "content": "Please continue"}
+    assert result.usage is not None
+    assert result.usage["input_tokens"] == 30 + 31 + 50
+
+
+@pytest.mark.asyncio
+async def test_a_third_empty_answer_fails_loudly_and_never_loops() -> None:
+    empty = {"stop_reason": "end_turn", "content": EMPTY_ANSWERS["thinking_only"]}
+    _Scripted.load(empty, empty, empty)
+
+    with pytest.raises(MorningAnalysisError, match="did not contain text output"):
+        await _run(_Recorder(), model_name=SONNET_5, thinking={"type": "adaptive"})
+
+    assert _Scripted.calls == 3
+    assert _Scripted.payloads[2]["thinking"] == {"type": "disabled"}
+
+
+@pytest.mark.asyncio
+async def test_with_thinking_already_off_there_is_no_third_try() -> None:
+    empty = {"stop_reason": "end_turn", "content": EMPTY_ANSWERS["thinking_only"]}
+    _Scripted.load(empty, empty)
+
+    with pytest.raises(MorningAnalysisError, match="did not contain text output"):
+        await _run(_Recorder(), model_name=SONNET_5, thinking={"type": "disabled"})
+
+    assert _Scripted.calls == 2
+
+
+@pytest.mark.asyncio
+async def test_a_first_try_that_answers_needs_no_last_try() -> None:
+    _Scripted.load(
+        {"stop_reason": "end_turn", "content": []},
+        {"stop_reason": "end_turn", "content": [{"type": "text", "text": "Your week."}]},
+    )
+
+    result = await _run(_Recorder(), model_name=SONNET_5, thinking={"type": "adaptive"})
+
+    assert result.output_markdown == "Your week." and _Scripted.calls == 2
+    assert all(payload["thinking"] == {"type": "adaptive"} for payload in _Scripted.payloads)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stop", ["max_tokens", "refusal"])
+async def test_a_last_try_cut_off_or_refused_is_still_loud(stop: str) -> None:
+    empty = {"stop_reason": "end_turn", "content": []}
+    _Scripted.load(empty, empty, {"stop_reason": stop, "content": [{"type": "text", "text": "x"}]})
+
+    with pytest.raises(MorningAnalysisError, match=stop):
+        await _run(_Recorder(), model_name=SONNET_5, thinking={"type": "adaptive"})
+
+
+def test_only_a_model_known_to_accept_it_turns_thinking_off() -> None:
+    """Sonnet 5 accepts ``disabled``; Sonnet 5.5 would 400 on it and Opus 5.5 can't turn
+    thinking off at all, so an unknown model keeps #514's single retry."""
+
+    assert THINKING_OFF == {SONNET_5: {"type": "disabled"}}
+    assert thinking_off_for(SONNET_5, {"type": "adaptive"}) == {"type": "disabled"}
+    assert thinking_off_for(SONNET_5, None) == {"type": "disabled"}
+    assert thinking_off_for(SONNET_5, {"type": "disabled"}) is None
+    for model in ("claude-sonnet-5-5", "claude-opus-5-5", "claude-test"):
+        assert thinking_off_for(model, {"type": "adaptive"}) is None

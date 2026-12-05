@@ -29,7 +29,7 @@ import asyncio
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Literal, Protocol, TypedDict
+from typing import Any, Final, Literal, Protocol, TypedDict
 
 import structlog
 from anthropic import (
@@ -836,6 +836,24 @@ MAX_TOOL_USES = 4
 #: Anthropic's stop-reason guide: a new user message after the tool results.
 EMPTY_ANSWER_CONTINUATION = "Please continue"
 
+#: Batch 403 (Decision #525): the setting that turns thinking off, on the models known to
+#: accept it. Claude Sonnet 5 does; Claude Sonnet 5.5 rejects ``disabled`` (its off setting is
+#: ``between_tools``) and Claude Opus 5.5 cannot turn thinking off, so a model not listed keeps
+#: #514's single retry. Inside a tool loop the API does not refuse the change: it runs that one
+#: request without thinking ("mid-turn conflicts degrade gracefully", Anthropic's thinking
+#: guide), which is the point.
+THINKING_OFF: Final[dict[str, AnthropicThinking]] = {"claude-sonnet-5": {"type": "disabled"}}
+
+
+def thinking_off_for(
+    model_name: str, thinking: AnthropicThinking | None
+) -> AnthropicThinking | None:
+    """The thinking setting for an empty answer's last try, or ``None`` for no last try."""
+
+    if thinking is not None and thinking.get("type") == "disabled":
+        return None
+    return THINKING_OFF.get(model_name)
+
 
 async def generate_anthropic_text_with_tools(
     *,
@@ -887,8 +905,14 @@ async def generate_anthropic_text_with_tools(
     a continuation prompt in a new user message, never the empty response sent
     back. So an ``end_turn`` with no text sends :data:`EMPTY_ANSWER_CONTINUATION`
     once, tools off and thinking unchanged (thinking does not toggle inside a
-    turn), under the same deadline; the empty response is not echoed. A second
-    empty answer fails as before, so this never loops.
+    turn), under the same deadline; the empty response is not echoed.
+
+    **A second empty answer gets one last try with thinking off (Decision #525).** On
+    5 Dec 2026 the continuation came back as reasoning only too (3,118 of 3,121 output
+    tokens thinking) and Mark got an error. So on a model that accepts it
+    (:data:`THINKING_OFF`), and unless thinking is already off, the same messages are sent
+    once more with thinking off and tools off. A third empty answer fails as before, so
+    this never loops.
 
     **One deadline for the whole answer, not one per round (Batch 261).** Before
     this, every round called ``_create_with_retry`` with no deadline of its own,
@@ -918,7 +942,9 @@ async def generate_anthropic_text_with_tools(
     raw: dict[str, Any] = {}
     deadline = time.monotonic() + settings.anthropic_read_timeout_seconds
 
-    async def send(tool_choice: dict[str, Any] | None) -> dict[str, Any]:
+    async def send(
+        tool_choice: dict[str, Any] | None, *, thinking_now: AnthropicThinking | None = None
+    ) -> dict[str, Any]:
         """One paid call of this answer: under the shared deadline, counted, and
         loud on a cut-off or a refusal. Returns the serialized response."""
         nonlocal api_calls
@@ -929,7 +955,7 @@ async def generate_anthropic_text_with_tools(
                 max_tokens=max_tokens,
                 system_prompt=system_prompt,
                 messages=messages,
-                thinking=thinking,
+                thinking=thinking_now if thinking_now is not None else thinking,
                 effort=effort,
                 tools=tools,
                 tool_choice=tool_choice,
@@ -1005,6 +1031,13 @@ async def generate_anthropic_text_with_tools(
         raw = await send({"type": "none"})
         output = text_from_content(raw.get("content"))
         log.info("anthropic_empty_answer_continued", model_name=model_name, answered=bool(output))
+        off = thinking_off_for(model_name, thinking)
+        if not output and raw.get("stop_reason") == "end_turn" and off is not None:
+            raw = await send({"type": "none"}, thinking_now=off)
+            output = text_from_content(raw.get("content"))
+            log.info(
+                "anthropic_empty_answer_thinking_off", model_name=model_name, answered=bool(output)
+            )
     if not output:
         raise error_cls("Claude response did not contain text output.")
     resolved_model = _resolved_model(raw, model_name)
