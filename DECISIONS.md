@@ -3218,3 +3218,7 @@ Merge and deploy follow the close-out gate; no paid call, nothing regenerated (C
 - *Decided on Craig's behalf (overrulable):* which move replaces which (the bridge for the lunge, as A already has a squat and a deadlift; the goblet squat for the step-up, working the same muscles); the low hops stay, as they were not named; new versions rather than in-place edits, so the history stays and the watch can see the change; the watch changes only at his next tap; the coach is told who changed a session, not why (the reason is on the audit row).
 - *Not changed:* any session's day, length or dose; anything already done; rides; the words of any other line.
 - *Live (5 Dec):* [PR #466](https://github.com/CraigR973/garmin-coach/pull/466) squash-merged at 16:54 GMT as `9af66f4`; both CI waves 16 of 16. The tool's dry run found 12 sessions and `--commit --expect 12` wrote them at 16:56 GMT; read back, none names either move. A side effect: the A sessions Craig moved on 2 Nov are new rows now, so their move reason (#489) is no longer attached and the coach says Craig changed them.
+
+### 2026-12-05 — Batch 403: a coach answer that stays empty gets one last try with thinking off
+
+525. **When a tool-loop answer comes back as reasoning only and the "Please continue" retry (Decision #514) does too, one more request is sent with thinking off and tools off, on models that accept it (Claude Sonnet 5); a third empty answer fails as before.** Craig's "all as recommended" (5 Dec).
