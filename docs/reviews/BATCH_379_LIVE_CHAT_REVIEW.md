@@ -1,12 +1,9 @@
 # Batch 379 — Live coach conversation: sanitised review record
 
-**Status (8 Nov 2026):** the read-only review is complete. Craig partially
-accepted it on 8 Nov (Decision #484) and holds the rest open. Batch 379 is
-**not** complete. Batch 345 stays in progress;
-Batch 378 is untouched. This record holds no conversation wording, captures or
-health values. Mark's verbatim questions and answers, and the source extracts,
-are kept in git-ignored private evidence (`scratchpad/batch-379-live-chat/`,
-owner-only files). Answers are numbered #1–#43 there and here.
+**Status (5 Dec 2026):** **closed.** Craig accepted the review in full on 5 Dec
+(Decision #523), waiving coverage gaps 2 and 4 by name; Batches 345 and 379 are
+closed. The 8 Nov partial acceptance (Decision #484) is kept below as it was. This
+record holds no conversation wording, captures or health values.
 
 ## Method
 
@@ -204,3 +201,32 @@ replacement-route claim exists to check.
   - `daily_metrics` keeps a wake row and a settled row per date; the coach's
     lookup falls back to settled rows, which are the only kind stored before
     21 Jun.
+
+## Final acceptance (5 Dec, Decision #523)
+
+Re-checked read-only on 5 Dec against everything stored since the 7 Nov clean-up:
+30 questions answered, 11 Nov to 5 Dec.
+
+- **Held open on 8 Nov, now closed:**
+  - Dated-claim accuracy: Batch 380, accepted 15 Nov (Decision #505).
+  - Plan-move provenance: Batch 381, closed 9 Nov (Decision #489). Seen live on
+    16 Nov: the coach named the operator move correctly.
+  - Pass-on delivery: Batch 378, closed 24 Nov. Seen live on 5 Dec: three
+    pass-ons, each emailed to Craig within seconds (`operator email sent`).
+- **Coverage gaps:**
+  1. Answers since the clean-up: met (30).
+  2. A cut or HRV-floor challenge: **not seen; waived by Craig.**
+  3. A symptom report: partly met (a complaint about two dumbbell moves on 24 Nov, answered with
+     alternatives; no floor symptom).
+  4. A plan or interval change offered: **not seen; waived by Craig.** Two questions
+     invited one; the coach offered none.
+  5. Recall of an earlier conversation: met (16 Nov).
+  6. Pass-on delivery: met (above).
+- **Split off, not part of this acceptance:**
+  - The 24 Nov complaint about two dumbbell moves was not passed on, and every later session
+    kept the moves named: Batch 402.
+  - An answer on 5 Dec failed after the empty-answer continuation (Decision #514)
+    also came back empty: Batch 403.
+- **Not recorded:** whether the three 5 Dec emails reached Craig's inbox; whether the
+  8 Nov interim note about the Thursday dumbbell move reached Mark.
+

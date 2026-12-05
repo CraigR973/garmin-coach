@@ -3194,3 +3194,11 @@ Merge and deploy follow the close-out gate; no paid call, nothing regenerated (C
 - *Decided on Craig's behalf (overrulable):* 7.18.6 rather than 7.18.7 (24 Nov, under two weeks old) or React Router 8; keeping the `react-router-dom` name rather than moving imports to `react-router`, a cosmetic change for later.
 - *Not changed:* any app code, route, link or page.
 - *Live (5 Dec):* [PR #465](https://github.com/CraigR973/garmin-coach/pull/465) squash-merged at 12:36 GMT as `303ae74`; both CI waves 16 of 16 at the final head, the dependency audit included; both hosts serve it, and web `/` and `/login` answer 200.
+
+### 2026-12-05 — Batches 345 and 379 closed: the live coach conversation is accepted
+
+523. **Craig accepted the live coach conversation in full and closed Batches 345 and 379, waiving two coverage gaps by name: a cut or HRV-floor challenge, and the coach offering a plan or interval change. Neither came up in 30 natural answers from 11 Nov to 5 Dec.** Craig's "all as recommended" (5 Dec), on the private acceptance pack of that day.
+- *Evidence (read-only, 5 Dec):* everything held open on 8 Nov (#484) has closed or been seen working live. Batch 380 accepted 15 Nov; Batch 381's provenance named correctly on 16 Nov; three pass-ons on 5 Dec, each emailed to Craig within seconds. The coach recalled an earlier conversation correctly, and conceded with figures when Mark was right.
+- *Split off:* a complaint about two dumbbell moves on 24 Nov was answered with alternatives but not passed on, and every later session kept both moves (Batch 402). An answer on 5 Dec failed after #514's continuation also came back with reasoning only and no text (Batch 403).
+- *Not recorded:* whether the three emails reached Craig's inbox; whether Mark was told why Dumbbells A moved to Thursdays (#484's interim).
+- *Not changed:* the coach's prompt, tools or version.
