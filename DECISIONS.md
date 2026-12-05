@@ -3184,3 +3184,7 @@ Merge and deploy follow the close-out gate; no paid call, nothing regenerated (C
 - *Decided on Craig's behalf (overrulable):* GitHub's compare API rather than a full-history checkout and `git merge-base` (one small request instead of the whole repository's history); an unknowable answer counts as not live, so a GitHub outage can still fail the run, naming why; no new secret.
 - *Not changed:* the 15-minute limit, the 15-second interval, the endpoints, what CI runs, the app.
 - *Live (5 Dec):* [PR #464](https://github.com/CraigR973/garmin-coach/pull/464) squash-merged at 11:52 GMT as `8ed89cf`; both CI waves 16 of 16 at the final head; both hosts serve it. The close-out docs were pushed inside the merge's own freshness run on purpose, and that run passed at 12:00 GMT with both hosts on the docs commit, "newer, contains the expected commit".
+
+### 2026-12-05 — Batch 401: the web app moves to React Router 7
+
+522. **The web app moves from React Router 6.30 to 7.18, keeping the `react-router-dom` package name, and the last four reviewed audit exceptions (all React Router 6) are retired.** Craig's "2) yes" (5 Dec).
