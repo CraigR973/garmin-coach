@@ -15,11 +15,17 @@ Batch 368.5 (FC360-07): it keeps a record now. Each placed or failed upload writ
 the error), so Craig and the app can say what is on his watch. And before placing, a
 session it put up earlier whose plan row has since moved off that day is taken off the
 watch (unscheduled and deleted), so a move leaves one copy, not two.
+
+Batch 402: so is one whose plan row has been replaced by a new version on the same day
+(Craig's edit of the moves, ``tools.dumbbell_swap``). Its name is the same, so without this
+the old copy would stay and the new one would never go up. It still happens only when he
+taps, like every other write here.
 """
 
 from __future__ import annotations
 
 import asyncio
+import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Protocol
@@ -133,7 +139,8 @@ class StrengthWatchService:
         client: StrengthWatchClient,
         result: StrengthWatchResult,
     ) -> None:
-        """Take off his watch a session placed earlier whose row has moved off its day."""
+        """Take off his watch a session placed earlier whose row has moved off its day, or
+        has been replaced by a new version (Batch 402)."""
 
         rows = (
             await self.session.execute(
@@ -165,7 +172,7 @@ class StrengthWatchService:
                     )
                 )
             ).scalars()
-            if any(
+            if not await self._replaced(player, packet) and any(
                 moves_for(title) is not None and watch_name_for(title, day) == name
                 for title in still_planned
             ):
@@ -181,6 +188,27 @@ class StrengthWatchService:
                 continue
             self._audit(player, day=day, status=STATUS_REMOVED, name=name)
             result.removed.append(name)
+
+    async def _replaced(self, player: Profile, packet: dict[str, Any]) -> bool:
+        """Was the plan row this copy was made from replaced by a new version (Batch 402)?
+
+        A copy recorded before Batch 368.5 carries no row id, and a row that cannot be found
+        is left alone: only a row known to be inactive counts.
+        """
+
+        raw = packet.get("plannedWorkoutId")
+        try:
+            row_id = uuid.UUID(str(raw)) if raw else None
+        except ValueError:
+            return False
+        if row_id is None:
+            return False
+        active = await self.session.scalar(
+            select(PlannedWorkout.is_active).where(
+                PlannedWorkout.id == row_id, PlannedWorkout.user_id == player.id
+            )
+        )
+        return active is False
 
     async def put_on_watch(
         self, player: Profile, *, today: date, client: StrengthWatchClient

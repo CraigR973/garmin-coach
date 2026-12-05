@@ -620,13 +620,15 @@ class StrengthDose:
         return self.effort_b if session == "B" and self.effort_b is not None else self.effort
 
 
+#: Batch 402 (Decision #524): the reverse lunge (A) and the step-up (B) were hard on his
+#: knees (24 Nov 2026), so A has a glute bridge and B a goblet squat in their place.
 _STRENGTH_A_MOVES: Final = (
-    "goblet squat, Romanian deadlift, reverse lunge (each leg), one-arm row (each arm), "
+    "goblet squat, Romanian deadlift, glute bridge, one-arm row (each arm), "
     "calf raise, side plank (30 s each side), low hops (2 × 10, soft landings)"
 )
 _STRENGTH_B_MOVES: Final = (
     "shoulder press, reverse-grip row, floor press, pullover, curl, triceps extension, "
-    "step-up (each leg), dead bug"
+    "goblet squat, dead bug"
 )
 
 
@@ -635,8 +637,8 @@ _STRENGTH_B_MOVES: Final = (
 #: minute between sets, the draft's own pace. Draft 25-minute sessions needed 30-40.
 _SECONDS_PER_REP: Final = 3
 _REST_SECONDS: Final = 60
-_A_MOVES: Final = ((1, 0), (1, 0), (2, 0), (2, 0), (1, 0), (2, 30))
-_B_MOVES: Final = ((1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (2, 0), (1, 0))
+_A_MOVES: Final = ((1, 0), (1, 0), (1, 0), (2, 0), (1, 0), (2, 30))
+_B_MOVES: Final = ((1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0), (1, 0))
 #: Batch 340 (FC331-05): two sets of ten low hops close Dumbbells A in every week. Impact
 #: loading is what riding lacks: master cyclists who only rode had lower spine and hip bone
 #: density than their peers (Nichols 2003; Rector 2008, small cross-sectional studies), and
@@ -753,10 +755,8 @@ class WeekPlan:
 #: never "one weight up" past 10 kg nor "an easier weight" below 5. Drafts for Craig's
 #: sign-off (docs/drafts/2026-11-02-batch-368-wording.md).
 DUMBBELLS_KG: Final = (5, 10)
-HARDER_VERSIONS: Final = (
-    "the harder version of each move you can (rear foot raised on the lunge, one leg on "
-    "the deadlift)"
-)
+#: Batch 402: A has no lunge now, so its line keeps only the deadlift.
+HARDER_VERSIONS: Final = "the harder version of each move you can (one leg on the deadlift)"
 #: Batch 375: B has no lunge or deadlift, so its line names its own moves. A draft for
 #: Craig's sign-off (docs/drafts/2026-11-02-batch-375-wording.md).
 HARDER_VERSIONS_B: Final = (

@@ -50,6 +50,8 @@ from src.services.workout_match import strength_material_difference
 
 REPO = Path(__file__).resolve().parents[3]
 DRAFT = REPO / "docs" / "drafts" / "2026-11-02-batch-368-wording.md"
+#: Batch 402 changed A's harder-version line (no lunge any more); its words are signed off there.
+DRAFT_402 = REPO / "docs" / "drafts" / "2026-12-05-batch-402-wording.md"
 
 UPPER_BODY_ROUTINE = ["CARDIO", "CURL", "FLYE", "LATERAL_RAISE", "PLANK", "ROW",
                       "SHOULDER_PRESS", "TRICEPS_EXTENSION"]  # fmt: skip
@@ -304,7 +306,8 @@ async def test_on_postgres_each_upload_is_recorded_and_a_moved_session_comes_off
 def test_every_new_line_is_in_the_draft() -> None:
     from src.services.next_plan import HARDER_VERSIONS
 
-    draft = " ".join(DRAFT.read_text(encoding="utf-8").replace("\n> ", " ").split())
+    signed_off = DRAFT.read_text(encoding="utf-8") + "\n" + DRAFT_402.read_text(encoding="utf-8")
+    draft = " ".join(signed_off.replace("\n> ", " ").split())
     for words in (
         BIKE_REST_MOBILITY_LINE,
         FEVER_MOBILITY_LINE,

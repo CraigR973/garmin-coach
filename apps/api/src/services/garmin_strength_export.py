@@ -56,7 +56,8 @@ class Move:
 MOVES_A: Final[tuple[Move, ...]] = (
     Move("Goblet squat", "SQUAT", "GOBLET_SQUAT"),
     Move("Romanian deadlift", "DEADLIFT", "DUMBBELL_ROMANIAN_DEADLIFT"),
-    Move("Reverse lunge (each leg)", "LUNGE"),
+    # Batch 402: in place of the reverse lunge, hard on his knees (24 Nov 2026).
+    Move("Glute bridge", "HIP_RAISE"),
     Move("One-arm row (each arm)", "ROW", "ONE_ARM_BENT_OVER_ROW"),
     Move("Calf raise", "CALF_RAISE"),
     Move("Side plank (30 s each side)", "PLANK", "SIDE_PLANK", hold_seconds=60),
@@ -69,7 +70,8 @@ MOVES_B: Final[tuple[Move, ...]] = (
     Move("Pullover", "FLYE"),
     Move("Curl", "CURL"),
     Move("Triceps extension", "TRICEPS_EXTENSION"),
-    Move("Step-up (each leg)", "LUNGE"),
+    # Batch 402: in place of the step-up, hard on his knees (24 Nov 2026).
+    Move("Goblet squat", "SQUAT", "GOBLET_SQUAT"),
     Move("Dead bug", "CORE"),
 )
 
