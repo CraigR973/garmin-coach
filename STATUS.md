@@ -6,6 +6,14 @@
 
 ## Now
 
+**5 Dec, 11:53 GMT — Batch 400 is live: the deploy check passes when a newer deploy already contains the commit (Decision #521).** [PR #464](https://github.com/CraigR973/garmin-coach/pull/464) squash-merged at 11:52 GMT as `8ed89cf455bfb7ea411f68cced03a12dee5923b9`; Craig's "yes, fix the deploy check" (4 Dec).
+- *What it does:* `Production deploy freshness` counts a host as live when it serves the merged commit or a newer one that contains it, asked of GitHub's compare API with the workflow's own read-only token; an older, unrelated or unknowable commit still fails after 15 minutes, and each host's line says which.
+- *Why:* 29 of the last 30 failures were a second push inside the 15 minutes, already live on both hosts; none was production stuck on an old commit. Each emailed Craig.
+- *Gate:* pytest 4,091 passed, 0 skipped; ruff, format, mypy clean; `pnpm -r test` 62 + 722; web build and lint (0 errors); both CI waves 16 of 16; 16 of 16 deliberate breaks each fail a test.
+- *Production (11:53:04 to 11:53 GMT):* `8ed89cf` on both hosts; ready `db: ok`; the private routes 401; web 200; `/health/jobs` ok. This docs commit was pushed before the merge's own freshness run had finished, on purpose, so that run meets the case it used to fail.
+
+**Next:** read the merge's own freshness run: it should pass with both hosts "newer, contains the expected commit". Close-out docs no longer need to wait for it.
+
 **4 Dec, 19:17 GMT — Batch 399 is live: the brief is given the total its sleep-stage shares are of, and a wrong one is caught (Decision #520).** [PR #463](https://github.com/CraigR973/garmin-coach/pull/463) squash-merged at 19:09 GMT as `db873df878a74368dce203cf250503fa0ca9d304`; Craig's "Yes, fix it" (4 Dec).
 - *What it does:* the stored sleep block carries `measuredSleepMin`, the sum of the four stage minutes it lists; the model's view says "Last night that total was N minutes." after the stage basis it is told to state (`morning_model_view`); `brief_check` flags `stage_total`, a total more than two minutes from it in a sentence about measured sleep (the evidence is stored with the brief as `stageTotals`, the alert names the miss only, the repair does not try it); the brief's eval counts it hard.
 - *Why:* the prompt asks for that total and the morning held no figure for it. 4 of the 39 totals stated since 1 Aug were the time asleep (16 Sep, 20 Sep, 1 Oct, 2 Dec); the daily reviewer read the 2 Dec one and filed nothing.
@@ -50,7 +58,7 @@
 
 **Gotchas:**
 - A shipped item is still open, so a new alert with its fingerprint (`brief_check`, `generation_failure`) adds an occurrence to it instead of opening a new row, until it is verified.
-- A second push to `main` before the first one's `Production deploy freshness` run has finished makes that run fail: it waits 15 minutes for a commit production has already moved past (all 10 failures of the last 60 runs, 5 Nov to 1 Dec: both hosts served a newer commit that contained the expected one; nothing was wrong, and GitHub emails Craig). Push close-out docs after the merge's own freshness run has passed; the fix is offered to Craig as its own session.
+- A second push to `main` before the first one's `Production deploy freshness` run has finished makes that run fail: it waits 15 minutes for a commit production has already moved past (all 10 failures of the last 60 runs, 5 Nov to 1 Dec: both hosts served a newer commit that contained the expected one; nothing was wrong, and GitHub emails Craig). Fixed by Batch 400 (5 Dec, Decision #521): a newer commit that contains the expected one now passes, so close-out docs need not wait.
 
 **1 Dec, 11:15 GMT — The backup check no longer alarms when GitHub cannot be read (Decision #515), and the daily reviewer has run twice: 5 findings, every one checked and true.** [PR #459](https://github.com/CraigR973/garmin-coach/pull/459) squash-merged at 11:03 GMT as `cca6f52c48693c85e1a9044be423131f85362279`, after the 11:00 morning job finished at 11:02; Craig's "Yes, both" (1 Dec). A G14 safe-list fix: a failing test first, no prompt change, nothing Mark sees changes.
 - *What happened:* 28 Nov's drill failed because GitHub refused its anonymous request (403, 60 an hour per IP, Railway's IP is shared) while the backup and the proof were fine. It read normally on 29 Nov, 30 Nov and 1 Dec, so the limit is intermittent.
@@ -2981,6 +2989,8 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 ---
 
 ## Log
+
+**5 Dec — The deploy check stops its false alarms ([PR #464](https://github.com/CraigR973/garmin-coach/pull/464), `8ed89cf`, Decision #521).** A host serving a newer commit that contains the merged one now counts as live, asked of GitHub's compare API; 29 of the last 30 failures were that case.
 
 **4 Dec — The brief's sleep-stage total ([PR #463](https://github.com/CraigR973/garmin-coach/pull/463), `db873df`, Decision #520).** The morning holds the total the stage percentages are shares of and tells the model it; the brief check flags a wrong one. 4 of the 39 totals stated since 1 Aug were the time asleep.
 
