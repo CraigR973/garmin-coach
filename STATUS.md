@@ -6,6 +6,14 @@
 
 ## Now
 
+**5 Dec, 12:37 GMT — Batch 401 is live: the web app runs React Router 7, and the dependency audit has no reviewed exceptions left (Decision #522).** [PR #465](https://github.com/CraigR973/garmin-coach/pull/465) squash-merged at 12:36 GMT as `303ae743374b1437b96bc73f9dea0363388c7b6e`; Craig's "2) yes" (5 Dec).
+- *What changed:* `react-router-dom` 6.30 → 7.18.6, keeping the package name; only the router moved in the lockfile; no app code changed. The audit's last four exceptions (all React Router 6) are retired, so any new advisory fails CI until someone reviews it.
+- *What anyone notices:* nothing, except that a page whose code is not yet loaded now keeps the current page on screen instead of flashing the loading skeleton (v7 runs navigation as a transition).
+- *Gate:* `pnpm -r test` 62 + 722; web build and lint (0 errors); pytest 4,091 passed, 0 skipped; ruff, format, mypy clean; both CI waves 16 of 16, the dependency audit included. In the built-in browser against the local dev server, every route, redirect, the tab bar, back and push-notification navigation behaved as before.
+- *Production (12:36:46 to 12:37 GMT):* `303ae74` on both hosts; ready `db: ok`; the private routes 401; web `/` and `/login` 200; `/health/jobs` ok.
+
+**Next:** nothing left from this batch.
+
 **5 Dec, 11:53 GMT — Batch 400 is live: the deploy check passes when a newer deploy already contains the commit (Decision #521).** [PR #464](https://github.com/CraigR973/garmin-coach/pull/464) squash-merged at 11:52 GMT as `8ed89cf455bfb7ea411f68cced03a12dee5923b9`; Craig's "yes, fix the deploy check" (4 Dec).
 - *What it does:* `Production deploy freshness` counts a host as live when it serves the merged commit or a newer one that contains it, asked of GitHub's compare API with the workflow's own read-only token; an older, unrelated or unknowable commit still fails after 15 minutes, and each host's line says which.
 - *Why:* 29 of the last 30 failures were a second push inside the 15 minutes, already live on both hosts; none was production stuck on an old commit. Each emailed Craig.
@@ -29,7 +37,7 @@
 - *Gate:* pytest 4,038 passed, 0 skipped (throwaway Postgres 16); ruff, format and mypy clean; `pnpm -r test` 62 + 722; web build and lint (0 errors); both CI waves green at the final head, the dependency audit included. Routing driven in the built-in browser against the local dev server.
 - *Production:* live on Railway by 22:58:43 GMT (its deploy started at 22:58:15). Both hosts report `b8d1df8`, ready with `db: ok`, the private routes 401 and the job check clean; web `/` and `/login` 200. The served React Router chunk is the new one (`react-vendor-DPprWP3q.js`, its router core without the absolute-URL pass-through) and the CSS file is unchanged.
 
-**Next:** the React Router 7 move retires the last four exceptions; nothing else is due from this batch.
+**Next:** nothing; the React Router 7 move retired the last four exceptions (Batch 401, 5 Dec).
 
 **2 Dec, 15:23 GMT — Batch 397 is live: the same coach question cannot be stored, answered and paid for twice (Decision #517).** [PR #461](https://github.com/CraigR973/garmin-coach/pull/461) squash-merged at 15:23 GMT as `86866812b68222aa935c68904ae1bd86e54e82c2`.
 - *What happened:* a coach answer is written and stored whether or not the phone is still connected. On 26 Nov Vercel's proxy cut the request at exactly 120.0 seconds (its fixed limit; the chat's own is 180), 0.3 s after the answer was written; the phone said it had failed, and 23 s later the same words came again. On 24 Nov the second request came while the first was still being answered; what took the first from the phone is not established (Railway's 7-day logs had expired six hours earlier). 2 of 71 answers since 21 Oct outlasted the proxy.
@@ -2989,6 +2997,8 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 ---
 
 ## Log
+
+**5 Dec — The web app moves to React Router 7 ([PR #465](https://github.com/CraigR973/garmin-coach/pull/465), `303ae74`, Decision #522).** No app code changed; the dependency audit's last four reviewed exceptions are retired.
 
 **5 Dec — The deploy check stops its false alarms ([PR #464](https://github.com/CraigR973/garmin-coach/pull/464), `8ed89cf`, Decision #521).** A host serving a newer commit that contains the merged one now counts as live, asked of GitHub's compare API; 29 of the last 30 failures were that case.
 
