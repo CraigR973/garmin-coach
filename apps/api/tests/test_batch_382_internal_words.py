@@ -455,7 +455,8 @@ def test_the_post_ride_prompt_no_longer_names_its_input_and_carries_the_names_ru
     from src.services import post_workout_analysis
     from src.services.coach_policy import PACKET_FIELD_NAMES_RULE, internal_vocabulary_hits
 
-    assert post_workout_analysis.PROMPT_VERSION == "post-workout-analysis-v20-2026-11-09"
+    # Batch 404 moved it on (the holiday record).
+    assert post_workout_analysis.PROMPT_VERSION == "post-workout-analysis-v21-2026-12-07"
     assert PACKET_FIELD_NAMES_RULE in RIDE_PROMPT
     # The three phrases the signed-off wording replaces.
     assert "Use only the information supplied." in RIDE_PROMPT

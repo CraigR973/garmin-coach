@@ -120,6 +120,29 @@ describe('TodaysCallHero', () => {
     expect(screen.getByTestId('call-reason').textContent).toBe(reason);
   });
 
+  // Batch 404: a holiday as the likely cause, under the reason. Dates invented.
+  it('shows the holiday as the likely cause under the reason', () => {
+    const reason = 'One thing is clearly off: your HRV has been below your usual this week (39 ms against 46).';
+    const cause =
+      'Your holiday is the most likely reason your HRV is off; it should be back in your usual range by 12 Mar.';
+    render(<TodaysCallHero call={call({})} reason={reason} cause={cause} />);
+
+    expect(screen.getByTestId('call-reason').textContent).toBe(reason);
+    expect(screen.getByTestId('call-cause').textContent).toBe(cause);
+  });
+
+  it('shows no cause without a reason above it', () => {
+    render(
+      <TodaysCallHero
+        call={call({})}
+        reason={null}
+        cause="Your holiday is the most likely reason your HRV is off; it should be back in your usual range by 12 Mar."
+      />,
+    );
+
+    expect(screen.queryByTestId('call-cause')).toBeNull();
+  });
+
   it('shows no reason line when the morning has none', () => {
     render(<TodaysCallHero call={call({})} reason={null} />);
 

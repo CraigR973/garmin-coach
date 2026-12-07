@@ -93,6 +93,7 @@ from src.services.brief_generation_status import (
 from src.services.chronic_patterns import ChronicPatternSuggestionService
 from src.services.coach_policy import GENERATED_BLOCK_SECTION
 from src.services.daily_loop import DeliveryState
+from src.services.disruption_cause import cause_line
 from src.services.dreo_fan import (
     DreoConnectionError,
     DreoCredentialsError,
@@ -346,6 +347,11 @@ def _serialize_analysis(
         verdictHeld=bool(isinstance(verdict, dict) and verdict.get("held") is True),
         verdictLightWeekHold=light_week_hold,
         verdictSummary=_graded_summary(verdict),
+        verdictCause=(
+            cause_line(analysis.context_packet)
+            if isinstance(analysis.context_packet, dict)
+            else None
+        ),
         notesAsk=bool(isinstance(notes, dict) and notes.get("askSymptomQuestion") is True),
         notesAskWords=(
             str(notes["askWords"])

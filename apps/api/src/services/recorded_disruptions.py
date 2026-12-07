@@ -51,9 +51,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.coaching import CheckInReading, ManualEntry
+from src.models.profile import Profile
 from src.services.away_nights import holiday_wake_dates
 from src.services.chronic_patterns import reading_causes
-from src.services.holiday_pause import HolidayWindow
+from src.services.holiday_pause import HolidayPauseService, HolidayWindow
 from src.services.notes_reader import notes_hash
 from src.services.symptom_check import ILLNESS_SYMPTOM_ANSWERS, SYMPTOM_LABELS
 
@@ -68,6 +69,9 @@ MORNING_LOOKBACK_DAYS: Final = 27
 #: A review looks back three weeks before its period, so a disruption that ended
 #: shortly before the period, or that the four-week warnings still hold, is in view.
 REVIEW_LOOKBACK_DAYS: Final = 21
+#: Batch 404: a post-session read looks back a week before the session, so it holds every
+#: disruption whose settle date (a week after its last morning) is on or after that day.
+READ_LOOKBACK_DAYS: Final = SETTLE_DAYS
 #: His quoted words per item, at most: the reader caps each quote at 200 characters.
 MAX_WORDS_PER_ITEM: Final = 3
 
@@ -321,6 +325,21 @@ async def load_recorded_disruptions(
     ]
     return build_recorded_disruptions(
         windows=windows, check_ins=check_ins, window_start=window_start, as_of=as_of
+    )
+
+
+async def load_for_session(
+    session: AsyncSession, player: Profile, as_of: date
+) -> RecordedDisruptions:
+    """The record a post-session read is given for a session on ``as_of`` (Batch 404)."""
+
+    windows = await HolidayPauseService(session).get_windows(player)
+    return await load_recorded_disruptions(
+        session,
+        player.id,
+        windows=windows,
+        window_start=as_of - timedelta(days=READ_LOOKBACK_DAYS),
+        as_of=as_of,
     )
 
 

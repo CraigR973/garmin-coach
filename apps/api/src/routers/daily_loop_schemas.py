@@ -193,6 +193,9 @@ class AnalysisOut(BaseModel):
     # Batch 317: why today is this colour, in one line with his numbers
     # (``graded.summary``), shown under Home's hero. Absent on a morning the ladder graded.
     verdictSummary: str | None = None
+    # Batch 404: the app's line naming a holiday or trip as the likely cause of the dip the
+    # summary names, on the mornings it is due (``disruption_cause``).
+    verdictCause: str | None = None
     # Batch 297: his note may name a symptom, so Home asks the symptom question.
     notesAsk: bool = False
     notesAskWords: str | None = None

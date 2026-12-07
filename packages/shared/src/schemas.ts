@@ -1373,6 +1373,8 @@ export const dailyLoopAnalysisSchema = z.object({
   // Batch 317: why today is this call, in one line with his numbers (the graded verdict's
   // stored summary), shown under the hero. Absent on a morning the ladder graded.
   verdictSummary: z.string().nullable().optional(),
+  // Batch 404: the app's line naming a holiday or trip as the likely cause.
+  verdictCause: z.string().nullable().optional(),
   // Batch 297: his check-in note may name a symptom, so Home asks the symptom question.
   // Absent on a read stored before the notes reader.
   notesAsk: z.boolean().optional(),

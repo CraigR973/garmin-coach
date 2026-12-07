@@ -445,6 +445,26 @@ KNOWN_DISRUPTION_RULE = (
     "floor or a warning."
 )
 
+#: Batch 404: the same rule for the four post-session reads (ride, walk, strength,
+#: stretching), which are now given the same ``recordedDisruptions`` as the brief and the
+#: review. On 5 Dec 2026, just back from a holiday, one read could not say why a session's
+#: heart rate ran above his usual and another said it had nothing from before the holiday to
+#: compare with: neither had been told about the holiday at all.
+READ_DISRUPTION_RULE = (
+    "recordedDisruptions is what the app has on record as disturbing his recovery: a\n"
+    "holiday, travel or another night away, illness (a cold, fever or aches, never chest or\n"
+    "heart symptoms), or alcohol, with the mornings each one covers (firstMorning to\n"
+    "lastMorning) and settleBy, a week after the last. When this session's date falls\n"
+    "between a disruption's firstMorning and its settleBy and something in the session is\n"
+    "off his usual (its heart rate above his usual range, the same work feeling harder, or\n"
+    "a session cut short), say first and plainly that the disruption is the most likely\n"
+    "cause, and that it should settle by settleBy, giving the date. Say it as a coach\n"
+    "would, never as a rule or a window the app applies. Do not hedge it with causes no\n"
+    "record points to, and never name a disruption the record does not hold unless his\n"
+    "own words in front of you report it. A disruption explains a reading; it never\n"
+    "changes a figure, a range or how the session compares with the plan."
+)
+
 
 #: The one place the internal nouns are allowed to appear: naming them in order
 #: to forbid them. Tests assert the rest of the prompt is free of them, so there

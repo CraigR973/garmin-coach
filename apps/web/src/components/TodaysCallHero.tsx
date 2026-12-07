@@ -90,6 +90,9 @@ interface TodaysCallHeroProps {
   line?: string;
   /** Batch 317: why today is this call, in his numbers (`verdictSummary`). */
   reason?: string | null;
+  /** Batch 404: a holiday or trip as the likely cause of that, and when it should be
+   * back (`verdictCause`). Shown only under a reason. */
+  cause?: string | null;
   recap?: {
     title: string;
     text: string;
@@ -105,6 +108,7 @@ export function TodaysCallHero({
   lead,
   line,
   reason = null,
+  cause = null,
   recap = null,
 }: TodaysCallHeroProps) {
   const shown = call ?? NOT_READY_CALL;
@@ -156,6 +160,11 @@ export function TodaysCallHero({
           {reason ? (
             <p data-testid="call-reason" className="mt-2 text-sm text-text-primary">
               {reason}
+            </p>
+          ) : null}
+          {reason && cause ? (
+            <p data-testid="call-cause" className="mt-1 text-sm text-text-primary">
+              {cause}
             </p>
           ) : null}
           {recap ? (

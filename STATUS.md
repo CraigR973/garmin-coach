@@ -6,6 +6,15 @@
 
 ## Now
 
+**7 Dec — Batch 404 is built and stops at the merge for Craig's sign-off of its words (Decision #526).** Branch `feat/batch-404-holiday-aware-coaching`; Craig's "Yes, as recommended" (7 Dec), from Mark's points of 5 Dec, three of which were the app ignoring his holiday.
+- *What it does:* on a morning inside a recorded holiday or trip and up to a week after it, when his HRV, resting heart rate or sleep is off and the dip began after he went away, the app writes one line naming it as the most likely cause and the date those numbers should be back: on Home under the reason (`verdictCause`), in the brief straight after the call's first line. The four post-session reads are given the same record and a read version of the rule; the strength read also gets that morning's resting heart rate against his usual, never as a yardstick (#352).
+- *No morning prompt change,* so no paid test is due. The read prompts bump (ride v21, walk v7, strength v10, stretching v7); all four are `SELF_HEAL`, so only same-day reads are rewritten and nothing earlier is regenerated.
+- *Gate so far:* pytest 4,154 passed, 0 skipped (a freshly created throwaway Postgres); ruff, format, mypy clean; `pnpm -r test` 62 + 724; web build and lint (0 errors); 18 of 18 deliberate breaks each fail a test. Home's hero rendered in the local dev build with invented figures, both themes.
+- *Stops at:* the merge, for Craig's sign-off of the words in `docs/drafts/2026-12-07-batch-404-wording.md` (Mark-facing copy, explicit under `AGENTS.md`).
+- *Gotcha:* a second full pytest run on the same throwaway database fails two tests (`test_brief_ready_push_is_serialized_across_two_sessions` leaves committed rows, and `test_coach_endpoint_answers_with_no_analysis_row_invented` counts every analysis row). Drop and recreate the database, then `alembic upgrade head`, before each full run.
+
+**Next:** on Craig's sign-off: merge, verify production, dry-run 5 Dec's strength and ride reads on the new prompts in the container (not stored), check Home's line on a morning inside his current settle date (it ends a week after his last morning away), close out. Then Batch 405 (his dumbbell sessions said plainly), then 406 (his first days back eased).
+
 **5 Dec, 17:13 GMT — Batch 403 is live: a coach answer that stays empty gets one last try with thinking off (Decision #525).** [PR #467](https://github.com/CraigR973/garmin-coach/pull/467) squash-merged at 17:11 GMT as `51933be64ec961b69592701a526ea6202f0663e2`; Craig's "all as recommended" (5 Dec).
 - *What it does:* when a tool-loop answer and #514's "Please continue" retry both come back as reasoning only, the same messages go once more with thinking off and tools off, on a model known to accept it. A third empty answer fails as before.
 - *Why:* at 10:04 GMT on 5 Dec a coach answer failed that way; Mark got an error.
@@ -3014,6 +3023,8 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 ---
 
 ## Log
+
+**7 Dec — After a holiday, the app names it as the likely cause, and the reads know about it (Batch 404, Decision #526; built, not merged).** One app-written line on Home and in the brief; the four post-session reads are given the holiday record; the merge waits for Craig's sign-off of the words.
 
 **5 Dec — A coach answer that stays empty gets one last try with thinking off ([PR #467](https://github.com/CraigR973/garmin-coach/pull/467), `51933be`, Decision #525).** After #514's retry is empty too, the same messages go once more with thinking off and tools off on Claude Sonnet 5.
 
