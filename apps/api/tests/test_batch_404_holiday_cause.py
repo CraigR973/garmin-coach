@@ -33,7 +33,7 @@ from src.services.disruption_cause import (
     place_cause_line,
     strip_cause_line,
 )
-from src.services.plain_words_repair import finish_brief
+from src.services.plain_words_repair import finish_brief, plain_dates
 from src.services.post_strength_analysis import morning_resting_heart_rate
 from src.services.recorded_disruptions import (
     BASIS_HOLIDAY,
@@ -476,10 +476,10 @@ READS = (
 
 def test_every_read_is_told_the_rule_and_its_version_moved() -> None:
     versions = {
-        post_workout_analysis: "post-workout-analysis-v21-2026-12-07",
-        post_walk_analysis: "post-walk-analysis-v7-2026-12-07",
-        post_strength_analysis: "post-strength-analysis-v10-2026-12-07",
-        post_flexibility_analysis: "post-flexibility-analysis-v7-2026-12-07",
+        post_workout_analysis: "post-workout-analysis-v22-2026-12-07",
+        post_walk_analysis: "post-walk-analysis-v8-2026-12-07",
+        post_strength_analysis: "post-strength-analysis-v11-2026-12-07",
+        post_flexibility_analysis: "post-flexibility-analysis-v8-2026-12-07",
     }
     for module in READS:
         assert coach_policy.READ_DISRUPTION_RULE in module.SYSTEM_PROMPT, module.__name__
@@ -491,7 +491,9 @@ def test_the_read_rule_keeps_the_briefs_substance() -> None:
 
     for words in (
         "say first and plainly that the disruption is the most likely cause",
-        "settle by settleBy, giving the date",
+        "settle by settleBy, giving the date as a day and a short month, such as 11 Dec",
+        "his journey home: the two are one trip, his holiday, settling by the later settleBy",
+        "never as a rule, a window or a settling period the app applies",
         "never name a disruption the record does not hold",
         "it never changes a figure, a range or how the session compares with the plan",
     ):
@@ -545,6 +547,61 @@ async def test_a_stored_read_was_given_the_holiday(db_conn: AsyncConnection) -> 
         assert [(item["reason"], item["settleBy"]) for item in record["items"]] == [
             ("holiday", "2026-01-06")
         ]
+
+
+# -- 404.6: a read never shows a date in figures -------------------------------------------------
+# The 7 Dec dry run of the reads on 404's prompts gave a settle date as the record stores it
+# ("through 2026-12-11") and called a holiday with its journey home "travel". Dates invented.
+
+
+def test_a_date_in_figures_is_written_as_a_day_and_a_month() -> None:
+    assert plain_dates("It should settle by 2026-03-12.") == (
+        "It should settle by 12 Mar.",
+        ["2026-03-12"],
+    )
+    assert plain_dates("(through 2026-03-12), then 2027-01-05") == (
+        "(through 12 Mar), then 5 Jan",
+        ["2026-03-12", "2027-01-05"],
+    )
+
+
+def test_anything_that_is_not_a_plain_date_is_left_alone() -> None:
+    for text in (
+        "It should settle by 12 Mar.",
+        "Synced at 2026-03-12T07:10:00Z.",
+        "Not a date: 2026-13-40.",
+        "A range 2026-03-10-2026-03-12 stays.",
+        "Ride 12026-03-12 stays.",
+    ):
+        assert plain_dates(text) == (text, [])
+
+
+class _DatedRideClient:
+    async def generate(self, *, context_packet: dict[str, Any], user_prompt: str) -> Any:
+        from src.services.post_workout_analysis import ClaudeGenerationResult
+
+        return ClaudeGenerationResult(
+            output_markdown=(
+                "Your heart rate ran a little high for this ride. Your holiday is the most "
+                "likely reason, and it should settle by 2026-01-06."
+            ),
+            raw_response={"id": "msg_test", "model": "claude-test", "content": []},
+            model_name="claude-test",
+        )
+
+
+@pytest.mark.asyncio
+async def test_a_stored_read_says_the_date_in_words(db_conn: AsyncConnection) -> None:
+    session_factory = async_sessionmaker(bind=db_conn, expire_on_commit=False)
+    async with session_factory() as session:
+        player, activity = await _player_away(session)
+
+        result = await post_workout_analysis.PostWorkoutAnalysisService(session).generate_and_store(
+            player, activity, client=_DatedRideClient(), repair_call=None
+        )
+
+        assert result.analysis.output_markdown.endswith("it should settle by 6 Jan.")
+        assert result.analysis.raw_response["plainDates"] == ["2026-01-06"]
 
 
 # -- 404.4: the strength read's morning resting heart rate ---------------------------------------
