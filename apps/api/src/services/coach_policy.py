@@ -470,7 +470,7 @@ READ_DISRUPTION_RULE = (
 
 #: Batch 405: which comes first on a day with a ride and a dumbbell session. On 5 Dec 2026
 #: nothing the app holds said: both strength reads that day had nothing on it, and the coach
-#: answered from general principle. Draft words for Craig's sign-off
+#: answered from general principle. Words signed off by Craig, 7 Dec 2026
 #: (docs/drafts/2026-12-07-batch-405-wording.md). The brief's dumbbell line says the same
 #: (``dumbbell_line``).
 SAME_DAY_ORDER_RULE = (

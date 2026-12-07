@@ -1,6 +1,6 @@
-# Batch 405 — his dumbbell sessions said plainly: the words (draft for Craig's sign-off)
+# Batch 405 — his dumbbell sessions said plainly: the words (signed off by Craig, 7 Dec)
 
-**Draft, not yet signed off.** One new line in the written brief, in three watch states and
+**Signed off as written on 7 Dec** ("Signed off"). One new line in the written brief, in three watch states and
 two orders, and two short rules the reads and the coach are given, which reach Mark in their
 own words. The titles are the plan's own; every date is invented.
 
