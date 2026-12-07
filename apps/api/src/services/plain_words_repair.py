@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 from src.services.brief_app_sections import place_app_sections
 from src.services.coach_policy import STATISTICS_WORDING_LEAKS, statistics_wording_leaks
+from src.services.disruption_cause import place_cause_line, strip_cause_line
 from src.services.internal_words import internal_words
 from src.services.morning_output_contract import place_readiness_line, strip_readiness_line
 
@@ -351,11 +352,13 @@ async def finish_brief(
     or moves it, then the one repair call (when there is a ``call``), then the line is
     placed on the mornings it is due. Batch 396: the sections the app writes itself (the
     metrics list, the call on a day with no session, the call's first line) are placed
-    before the repair, so it is never paid to mend words nobody will read.
+    before the repair, so it is never paid to mend words nobody will read. Batch 404: the
+    line naming a holiday as the likely cause is the app's too, and is handled as the
+    readiness line is: any copy taken out first, the line placed after the repair.
     """
 
-    text = place_app_sections(packet, strip_readiness_line(packet, markdown))
+    text = place_app_sections(packet, strip_cause_line(strip_readiness_line(packet, markdown)))
     repaired: dict[str, Any] = {"attempted": False}
     if call is not None:
         text, repaired = await repair_brief(packet, text, call=call)
-    return place_readiness_line(packet, text), repaired
+    return place_cause_line(packet, place_readiness_line(packet, text)), repaired

@@ -59,6 +59,7 @@ from src.services.post_activity_state import (
     mark_post_activity_generation,
     prepare_post_activity_generation,
 )
+from src.services.recorded_disruptions import load_for_session
 from src.services.session_clock import session_prompt_view
 from src.services.workload_budget import workload_slot
 
@@ -227,6 +228,11 @@ class PostActivityReadRunner[ResultT](ABC):
 
             try:
                 context_packet = await self.assemble_packet(player, activity)
+                # Batch 404: every read is given the brief's record of what has disturbed
+                # his recovery, for READ_DISRUPTION_RULE.
+                context_packet["recordedDisruptions"] = (
+                    await load_for_session(self.session, player, subject_date)
+                ).to_packet()
                 stamp_generation_identity(
                     context_packet,
                     request_identity=request_identity,

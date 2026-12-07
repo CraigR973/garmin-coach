@@ -870,6 +870,8 @@ export function DashboardPage() {
           line={dataSufficiencyLine}
           // Batch 317: the reason, unless the morning could not be judged.
           reason={dataSufficiencyLine ? null : analysis.verdictSummary}
+          // Batch 404: a holiday or trip as the likely cause, under the reason.
+          cause={dataSufficiencyLine ? null : analysis.verdictCause}
           recap={morningFeelRecap(daily.manualEntry ?? null)}
         />
       ) : (
