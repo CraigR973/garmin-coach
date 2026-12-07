@@ -1,6 +1,6 @@
-# Batch 404 — after a holiday, the app names it: the words
+# Batch 404 — after a holiday, the app names it: the words (signed off by Craig, 7 Dec)
 
-**Draft for Craig's sign-off (7 Dec 2026).** One new sentence, in three lengths and two
+**Signed off as written on 7 Dec** ("Signed off"), after the three lengths below and Home's hero rendered with invented figures. One new sentence, in three lengths and two
 causes. Its substance is already signed off: since Batch 347 (October) the brief's own rule
 says to give a recorded holiday "first and plainly" as the most likely cause of a dip, and to
 give the date his numbers should be back. What is new is that the app writes the sentence

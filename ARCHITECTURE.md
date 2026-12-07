@@ -535,7 +535,8 @@ Assembles a context packet (KB + DB data + rolling trend + plan) and calls Claud
   brief's `recordedDisruptions` (a week's look-back, so every settle date that reaches the session) to all
   four packets, and each prompt carries `READ_DISRUPTION_RULE`; the strength packet also holds
   `morningRestingHeartRate`, the brief's own figure against his usual, to explain a raised session heart
-  rate and never to judge it (#352's yardstick rule stands).
+  rate and never to judge it (#352's yardstick rule stands). A date a read writes in figures
+  is rewritten as a day and a month before it is stored (`plain_dates`, 404.6).
 - **Every post-session read's clock (Batch 396, #516):** the stored packet carries the session's local start
   and end beside its UTC ones; what the model is sent holds no UTC stamp, and a walk's recorded, moving, stopped
   and paused minutes by name (`services/session_clock.py`).
