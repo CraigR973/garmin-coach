@@ -511,8 +511,10 @@ Assembles a context packet (KB + DB data + rolling trend + plan) and calls Claud
       │   stands (Batch 369) · the app's readiness line placed, on the mornings
       │   it is due (Batch 377) · the app's holiday line placed after the call's
       │   first line, on the mornings it is due (disruption_cause, Batch 404;
-      │   Home shows it under the reason as `verdictCause`) · brief_check, which
-      │   reads the call without it (Batch 318; since Batch 382 it also
+      │   Home shows it under the reason as `verdictCause`) · the app's dumbbell
+      │   line placed after those, on a morning with Dumbbells A or B left as
+      │   planned (dumbbell_line, Batch 405) · brief_check, which reads the
+      │   call without them (Batch 318; since Batch 382 it also
       │   finds the app's own words — "packet", a field name, `r=` — and the same
       │   fix-up call rewrites them; since Batch 399 a wrong stage total, which
       │   it cannot, as it keeps every figure) · a miss left alerts Craig
@@ -530,13 +532,28 @@ Assembles a context packet (KB + DB data + rolling trend + plan) and calls Claud
     | **6. Today's call** (`todays_call`, one per morning; DECISIONS #383) | No training → off the bike (a health warning, on any day) → holiday → rest day → no session planned → on Red: recovery day, short and easy, or as planned → easy day (an easy spin below Red) → test day → easy or tempo → take the edge off → long ride shorter → hold the targets (move or hold) → light week → hold the targets (held) → as planned (Amber) → green light. The reading under it is the colour in words: recovered, some fatigue, still recovering. A morning stored before 30 Sep has no actions, so its live sessions are read by the ladder's own rule. |
 
     The replay (`tools/verdict_replay.py` since Batch 341, `scripts/replay_verdicts.py`) grades every stored morning from the inputs it saw and compares the graded verdict with what Mark was shown: on a graded morning a difference is drift; on one stored before 30 Sep it is what the switch changed. `--compare-without` and `--rule-effect` grade every morning with a rule off, or forced on and off (`FORCEABLE_RULES`), and list what it changes and whether a floor weakened (DECISIONS #449).
-  - **Also in the morning packet** (each its own DECISIONS entry): the pre-publication cross-surface agreement gate (Batch 272, #363); the notes reading, which can only add caution (Batch 297, #368); a reported symptom's notice before the brief (Batch 301, #370); the morning stored before its brief is written (Batch 302, #374); the notes reader's eval pinned to its prompt (Batch 307, #376); admin alerts through Sentry (Batch 291, #381); a recorded disruption given first (Batch 347, #432); every figure in plain words (Batches 352–354, #440–#442); the reason line under Home's call (`verdictSummary`) and one usual HRV (Batch 317, #450); the readiness line in plain figures under the call, statistics words in the check with one fix-up call, and REM against his own usual range on every surface (Batch 369, #472); the readiness line placed by the app, and "domain", "autonomic" and a call without its "Because" or "This would change it:" in the check (Batch 377, #473); the metrics list, the call on a day with no session and the call's first line written by the app, and a stage's age band kept from the model and found by the check (Batch 396, #516); a recorded holiday or trip named by the app as the likely cause of an HRV, resting heart rate or sleep dip that began after he went away, with the date it should be back, on Home and in the brief (Batch 404, #526); a heart-rate jump on yesterday's or today's ride asks once on Home's symptom card and eases a hard session until he answers, and a check-in blood pressure of 180/110 or above asks for his GP or 111 and eases one too (160/100 a watch notice) (Batch 370, #474); and the chronic structural action (Batches 171, 182, 194, #252, #263, #276), which never changes the colour.
+  - **Also in the morning packet** (each its own DECISIONS entry): the pre-publication cross-surface agreement gate (Batch 272, #363); the notes reading, which can only add caution (Batch 297, #368); a reported symptom's notice before the brief (Batch 301, #370); the morning stored before its brief is written (Batch 302, #374); the notes reader's eval pinned to its prompt (Batch 307, #376); admin alerts through Sentry (Batch 291, #381); a recorded disruption given first (Batch 347, #432); every figure in plain words (Batches 352–354, #440–#442); the reason line under Home's call (`verdictSummary`) and one usual HRV (Batch 317, #450); the readiness line in plain figures under the call, statistics words in the check with one fix-up call, and REM against his own usual range on every surface (Batch 369, #472); the readiness line placed by the app, and "domain", "autonomic" and a call without its "Because" or "This would change it:" in the check (Batch 377, #473); the metrics list, the call on a day with no session and the call's first line written by the app, and a stage's age band kept from the model and found by the check (Batch 396, #516); a recorded holiday or trip named by the app as the likely cause of an HRV, resting heart rate or sleep dip that began after he went away, with the date it should be back, on Home and in the brief (Batch 404, #526); the day's Dumbbells A or B session named by the app in one line after the call's first line: that it stands, whether it is on his watch (or an older version is), and that it goes after the day's ride, or for Dumbbells A after a hard ride or on another day (`dumbbellsOnWatch`, kept from the model; Batch 405, #527); a heart-rate jump on yesterday's or today's ride asks once on Home's symptom card and eases a hard session until he answers, and a check-in blood pressure of 180/110 or above asks for his GP or 111 and eases one too (160/100 a watch notice) (Batch 370, #474); and the chronic structural action (Batches 171, 182, 194, #252, #263, #276), which never changes the colour.
 - **Every post-session read knows what disturbed his recovery (Batch 404, #526):** the runner adds the
   brief's `recordedDisruptions` (a week's look-back, so every settle date that reaches the session) to all
   four packets, and each prompt carries `READ_DISRUPTION_RULE`; the strength packet also holds
   `morningRestingHeartRate`, the brief's own figure against his usual, to explain a raised session heart
   rate and never to judge it (#352's yardstick rule stands). A date a read writes in figures
   is rewritten as a day and a month before it is stored (`plain_dates`, 404.6).
+- **His dumbbell sessions under the app's own names (Batch 405, #527):** a session he records from the
+  app's own watch workout (named `Dumbbells A · …` or `Dumbbells B · …`, `strength_watch.watch_name_for`)
+  reaches the strength read with each move Garmin recorded translated back to the app's move by its
+  category (`garmin_strength_export.app_move`: within one session each category is used once; the moves
+  before Batch 402 are kept for older copies), and compared with the moves of the copy that was on his
+  watch: a planned move is called missing only from that comparison (`appWorkout.movesMissing`), and an
+  older copy is said once. Every strength packet lists that day's dumbbell sessions, each still to do or
+  not and on his watch or not (`dumbbellSessions`; `strength_watch.watch_states`, from the placement
+  audit rows, the latest event for a name deciding), so the daily routine's read says in one line that
+  the dumbbells are still to do and never compares the two. Two shared rules in `coach_policy`:
+  `SAME_DAY_ORDER_RULE` (ride first, dumbbells after; Dumbbells A after a hard ride or on another day),
+  in the ride read, the strength read and the coach; `DUMBBELL_WATCH_RULE` (one tap puts the next seven
+  days' sessions on his watch; never say it cannot), in the strength read and the coach. The tidy-up
+  that takes a moved or replaced session off his watch also goes by the latest event for its name
+  (405.8).
 - **Every post-session read's clock (Batch 396, #516):** the stored packet carries the session's local start
   and end beside its UTC ones; what the model is sent holds no UTC stamp, and a walk's recorded, moving, stopped
   and paused minutes by name (`services/session_clock.py`).

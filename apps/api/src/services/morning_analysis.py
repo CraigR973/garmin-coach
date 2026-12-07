@@ -116,8 +116,10 @@ from src.services.daily_metric_phase import (
     prefer_morning,
     settled_first_order,
 )
+from src.services.dumbbell_line import PACKET_KEY as DUMBBELL_PACKET_KEY
 from src.services.experiment_loop import ExperimentLoopService, rotation_from_assignment
 from src.services.feedback import FeedbackService
+from src.services.garmin_strength_export import moves_for
 from src.services.generation_requests import (
     GENERATION_IDENTITY_KEY,
     acquire_artifact_scope,
@@ -215,6 +217,7 @@ from src.services.sleep_scoring import (
     age_adjusted_sleep_score as compute_age_adjusted_sleep_score,
 )
 from src.services.standing_habits import SECTION as STANDING_HABITS_SECTION
+from src.services.strength_watch import WATCH_NOT_ON, watch_states
 from src.services.symptom_check import (
     ASK_SOURCE_COACH,
     ASK_SOURCE_NOTE,
@@ -1179,6 +1182,14 @@ class MorningAnalysisService:
             window_start=subject_date - timedelta(days=MORNING_LOOKBACK_DAYS),
             as_of=subject_date,
         )
+        # Batch 405: whether each of today's dumbbell sessions is on his watch, for the
+        # app's own line in the brief (``dumbbell_line``); the model never sees it.
+        dumbbell_rows = [
+            row
+            for row in planned_workouts
+            if moves_for(row.title) is not None and row.status == "planned"
+        ]
+        on_watch = await watch_states(self.session, player.id, dumbbell_rows)
         rest_day = _rest_day_context(
             planned_workouts,
             holiday_windows,
@@ -1611,6 +1622,13 @@ class MorningAnalysisService:
             "trainingWeekSoFar": training_week,
             "restDay": rest_day,
             "recordedDisruptions": recorded_disruptions.to_packet(),
+            DUMBBELL_PACKET_KEY: [
+                {
+                    "plannedWorkoutId": str(row.id),
+                    "onWatch": on_watch.get(row.id, WATCH_NOT_ON),
+                }
+                for row in dumbbell_rows
+            ],
             "activeRecovery": {
                 "deliberateWalkVolume": active_recovery_walk_context(
                     recent_walks,

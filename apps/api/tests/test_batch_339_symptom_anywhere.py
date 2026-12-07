@@ -216,11 +216,11 @@ def test_home_names_the_coach_and_the_card_says_it_in_the_same_words() -> None:
 
 def test_the_coach_and_the_post_ride_read_carry_the_chest_rule() -> None:
     assert "the app will ask him about them on Home the next morning" in SYMPTOM_RULE
-    assert brief_chat.PROMPT_VERSION == "coach-chat-v32-2026-11-08"
+    assert brief_chat.PROMPT_VERSION == "coach-chat-v33-2026-12-07"
     assert POST_SESSION_CHEST_RULE in post_workout_analysis.SYSTEM_PROMPT
     assert CHEST_HEART_NOTICE in post_workout_analysis.SYSTEM_PROMPT
     # Batch 404 moved it on (the holiday record), and 404.6 (the date in words).
-    assert post_workout_analysis.PROMPT_VERSION == "post-workout-analysis-v22-2026-12-07"
+    assert post_workout_analysis.PROMPT_VERSION == "post-workout-analysis-v23-2026-12-07"
     # The audit now holds the post-ride read to the symptom floor as well.
     assert "symptom_floor" in READ_PROMPT_FLOORS["post_workout_analysis"]
     assert missing_floors(post_workout_analysis.SYSTEM_PROMPT, ("symptom_floor",)) == ()

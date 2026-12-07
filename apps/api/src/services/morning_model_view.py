@@ -28,6 +28,7 @@ from collections.abc import Mapping
 from typing import Any, Final
 
 from src.services.age_norms import SLEEP_STAGE_PCT_BASIS_NOTE
+from src.services.dumbbell_line import PACKET_KEY as DUMBBELL_PACKET_KEY
 from src.services.metric_statements import personal_statement
 
 #: ``ageComparison.sleepRows`` that are stages; sleep length and restless moments are not.
@@ -117,6 +118,8 @@ def morning_model_view(packet: Mapping[str, Any]) -> dict[str, Any]:
     """The stored morning as the brief's model reads it. ``packet`` is never changed."""
 
     view = dict(packet)
+    # Batch 405: whether his dumbbells are on his watch is for the app's own line.
+    view.pop(DUMBBELL_PACKET_KEY, None)
     rows = view.get("metricsVsBaselines")
     if isinstance(rows, list):
         view["metricsVsBaselines"] = [_metric_row(row) for row in rows]

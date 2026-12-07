@@ -476,9 +476,9 @@ READS = (
 
 def test_every_read_is_told_the_rule_and_its_version_moved() -> None:
     versions = {
-        post_workout_analysis: "post-workout-analysis-v22-2026-12-07",
+        post_workout_analysis: "post-workout-analysis-v23-2026-12-07",
         post_walk_analysis: "post-walk-analysis-v8-2026-12-07",
-        post_strength_analysis: "post-strength-analysis-v11-2026-12-07",
+        post_strength_analysis: "post-strength-analysis-v12-2026-12-07",
         post_flexibility_analysis: "post-flexibility-analysis-v8-2026-12-07",
     }
     for module in READS:
