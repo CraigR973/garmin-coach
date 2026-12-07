@@ -468,6 +468,29 @@ READ_DISRUPTION_RULE = (
     "changes a figure, a range or how the session compares with the plan."
 )
 
+#: Batch 405: which comes first on a day with a ride and a dumbbell session. On 5 Dec 2026
+#: nothing the app holds said: both strength reads that day had nothing on it, and the coach
+#: answered from general principle. Draft words for Craig's sign-off
+#: (docs/drafts/2026-12-07-batch-405-wording.md). The brief's dumbbell line says the same
+#: (``dumbbell_line``).
+SAME_DAY_ORDER_RULE = (
+    "On a day with both a ride and a dumbbell session, the ride comes first and the\n"
+    "dumbbells after it, so his legs are fresh for the ride. When that day's ride has hard\n"
+    "efforts, Dumbbells A (legs and back) goes after the ride or on another day. Give this\n"
+    "order when he asks which comes first, or when you mention a session still to do that\n"
+    "day, as a coach's advice and never as a rule the app applies."
+)
+
+#: Batch 405: the app puts his dumbbell sessions on his watch when he taps the button
+#: (Batch 340), which sits on Home on a day with one still to do and on Week. On 5 Dec 2026
+#: a read told him it could not put a session on his watch, with that day's already there.
+DUMBBELL_WATCH_RULE = (
+    "The app puts his dumbbell sessions on his watch: one tap on \"Put this week's\n"
+    'dumbbells on your watch", on Home on a day with one still to do or on Week at any\n'
+    "time, puts the next seven days' sessions there. Never say that you or the app cannot\n"
+    "put a session on his watch."
+)
+
 
 #: The one place the internal nouns are allowed to appear: naming them in order
 #: to forbid them. Tests assert the rest of the prompt is free of them, so there

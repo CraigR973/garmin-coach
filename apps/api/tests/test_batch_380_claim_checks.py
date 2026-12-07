@@ -99,7 +99,7 @@ def _block(
 
 def test_the_version_moves_and_withdraws_nothing() -> None:
     """380.3: a new chat version; chat turns are UNFILTERED, so no answer is withdrawn."""
-    assert brief_chat.PROMPT_VERSION == "coach-chat-v32-2026-11-08"
+    assert brief_chat.PROMPT_VERSION == "coach-chat-v33-2026-12-07"
     (artifact,) = [row for row in PROMPT_ARTIFACTS if row.module == "brief_chat"]
     assert artifact.contract is RegenerationContract.UNFILTERED
     assert artifact.analysis_types == ()

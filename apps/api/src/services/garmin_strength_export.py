@@ -87,6 +87,76 @@ def moves_for(title: str | None) -> tuple[Move, ...] | None:
     return None
 
 
+# -- the moves back again (Batch 405) -----------------------------------------------------
+#
+# On 5 Dec 2026 the strength read was handed Garmin's names for the moves of the app's own
+# watch workout (floor press as BENCH_PRESS, pullover as FLYE, dead bug as CORE) and asked
+# to flag a planned move that was missing, so it questioned moves he had done as written.
+# His watch records exactly the categories the app sends, and within one session each
+# category is used once, so the session's letter and the category give back the app's move.
+
+#: The move each session had before Batch 402, for a session done from a copy put on his
+#: watch before it (or not yet replaced by his next tap): Garmin records both as a lunge.
+LEGACY_MOVES_A: Final[tuple[Move, ...]] = (Move("Reverse lunge (each leg)", "LUNGE"),)
+LEGACY_MOVES_B: Final[tuple[Move, ...]] = (Move("Step-up (each leg)", "LUNGE"),)
+
+#: The name a session the app put on his watch carries there (``strength_watch.watch_name_for``),
+#: which Garmin gives the activity he records from it.
+_APP_WORKOUT_NAME: Final = re.compile(r"^Dumbbells (?P<session>[AB]) · ")
+#: A plan row's own list of its moves (``next_plan.strength``).
+_MOVES_STEP_PREFIX: Final = "Dumbbell sets: "
+
+
+def app_workout_session(activity_name: str | None) -> str | None:
+    """``"A"`` or ``"B"`` for a session recorded from the app's own watch workout."""
+
+    found = _APP_WORKOUT_NAME.match(activity_name or "")
+    return found.group("session") if found else None
+
+
+def every_move(session: str) -> tuple[Move, ...]:
+    """Every move session A or B has had, today's first. No category is used twice."""
+
+    return MOVES_A + LEGACY_MOVES_A if session == "A" else MOVES_B + LEGACY_MOVES_B
+
+
+def app_move(session: str, category: Any) -> Move | None:
+    """The app's move for a category his watch recorded in session A or B, or ``None``."""
+
+    return next((move for move in every_move(session) if move.category == category), None)
+
+
+def _move_key(move: Move) -> str:
+    """How a plan row's text names the move: "one-arm row", "side plank", "low hops"."""
+
+    return move.label.split(" (")[0].split(",")[0].lower()
+
+
+def plan_moves_text(structured_workout: Any) -> str | None:
+    """The list of moves a dumbbell plan row holds, as its own words give them."""
+
+    if not isinstance(structured_workout, dict):
+        return None
+    steps = structured_workout.get("steps")
+    for step in steps if isinstance(steps, list) else []:
+        label = step.get("label") if isinstance(step, dict) else None
+        if isinstance(label, str) and label.startswith(_MOVES_STEP_PREFIX):
+            return label.removeprefix(_MOVES_STEP_PREFIX)
+    summary = structured_workout.get("summary")
+    return summary.split(". ")[0] if isinstance(summary, str) else None
+
+
+def planned_moves(session: str, moves_text: str) -> tuple[Move, ...]:
+    """The moves a plan row's list names, in its order: today's, or those before Batch 402.
+
+    The low hops count only where the row names them, as on his watch (Batch 340.3).
+    """
+
+    lowered = moves_text.lower()
+    named = [(lowered.find(_move_key(move)), move) for move in every_move(session)]
+    return tuple(move for at, move in sorted(named, key=lambda pair: pair[0]) if at >= 0)
+
+
 def dose_from(intensity_target: str | None) -> tuple[int, int, int]:
     """``(sets on the first three moves, sets on the rest, reps)`` from "Dumbbells 3 × 10"."""
 

@@ -96,7 +96,8 @@ CAUSE_LINE: Final = re.compile(
     re.MULTILINE,
 )
 
-_HEADING: Final = re.compile(
+#: A markdown heading line (Batch 405's dumbbell line places itself by it too).
+MARKDOWN_HEADING: Final = re.compile(
     r"^ {0,3}#{1,6}[ \t]+(?P<heading>[^\n]+?)[ \t]*#*[ \t]*$", re.MULTILINE
 )
 
@@ -225,9 +226,11 @@ def strip_cause_line(markdown: str) -> str:
     return re.sub(r"\n?" + CAUSE_LINE.pattern + r"\n?", "", markdown, flags=re.MULTILINE)
 
 
-def _call_heading_end(markdown: str) -> int | None:
+def call_heading_end(markdown: str) -> int | None:
+    """Where the "Today's call" heading line ends, or ``None`` without one."""
+
     wanted = TODAYS_CALL_HEADING.casefold().replace("’", "'")
-    for match in _HEADING.finditer(markdown):
+    for match in MARKDOWN_HEADING.finditer(markdown):
         if match.group("heading").casefold().replace("’", "'").startswith(wanted):
             return match.end()
     return None
@@ -243,12 +246,12 @@ def place_cause_line(packet: Mapping[str, Any], markdown: str) -> str:
 
     text = strip_cause_line(markdown)
     line = cause_line(packet)
-    heading_end = _call_heading_end(text)
+    heading_end = call_heading_end(text)
     if line is None or heading_end is None:
         return text
     body = text[heading_end:]
     first = re.search(r"\S[^\n]*", body)
-    if first is None or _HEADING.match(body, first.start()) is not None:
+    if first is None or MARKDOWN_HEADING.match(body, first.start()) is not None:
         return f"{text[:heading_end]}\n\n{line}\n\n{body.lstrip(chr(10))}"
     at = heading_end + first.end()
     rest = text[at:].lstrip("\n")

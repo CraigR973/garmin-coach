@@ -26,9 +26,10 @@ from __future__ import annotations
 
 import asyncio
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
-from typing import Any, Protocol
+from typing import Any, Final, Protocol
 
 import structlog
 from sqlalchemy import select
@@ -36,7 +37,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.coaching import Analysis, PlannedWorkout
 from src.models.profile import Profile
-from src.services.garmin_strength_export import build_garmin_strength_workout, moves_for
+from src.services.garmin_strength_export import (
+    build_garmin_strength_workout,
+    moves_for,
+    plan_moves_text,
+)
 from src.services.garmin_sync import GarminScheduledWorkout
 
 log: structlog.stdlib.BoundLogger = structlog.get_logger(__name__)
@@ -77,6 +82,86 @@ def watch_name_for(title: str | None, day: date) -> str:
 
 def watch_name(workout: PlannedWorkout) -> str:
     return watch_name_for(workout.title, workout.workout_date)
+
+
+#: Batch 405: the button that puts them there, as Home and Week name it (the web's
+#: ``STRENGTH_ON_WATCH_BUTTON``, signed off in Batch 340).
+WATCH_BUTTON: Final = "Put this week's dumbbells on your watch"
+#: Batch 405: whether a dumbbell session is on his watch, from the audit rows. The 5 Dec 2026
+#: read told him it could not put a session on his watch when that one was already there.
+WATCH_ON: Final = "on_watch"
+#: Placed, but from a plan row since replaced (Batch 402's swap): his next tap swaps it.
+WATCH_OLD_VERSION: Final = "old_version"
+WATCH_NOT_ON: Final = "not_on_watch"
+
+
+async def watch_states(
+    session: AsyncSession, user_id: uuid.UUID, rows: Sequence[PlannedWorkout]
+) -> dict[uuid.UUID, str]:
+    """Is each Dumbbells A or B in ``rows`` on his watch? (Batch 405)
+
+    The latest audit row for the session's watch name decides: placed is on his watch;
+    failed, removed or never placed is not. A copy made from a plan row since replaced by a
+    version with other moves or another dose (Batch 402's swap) is an old version, which his
+    next tap replaces; one whose content is the same (a holiday paused and resumed) is the
+    session itself. A copy recorded without its row id (none since Batch 368.5) counts as
+    this row's.
+    """
+
+    by_name = {watch_name(row): row for row in rows if moves_for(row.title) is not None}
+    if not by_name:
+        return {}
+    audit = (
+        await session.execute(
+            select(Analysis.context_packet)
+            .where(
+                Analysis.user_id == user_id,
+                Analysis.analysis_type == AUDIT_TYPE,
+                Analysis.subject_date.in_({row.workout_date for row in by_name.values()}),
+            )
+            .order_by(Analysis.generated_at_utc, Analysis.created_at)
+        )
+    ).scalars()
+    latest: dict[str, dict[str, Any]] = {}
+    for packet in audit:
+        if isinstance(packet, dict) and packet.get("name") in by_name:
+            latest[packet["name"]] = packet
+    states: dict[uuid.UUID, str] = {}
+    for name, row in by_name.items():
+        packet = latest.get(name)
+        if packet is None or packet.get("status") != STATUS_PLACED:
+            states[row.id] = WATCH_NOT_ON
+            continue
+        copied_from = packet.get("plannedWorkoutId")
+        if copied_from in (None, str(row.id)):
+            states[row.id] = WATCH_ON
+            continue
+        try:
+            copy_row = uuid.UUID(str(copied_from))
+        except ValueError:
+            states[row.id] = WATCH_ON
+            continue
+        copy = await session.scalar(
+            select(PlannedWorkout).where(
+                PlannedWorkout.id == copy_row, PlannedWorkout.user_id == user_id
+            )
+        )
+        states[row.id] = (
+            WATCH_OLD_VERSION
+            if copy is not None and not copy.is_active and not same_session(copy, row)
+            else WATCH_ON
+        )
+    return states
+
+
+def same_session(one: PlannedWorkout, other: PlannedWorkout) -> bool:
+    """Do two plan rows ask for the same moves at the same dose? (Batch 405)"""
+
+    def content(row: PlannedWorkout) -> tuple[str, str]:
+        moves = plan_moves_text(row.structured_workout) or ""
+        return moves.strip().lower(), (row.intensity_target or "").strip()
+
+    return content(one) == content(other)
 
 
 class StrengthWatchService:
@@ -144,24 +229,26 @@ class StrengthWatchService:
 
         rows = (
             await self.session.execute(
-                select(Analysis.subject_date, Analysis.context_packet).where(
+                select(Analysis.subject_date, Analysis.context_packet)
+                .where(
                     Analysis.user_id == player.id,
                     Analysis.analysis_type == AUDIT_TYPE,
                     Analysis.subject_date >= today,
                 )
+                .order_by(Analysis.generated_at_utc, Analysis.created_at)
             )
         ).all()
-        placed: dict[str, tuple[date, dict[str, Any]]] = {}
-        removed: set[str] = set()
+        # Batch 405: the latest event for a name decides, in the order they happened, as in
+        # ``watch_states``. Before, one removal kept every later copy of that name out of
+        # this check for good, so a session swapped by Batch 402 (its old copy removed, the
+        # new one put up under the same name) would have stayed on his watch after a move.
+        latest: dict[str, tuple[date, dict[str, Any]]] = {}
         for day, packet in rows:
             if not isinstance(packet, dict) or not isinstance(packet.get("name"), str):
                 continue
-            if packet.get("status") == STATUS_PLACED:
-                placed[packet["name"]] = (day, packet)
-            elif packet.get("status") == STATUS_REMOVED:
-                removed.add(packet["name"])
-        for name, (day, packet) in sorted(placed.items()):
-            if name in removed:
+            latest[packet["name"]] = (day, packet)
+        for name, (day, packet) in sorted(latest.items()):
+            if packet.get("status") != STATUS_PLACED:
                 continue
             still_planned = (
                 await self.session.execute(

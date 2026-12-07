@@ -83,12 +83,14 @@ from src.services.chat_context import (
 from src.services.coach_policy import (
     ANTI_SYCOPHANCY_RULE,
     CHEST_HEART_NOTICE,
+    DUMBBELL_WATCH_RULE,
     GENERAL_SCIENCE_RULE,
     GROUNDING_RULE,
     INTERNAL_VOCABULARY,
     NO_PLUMBING_RULE,
     PROPOSE_CONFIRM_RULE,
     RECORD_CONTRADICTION_RULE,
+    SAME_DAY_ORDER_RULE,
     SYMPTOM_RULE,
     floors_sentence,
     internal_vocabulary_hits,
@@ -251,7 +253,11 @@ _COULD_NOT_ANSWER = "The coach couldn't answer just now. Please try again in a m
 # Garmin or the app works a figure out only as general knowledge (CHECKED_CLAIM_RULE). It
 # holds his plan's weeks by name and type (planWeeks), and a planned-workouts lookup names
 # each row's plan week. UNFILTERED: nothing withdrawn or regenerated.
-PROMPT_VERSION = "coach-chat-v32-2026-11-08"
+# Batch 405: v33 gives the order of a ride and a dumbbell session on the same day
+# (SAME_DAY_ORDER_RULE, the brief's dumbbell line says the same), and that the app puts
+# his dumbbell sessions on his watch when he taps the button (DUMBBELL_WATCH_RULE).
+# UNFILTERED: nothing withdrawn or regenerated.
+PROMPT_VERSION = "coach-chat-v33-2026-12-07"
 #: Batch 264: the marker now carries the change. It was a bare flag meaning "I
 #: offered something"; the offer itself lived only in prose, so the app could
 #: never act on it. ``brief_chat`` is UNFILTERED in ``prompt_artifacts`` with no
@@ -486,7 +492,11 @@ Mark's body or own device actually showed.
 # one had not, because it never held that field in its own block — while already
 # receiving it, on every anchored question, inside the read's frozen record. 256
 # makes it universal, so the gap closes here.
-SYSTEM_PROMPT = "\n\n".join((SYSTEM_PROMPT, LEARNED_CONTEXT_PROMPT_GUARDRAIL))
+# Batch 405: which comes first on a day with a ride and dumbbells, and what puts a
+# dumbbell session on his watch, the same words the reads are given.
+SYSTEM_PROMPT = "\n\n".join(
+    (SYSTEM_PROMPT, SAME_DAY_ORDER_RULE, DUMBBELL_WATCH_RULE, LEARNED_CONTEXT_PROMPT_GUARDRAIL)
+)
 
 # The long live state follows the coaching brief. Restate the output contract
 # after it so a crowded context does not turn a simple answer into a report.
