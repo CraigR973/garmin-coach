@@ -52,6 +52,7 @@ from src.services.plain_words_repair import (
     OUTCOME_REPAIRED,
     RepairCall,
     anthropic_repair_call,
+    plain_dates,
     repair_internal_words,
 )
 from src.services.post_activity_state import (
@@ -294,6 +295,12 @@ class PostActivityReadRunner[ResultT](ABC):
                             outcome=repaired.get("outcome"),
                             words=list(left.words),
                         )
+
+            # Batch 404.6: a date written in figures, as the record stores it, becomes a day
+            # and a month, after the repair (which keeps every figure, so cannot).
+            output_markdown, dates = plain_dates(output_markdown)
+            if dates:
+                raw_response["plainDates"] = dates
 
             analysis = Analysis(
                 user_id=player.id,

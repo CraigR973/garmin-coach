@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Awaitable, Callable, Mapping
+from datetime import date
 from typing import TYPE_CHECKING, Any, Final
 
 from src.services.brief_app_sections import place_app_sections
@@ -34,6 +35,34 @@ from src.services.morning_output_contract import place_readiness_line, strip_rea
 
 if TYPE_CHECKING:
     from src.services.anthropic_text import AnthropicTextResult
+
+#: A date in figures, as the app stores it (``2026-12-11``), and not part of a timestamp.
+_DATE_IN_FIGURES: Final = re.compile(r"(?<![\d-])(20\d{2})-(\d{2})-(\d{2})(?![\d:T-])")
+
+
+def plain_dates(markdown: str) -> tuple[str, list[str]]:
+    """``markdown`` with each date in figures written as a day and a short month (Batch 404.6).
+
+    ``2026-12-11`` becomes ``11 Dec``, the way the app writes a date everywhere he reads one.
+    The 7 Dec dry run of the reads on Batch 404's prompts gave a settle date as the record
+    stores it ("through 2026-12-11"); no brief or read since 1 Oct had written one. The repair
+    call cannot make this change, because it keeps every figure, so it is made in code. A
+    string that is not a real date is left as it is. Returns the text and the dates rewritten.
+    Pure.
+    """
+
+    rewritten: list[str] = []
+
+    def _plain(match: re.Match[str]) -> str:
+        try:
+            day = date(int(match.group(1)), int(match.group(2)), int(match.group(3)))
+        except ValueError:
+            return match.group(0)
+        rewritten.append(match.group(0))
+        return f"{day.day} {day.strftime('%b')}"
+
+    return _DATE_IN_FIGURES.sub(_plain, markdown), rewritten
+
 
 REPAIR_SYSTEM_PROMPT: Final = """You edit a short coaching note written to Mark, a \
 57-year-old cyclist, so that it speaks in plain words. Rewrite only the sentences that use \

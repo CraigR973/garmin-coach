@@ -219,8 +219,9 @@ def test_the_read_tells_a_lifting_session_from_a_circuit() -> None:
     assert circuit["kind"] == "circuit"
     assert "movement maintenance, never strength building" in SESSION_LOAD_RULE
     assert SESSION_LOAD_RULE in post_strength_analysis.SYSTEM_PROMPT
-    # Batch 404 moved it on (the holiday record and the morning resting heart rate).
-    assert post_strength_analysis.PROMPT_VERSION == "post-strength-analysis-v10-2026-12-07"
+    # Batch 404 moved it on (the holiday record and the morning resting heart rate), and
+    # 404.6 (the date in words).
+    assert post_strength_analysis.PROMPT_VERSION == "post-strength-analysis-v11-2026-12-07"
 
 
 # -- the words ---------------------------------------------------------------------------------
