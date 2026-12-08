@@ -143,6 +143,32 @@ describe('TodaysCallHero', () => {
     expect(screen.queryByTestId('call-cause')).toBeNull();
   });
 
+  // Batch 406: his first mornings home after a holiday, after the reason and the cause.
+  it('shows which of his first mornings home it is after the reason and the cause', () => {
+    const reason = 'Everything is in your usual range.';
+    const cause =
+      'Your holiday is the most likely reason your HRV is off; it should be back in your usual range by 12 Mar.';
+    const back = 'Day 2 of 3 back from your holiday: hard efforts are eased a zone on each of these mornings.';
+    render(<TodaysCallHero call={call({})} reason={reason} cause={cause} back={back} />);
+
+    expect(screen.getByTestId('call-return').textContent).toBe(back);
+    const order = [...document.querySelectorAll('[data-testid^="call-"]')].map((node) =>
+      node.getAttribute('data-testid'),
+    );
+    expect(order.indexOf('call-cause')).toBeLessThan(order.indexOf('call-return'));
+    expect(order.indexOf('call-reason')).toBeLessThan(order.indexOf('call-cause'));
+  });
+
+  it('shows the return line on a morning with no reason, and none when there is no line', () => {
+    const back = 'Day 1 of 3 back from your holiday: hard efforts are eased a zone on each of these mornings.';
+    const { unmount } = render(<TodaysCallHero call={call({})} reason={null} back={back} />);
+    expect(screen.getByTestId('call-return').textContent).toBe(back);
+    unmount();
+
+    render(<TodaysCallHero call={call({})} reason="Everything is in your usual range." back={null} />);
+    expect(screen.queryByTestId('call-return')).toBeNull();
+  });
+
   it('shows no reason line when the morning has none', () => {
     render(<TodaysCallHero call={call({})} reason={null} />);
 

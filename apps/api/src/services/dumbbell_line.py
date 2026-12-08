@@ -26,9 +26,9 @@ A morning that swaps the session for gentle mobility, or rules out training, alr
 so in the plan's own lines (``morning_verdict``), so it gets no line here.
 
 The brief carries the line straight after the call's first line, after the holiday line when
-there is one (``disruption_cause``), placed after the one repair call so the repair never
-trims or moves it. ``brief_check`` reads the call without it, because the model was not
-asked to write it.
+there is one (``disruption_cause``) and the first-days-back line when there is one (Batch 406,
+``holiday_return``), placed after the one repair call so the repair never trims or moves it.
+``brief_check`` reads the call without it, because the model was not asked to write it.
 
 Pure: no database, no model call.
 """
@@ -39,8 +39,9 @@ import re
 from collections.abc import Mapping
 from typing import Any, Final
 
-from src.services.disruption_cause import CAUSE_LINE, MARKDOWN_HEADING, call_heading_end
+from src.services.disruption_cause import call_heading_end
 from src.services.garmin_strength_export import moves_for
+from src.services.holiday_return import RETURN_LINE_PATTERN, after_call_opening
 from src.services.strength_watch import WATCH_BUTTON, WATCH_NOT_ON, WATCH_OLD_VERSION, WATCH_ON
 from src.services.verdict_grading import (
     ACTION_AS_PLANNED,
@@ -150,7 +151,8 @@ def strip_dumbbell_line(markdown: str) -> str:
 
 
 def place_dumbbell_line(packet: Mapping[str, Any], markdown: str) -> str:
-    """The brief with the line after the call's first line and any holiday line.
+    """The brief with the line after the call's first line, any holiday line and any
+    first-days-back line.
 
     Placing twice is placing once. A brief with no "Today's call" heading is left as it is.
     """
@@ -161,14 +163,13 @@ def place_dumbbell_line(packet: Mapping[str, Any], markdown: str) -> str:
     if not lines or heading_end is None:
         return text
     block = "\n\n".join(lines)
-    body = text[heading_end:]
-    first = re.search(r"\S[^\n]*", body)
-    if first is None or MARKDOWN_HEADING.match(body, first.start()) is not None:
-        return f"{text[:heading_end]}\n\n{block}\n\n{body.lstrip(chr(10))}"
-    at = heading_end + first.end()
+    at = after_call_opening(text, heading_end)
+    if at is None:
+        return f"{text[:heading_end]}\n\n{block}\n\n{text[heading_end:].lstrip(chr(10))}"
+    # Batch 406: past the first-days-back line too, which follows the holiday line.
     gap = re.match(r"\n+", text[at:])
-    cause = CAUSE_LINE.match(text, at + gap.end()) if gap is not None else None
-    if cause is not None:
-        at = cause.end()
+    back = RETURN_LINE_PATTERN.match(text, at + gap.end()) if gap is not None else None
+    if back is not None:
+        at = back.end()
     rest = text[at:].lstrip("\n")
     return f"{text[:at]}\n\n{block}\n\n{rest}" if rest else f"{text[:at]}\n\n{block}\n"

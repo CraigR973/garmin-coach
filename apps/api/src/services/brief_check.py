@@ -59,6 +59,7 @@ from src.services.brief_app_sections import is_app_call
 from src.services.coach_policy import statistics_wording_leaks
 from src.services.disruption_cause import strip_cause_line
 from src.services.dumbbell_line import strip_dumbbell_line
+from src.services.holiday_return import strip_return_line
 from src.services.internal_words import internal_words
 from src.services.morning_output_contract import CALL_SECTION_MAX_WORDS, TODAYS_CALL_HEADING
 
@@ -432,8 +433,10 @@ def check_brief(packet: Mapping[str, Any], markdown: str) -> BriefCheck:
     call = next((body for heading, body in sections if _is_call(heading)), None)
     # Batch 404: the line naming a holiday as the likely cause is the app's, placed after the
     # repair, so the call is checked as the model wrote it. Batch 405: so is the line on
-    # the day's dumbbell session.
-    call = strip_dumbbell_line(strip_cause_line(call)) if call is not None else None
+    # the day's dumbbell session. Batch 406: and the line on his first mornings home.
+    call = (
+        strip_dumbbell_line(strip_return_line(strip_cause_line(call))) if call is not None else None
+    )
     if not sections or not _is_call(sections[0][0]):
         misses.append(MISS_CALL_NOT_FIRST)
 

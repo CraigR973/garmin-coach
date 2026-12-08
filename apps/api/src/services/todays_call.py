@@ -29,6 +29,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Final
 
+from src.services.holiday_return import return_day
 from src.services.workout_categories import is_bike_workout_type
 
 #: How every prompt that speaks to Mark names the morning: the written brief and the
@@ -115,6 +116,13 @@ TAKE_THE_EDGE_OFF_LINE: Final = (
     "There's some fatigue about. Ride the full session with the hard efforts eased a zone; "
     "easy riding stays as planned."
 )
+#: Batch 406: a recovered morning eases a hard ride only on one of his first mornings home
+#: after a holiday, where "There's some fatigue about" would not be true. Draft for Craig's
+#: sign-off (docs/drafts/2026-12-07-batch-406-wording.md).
+TAKE_THE_EDGE_OFF_RETURN_LINE: Final = (
+    "You're recovered, but you're only just back from your holiday. Ride the full session "
+    "with the hard efforts eased a zone; easy riding stays as planned."
+)
 
 EASY_OR_TEMPO: Final = "Easy or tempo — your call"
 _SLEEP_CAUSE: Final = "Sleep let you down last night"
@@ -176,6 +184,13 @@ TEST_DAY: Final = "Test day — fresh or move it"
 TEST_DAY_LINE: Final = (
     "A test needs you fresh, and you're not quite there today. Move it to a fresher day "
     "this week if you can; if not, ride it as planned. Don't ride it eased."
+)
+#: Batch 406: a test on one of his first mornings home after a holiday, on a recovered
+#: morning, where "you're not quite there today" would not say why it moves. Draft for
+#: Craig's sign-off (docs/drafts/2026-12-07-batch-406-wording.md).
+TEST_DAY_RETURN_LINE: Final = (
+    "A test needs you fresh, and you're only just back from your holiday. Move it to a "
+    "fresher day this week if you can; if not, ride it as planned. Don't ride it eased."
 )
 
 #: Batch 339 (HS332-05): an open chest or heart follow-up on a day with no hard ride, which
@@ -521,6 +536,9 @@ def todays_call(packet: Any, *, in_plan_week: bool | None = None) -> TodaysCall:
     # A session already ridden or skipped has no action; the colour's own call stands.
     sessions = _sessions(packet, verdict, status)
     actions = {session.action for session in sessions}
+    # Batch 406: a recovered morning that is one of his first mornings home after a holiday,
+    # where the engine eases a hard ride or moves a test because of it.
+    back = status == "Green" and return_day(packet) is not None
 
     if status == "Red":
         # Batch 321.3: a head cold sets a Red floor whatever his numbers say; the call
@@ -587,7 +605,7 @@ def todays_call(packet: Any, *, in_plan_week: bool | None = None) -> TodaysCall:
             STATE_TEST_DAY,
             "test_day",
             TEST_DAY,
-            TEST_DAY_NO_DATA_LINE if no_data else TEST_DAY_LINE,
+            TEST_DAY_NO_DATA_LINE if no_data else TEST_DAY_RETURN_LINE if back else TEST_DAY_LINE,
             reading,
             LOOK_ADJUST,
         )
@@ -602,11 +620,13 @@ def todays_call(packet: Any, *, in_plan_week: bool | None = None) -> TodaysCall:
             LOOK_ADJUST,
         )
     if "ease_hard" in actions:
+        # Batch 406: a recovered morning eases a hard ride only on one of his first mornings
+        # home after a holiday, so its line names that rather than fatigue.
         return _call(
             STATE_TAKE_THE_EDGE_OFF,
             "take_the_edge_off",
             TAKE_THE_EDGE_OFF,
-            TAKE_THE_EDGE_OFF_LINE,
+            TAKE_THE_EDGE_OFF_RETURN_LINE if back else TAKE_THE_EDGE_OFF_LINE,
             reading,
             LOOK_ADJUST,
         )

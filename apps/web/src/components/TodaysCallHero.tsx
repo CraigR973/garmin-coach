@@ -93,6 +93,9 @@ interface TodaysCallHeroProps {
   /** Batch 404: a holiday or trip as the likely cause of that, and when it should be
    * back (`verdictCause`). Shown only under a reason. */
   cause?: string | null;
+  /** Batch 406: on his first mornings home after a holiday, which one this is and that
+   * hard efforts are eased on them (`verdictReturn`). Shown after the reason and cause. */
+  back?: string | null;
   recap?: {
     title: string;
     text: string;
@@ -109,6 +112,7 @@ export function TodaysCallHero({
   line,
   reason = null,
   cause = null,
+  back = null,
   recap = null,
 }: TodaysCallHeroProps) {
   const shown = call ?? NOT_READY_CALL;
@@ -165,6 +169,11 @@ export function TodaysCallHero({
           {reason && cause ? (
             <p data-testid="call-cause" className="mt-1 text-sm text-text-primary">
               {cause}
+            </p>
+          ) : null}
+          {back ? (
+            <p data-testid="call-return" className={cn(reason ? 'mt-1' : 'mt-2', 'text-sm text-text-primary')}>
+              {back}
             </p>
           ) : null}
           {recap ? (

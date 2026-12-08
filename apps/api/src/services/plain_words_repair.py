@@ -31,6 +31,7 @@ from src.services.brief_app_sections import place_app_sections
 from src.services.coach_policy import STATISTICS_WORDING_LEAKS, statistics_wording_leaks
 from src.services.disruption_cause import place_cause_line, strip_cause_line
 from src.services.dumbbell_line import place_dumbbell_line, strip_dumbbell_line
+from src.services.holiday_return import place_return_line, strip_return_line
 from src.services.internal_words import internal_words
 from src.services.morning_output_contract import place_readiness_line, strip_readiness_line
 
@@ -385,13 +386,16 @@ async def finish_brief(
     before the repair, so it is never paid to mend words nobody will read. Batch 404: the
     line naming a holiday as the likely cause is the app's too, and is handled as the
     readiness line is: any copy taken out first, the line placed after the repair.
-    Batch 405: and so is the line on the day's dumbbell session, placed after it.
+    Batch 405: and so is the line on the day's dumbbell session, placed after it. Batch 406:
+    and the line on his first mornings home after a holiday, between those two.
     """
 
-    stripped = strip_dumbbell_line(strip_cause_line(strip_readiness_line(packet, markdown)))
+    stripped = strip_dumbbell_line(
+        strip_return_line(strip_cause_line(strip_readiness_line(packet, markdown)))
+    )
     text = place_app_sections(packet, stripped)
     repaired: dict[str, Any] = {"attempted": False}
     if call is not None:
         text, repaired = await repair_brief(packet, text, call=call)
-    placed = place_cause_line(packet, place_readiness_line(packet, text))
+    placed = place_return_line(packet, place_cause_line(packet, place_readiness_line(packet, text)))
     return place_dumbbell_line(packet, placed), repaired

@@ -105,6 +105,7 @@ from src.services.experiment_loop import ExperimentLoopService, rotation_from_as
 from src.services.fan_control import describe_fan_intent
 from src.services.ftp_test import FtpTestService
 from src.services.graded_morning import brief_is_written, brief_written_at
+from src.services.holiday_return import return_line
 from src.services.live_ride import LIVE_RIDE_CHANGED, LiveRide
 from src.services.medicines_check import medicines_question_due
 from src.services.morning_verdict import MEDICAL_BOUNDARY_STANDING_LINE
@@ -349,6 +350,11 @@ def _serialize_analysis(
         verdictSummary=_graded_summary(verdict),
         verdictCause=(
             cause_line(analysis.context_packet)
+            if isinstance(analysis.context_packet, dict)
+            else None
+        ),
+        verdictReturn=(
+            return_line(analysis.context_packet)
             if isinstance(analysis.context_packet, dict)
             else None
         ),

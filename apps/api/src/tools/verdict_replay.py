@@ -114,6 +114,7 @@ RULE_FLAGS: dict[str, str] = {
     "hrv_normal_leaves_out_judged_week": (
         "Batch 311 (e), his HRV normal leaves out the judged week and nights away"
     ),
+    "eased_return": "Batch 406, his first mornings home after a holiday eased",
     # Not a GradingInputs flag: the replay's own reading of a stored morning's rest day.
     "planned_rest_day": "Batch 313, a day with nothing planned inside a plan week is a rest day",
 }
@@ -717,6 +718,15 @@ def replay_morning(
             hrv_catch_up_any_dip=references.get("hrvCatchUpAnyDip") is True,
             # Batch 336: likewise for a test moved, never eased.
             test_moved_not_eased=references.get("testMovedNotEased") is True,
+            # Batch 406: likewise for his first mornings home eased, from the morning it
+            # saw, so a holiday record edited later does not move it. A morning stored
+            # before the rule keeps the day the holiday record gives, for a forced replay.
+            eased_return=references.get("easedReturn") is True,
+            holiday_return_day=(
+                _stored_day(references.get("holidayReturnDay"))
+                if "holidayReturnDay" in references
+                else inputs.holiday_return_day
+            ),
         )
         recovery_class = inputs.recovery_class_block
     if rules_on:
@@ -785,12 +795,15 @@ def _without_rules(inputs: GradingInputs, rules_off: Collection[str]) -> Grading
         and "test_moved_not_eased" not in rules_off,
         hrv_normal_leaves_out_judged_week=inputs.hrv_normal_leaves_out_judged_week
         and "hrv_normal_leaves_out_judged_week" not in rules_off,
+        eased_return=inputs.eased_return and "eased_return" not in rules_off,
     )
 
 
 #: The rules a replay can force on: each a plain ``GradingInputs`` switch that reads
 #: nothing the stored morning lacks. Batch 310's catch-up needs the nights away its
 #: morning saw, and Batch 313's rest day is the replay's own reading, so neither is here.
+#: Batch 406's eased return reads the holiday record, which the replay loads for every
+#: morning, as the live morning does.
 FORCEABLE_RULES: frozenset[str] = frozenset(
     {
         "hrv_persistence",
@@ -804,6 +817,7 @@ FORCEABLE_RULES: frozenset[str] = frozenset(
         "hrv_catch_up_any_dip",
         "test_moved_not_eased",
         "hrv_normal_leaves_out_judged_week",
+        "eased_return",
     }
 )
 
@@ -835,7 +849,15 @@ def _with_rules(inputs: GradingInputs, rules_on: Collection[str]) -> GradingInpu
         test_moved_not_eased=inputs.test_moved_not_eased or "test_moved_not_eased" in rules_on,
         hrv_normal_leaves_out_judged_week=inputs.hrv_normal_leaves_out_judged_week
         or "hrv_normal_leaves_out_judged_week" in rules_on,
+        eased_return=inputs.eased_return or "eased_return" in rules_on,
     )
+
+
+def _stored_day(value: Any) -> int | None:
+    """A graded packet's ``holidayReturnDay``: a whole number from 1, or ``None``."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        return None
+    return value
 
 
 def _stored_nights(value: Any) -> frozenset[date]:

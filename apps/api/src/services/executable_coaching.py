@@ -6,7 +6,8 @@ Batch 13 turns the daily verdict into an *acted-on* workout (Decision #30):
     today's bike workout — Amber as an adjusted proposal (cut duration ~25% and
     ease hard intervals a zone via ``verdict_scaling``, holding an already-Zone-2
     ride's intensity — Batch 173.2), Red as an easy recovery substitution — and
-    stores it through the Batch 12 rail.
+    stores it through the Batch 12 rail. Since Batch 406 a Green morning that eases a
+    hard ride (one of his first mornings home after a holiday) is offered Amber's easing.
   * ``adjust_ir_for_verdict`` (now shared from ``verdict_scaling``) is a
     deterministic transform on the normalized ``%FTP`` IR, so the verdict framework
     — and the hard guarantee that **Red never emits VO2** — is testable rule code,
@@ -68,6 +69,7 @@ from src.services.structured_workout_builder import (
     is_outdoor_bike_workout,
 )
 from src.services.verdict_grading import (
+    ACTION_EASE_HARD,
     ENGINE_GRADED,
     ride_transform,
     stored_actions,
@@ -373,7 +375,15 @@ class ExecutableCoachingService:
         backstop apply the same rule.
         """
         verdict = self._verdict_status(analysis)
-        if verdict not in {"Amber", "Red"}:
+        # Batch 406: on one of his first mornings home after a holiday a Green morning eases
+        # a hard ride too, and its eased ride is offered as on Amber. Every other Green
+        # morning changes no ride.
+        green_ease = (
+            verdict == "Green"
+            and stored_engine(analysis.context_packet) == ENGINE_GRADED
+            and ACTION_EASE_HARD in stored_actions(analysis.context_packet).values()
+        )
+        if verdict not in {"Amber", "Red"} and not green_ease:
             return []
         # Batch 293: a morning that has told Mark to take today off the bike offers
         # no ride. On 26 Sep 2026 this path proposed a red_substitution beside that
