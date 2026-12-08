@@ -6,7 +6,7 @@
 
 ## Now
 
-**8 Dec — Batch 406 is built and waiting for Craig's sign-off of its words (Decision #528, its PR).** Craig's option (a) and "Build with the line" (7 Dec).
+**8 Dec — Batch 406 is built and waiting for Craig's sign-off of its words (Decision #528, [PR #471](https://github.com/CraigR973/garmin-coach/pull/471)).** Craig's option (a) and "Build with the line" (7 Dec).
 - *What it does:* on his first three mornings home after a holiday of five or more nights (counted from the morning after the holiday's last day in the app), a hard ride is eased a zone at full length whatever the colour; Red and every floor outrank it, a test is moved, a light week holds, a tired morning's choice stands. On a Green morning the eased ride is offered as on Amber (the proposal and Home's "Approve today's eased ride"), and today's call names the return, not fatigue. On each of those mornings the app writes one line, "Day N of 3 back from your holiday: hard efforts are eased a zone on each of these mornings.", on Home (`verdictReturn`) and in the brief after the holiday line.
 - *Words for sign-off:* `docs/drafts/2026-12-07-batch-406-wording.md` (the line in its three forms, the Green "Take the edge off" line, the Green test-day line). No prompt change, so no paid test.
 - *Proved (read-only, this code against production):* the rule changes 0 of 169 replayed mornings; the line would show on 4 of his 6 return mornings; none of the 181 stored mornings gains it. One replay drift (a holiday rest day) is the same on `main`.
@@ -3043,7 +3043,7 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 
 ## Log
 
-**8 Dec — Back from a holiday, the first days are eased (Decision #528, its PR).** Built and proved on production read-only; waiting for Craig's sign-off of three new app-written lines before the merge.
+**8 Dec — Back from a holiday, the first days are eased (Decision #528, [PR #471](https://github.com/CraigR973/garmin-coach/pull/471)).** Built and proved on production read-only; waiting for Craig's sign-off of three new app-written lines before the merge.
 
 **7 Dec — His dumbbell sessions said plainly ([PR #470](https://github.com/CraigR973/garmin-coach/pull/470), `0c71f87`, Decision #527).** One app-written brief line names the day's dumbbell session, whether it is on his watch and that it goes after the ride; the strength read gets the plan's move names and knows the app puts sessions on his watch; the routine's read no longer compares itself with the dumbbells; a same-day order rule for the reads and the coach; and the watch tidy-up goes by the latest event for a name (405.8). Words signed off by Craig; live on both hosts.
 
