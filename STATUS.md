@@ -6,6 +6,13 @@
 
 ## Now
 
+**9 Dec — Batch 393 started on Craig's early go and is paused at batch-start for his go on a corrected design (Decision #529).** Craig's "Go now" (9 Dec) for G14's stages 5 and 4 (393, then 392), ahead of the 13 Dec digest.
+- *Found:* a scheduled run can push a `claude/` branch but cannot open or merge a pull request through the cloud GitHub proxy (`gh pr` is refused), and nothing stops it pushing to `main` unless GitHub does; a run cannot hold an Anthropic key, so it cannot run a paid prompt test.
+- *Corrected design:* the run writes the failing test and the fix and pushes; a GitHub Actions workflow proves the test fails on `main` and passes with the fix, checks the lane's limits and the brakes, merges, watches production for 6 hours and reverts on its own. First version: technical faults, wrong figures and more caution; prompt changes, migrations and the floors go to Craig; wording waits for Mark's yes (392).
+- *Craig's steps before the switch-on:* a `main` ruleset, the feed's write token as a GitHub secret, the fix routine on his other Claude account, sign-off of What's changed and its push words, the AGENTS.md amendment.
+
+**Next:** Craig's go on the corrected design (or changes); then the build, about 2–3 days, on `feat/batch-393-loop-ship-lane`.
+
 **9 Dec, 10:00 GMT — Batch 406 is live: back from a holiday, the first days are eased (Decision #528).** [PR #471](https://github.com/CraigR973/garmin-coach/pull/471) squash-merged at 10:00 GMT as `06ae9e8f50cfb47d8d970e202bd8258ea6be6acf`; Craig's option (a) and "Build with the line" (7 Dec), and the words signed off by him on 8 Dec.
 - *What it does:* on his first three mornings home after a holiday of five or more nights (counted from the morning after the holiday's last day in the app), a hard ride is eased a zone at full length whatever the colour; Red and every floor outrank it, a test is moved, a light week holds, a tired morning's choice stands. On a Green morning the eased ride is offered as on Amber (the proposal and Home's "Approve today's eased ride"), and today's call names the return, not fatigue. On each of those mornings the app writes one line, "Day N of 3 back from your holiday: hard efforts are eased a zone on each of these mornings.", on Home (`verdictReturn`) and in the brief after the holiday line.
 - *Words, signed off by Craig on 8 Dec as written:* `docs/drafts/2026-12-07-batch-406-wording.md` (the line in its three forms, the Green "Take the edge off" line, the Green test-day line). No prompt change, so no paid test and nothing regenerated.
