@@ -196,6 +196,9 @@ class AnalysisOut(BaseModel):
     # Batch 404: the app's line naming a holiday or trip as the likely cause of the dip the
     # summary names, on the mornings it is due (``disruption_cause``).
     verdictCause: str | None = None
+    # Batch 406: the app's line on his first mornings home after a holiday, saying which
+    # one this is and that hard efforts are eased on them (``holiday_return``).
+    verdictReturn: str | None = None
     # Batch 297: his note may name a symptom, so Home asks the symptom question.
     notesAsk: bool = False
     notesAskWords: str | None = None

@@ -3642,7 +3642,9 @@ def build_today_actions(
     # Batch 296: a ride is changed only when its session action says so, so there is an
     # eased ride to approve only when the packet carries one. Batch 308: every packet
     # this builds is the graded verdict's; the ladder's "any Amber eases the ride" is gone.
-    eased = status in {"Amber", "Red"} and verdict.get("verdictAdjustment") is not None
+    # Batch 406: a Green morning carries one only when it eases a hard ride on one of his
+    # first mornings home after a holiday, and it is offered as on Amber.
+    eased = status in {"Amber", "Red", "Green"} and verdict.get("verdictAdjustment") is not None
     choice_action = _tired_choice_action(verdict, planned_workouts)
     if choice_action is not None:
         actions.append(choice_action)

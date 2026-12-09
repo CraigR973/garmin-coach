@@ -1375,6 +1375,8 @@ export const dailyLoopAnalysisSchema = z.object({
   verdictSummary: z.string().nullable().optional(),
   // Batch 404: the app's line naming a holiday or trip as the likely cause.
   verdictCause: z.string().nullable().optional(),
+  // Batch 406: the app's line on his first mornings home after a holiday.
+  verdictReturn: z.string().nullable().optional(),
   // Batch 297: his check-in note may name a symptom, so Home asks the symptom question.
   // Absent on a read stored before the notes reader.
   notesAsk: z.boolean().optional(),

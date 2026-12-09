@@ -698,9 +698,10 @@ def _kept_eased_bucket(
     """The hard bucket whose today session the graded verdict eases but keeps (Batch 299).
 
     ``ease_hard`` drops the hard intervals a zone at full length, so the session still
-    counts toward the week.
+    counts toward the week. Batch 406: on a Green morning too, one of his first mornings
+    home after a holiday, where the graded verdict eases a hard ride whatever the colour.
     """
-    if verdict_status not in {"Amber", "Red"}:
+    if verdict_status not in {"Amber", "Red", "Green"}:
         return None
     for session in _today_hard(sessions, subject_date=subject_date):
         if actions.get(session.workout_id or "") == ACTION_EASE_HARD:

@@ -254,6 +254,9 @@ def test_a_graded_packet_carries_none_of_the_ladders_working(
         "testMovedNotEased",
         # Batch 313: what made a tired morning tired, for today's call's words.
         "tiredBy",
+        # Batch 406: whether his first mornings home were eased, and which one this is.
+        "easedReturn",
+        "holidayReturnDay",
     }
     assert "graded_verdict" in packet["safetyRulesApplied"]
 

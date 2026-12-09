@@ -126,6 +126,7 @@ export function MorningBriefPage() {
             line={dataSufficiencyLine}
             reason={dataSufficiencyLine ? null : analysis.verdictSummary}
             cause={dataSufficiencyLine ? null : analysis.verdictCause}
+            back={analysis.verdictReturn}
           />
           {/* Batch 274: disagreement is recorded beside the day and changes nothing. */}
           <div className="px-1">

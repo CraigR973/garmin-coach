@@ -55,7 +55,11 @@ from typing import Any, Final, Literal, Protocol
 import structlog
 from fastapi import HTTPException
 
-from src.services.holiday_pause import HolidayWindow, holiday_windows_away_overnight
+from src.services.holiday_pause import (
+    HolidayWindow,
+    holiday_windows_away_overnight,
+    holiday_windows_covering_date,
+)
 from src.services.sleep_history import SPO2_HRV_RELIABLE_FROM
 from src.services.symptom_check import (
     EASING_BLOOD_PRESSURE,
@@ -416,6 +420,22 @@ THRESHOLDS: Final[dict[str, Threshold]] = {
             "his plan's long endurance rides (up to 150 minutes)",
             "A ride this long is a key session even at Zone 2.",
         ),
+        _threshold(
+            "holiday_return_min_nights",
+            5,
+            "nights",
+            "Craig's option (a), 7 Dec 2026 (Batch 406)",
+            "A holiday this long or longer eases his first mornings home: a week away costs "
+            "fitness and sleep, and coming straight back to the full session asks too much.",
+        ),
+        _threshold(
+            "holiday_return_mornings",
+            3,
+            "mornings",
+            "Craig's option (a), 7 Dec 2026 (Batch 406)",
+            "On this many mornings after the holiday's end date a hard ride is eased a zone "
+            "at full length, whatever the colour.",
+        ),
     )
 }
 
@@ -533,6 +553,14 @@ class GradingInputs:
     #: dated by the morning after it (:func:`week_nights_away`). Stored with the morning
     #: (``references.hrvWeekNightsAway``), so the replay sees what the morning saw.
     hrv_nights_away: frozenset[date] = frozenset()
+    #: Batch 406: which of his first mornings home after a holiday of five or more nights
+    #: this is (:func:`holiday_return_day`), or ``None``. Stored with the morning
+    #: (``references.holidayReturnDay``), so the replay sees what the morning saw.
+    holiday_return_day: int | None = None
+    #: Batch 406 (Craig's option a, 7 Dec 2026): on those mornings a hard ride is eased a
+    #: zone at full length, whatever the colour. A graded morning stored before the rule is
+    #: replayed without it (``references.easedReturn``).
+    eased_return: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -1524,6 +1552,10 @@ def grade(inputs: GradingInputs) -> GradedVerdict:
             "hrvCatchUpAnyDip": inputs.hrv_catch_up_any_dip,
             # Batch 336: graded with a test moved, never eased.
             "testMovedNotEased": inputs.test_moved_not_eased,
+            # Batch 406: graded with his first mornings home after a holiday eased, and
+            # which of them this is (``None`` on any other morning).
+            "easedReturn": inputs.eased_return,
+            "holidayReturnDay": inputs.holiday_return_day,
         },
     )
     # Batch 300: a light week holds the session only when nothing is clearly off. A
@@ -1745,6 +1777,7 @@ def session_actions(
             clearly_off=clearly_off,
             tired=tired,
             test_moved_not_eased=inputs.test_moved_not_eased,
+            first_days_back=inputs.eased_return and inputs.holiday_return_day is not None,
         )
         actions.append(
             SessionAction(
@@ -1769,7 +1802,11 @@ def _session_action(
     clearly_off: bool = False,
     tired: bool = False,
     test_moved_not_eased: bool = False,
+    first_days_back: bool = False,
 ) -> tuple[str, str]:
+    """One session's action. ``first_days_back`` is Batch 406's: one of his first mornings
+    home after a holiday of five or more nights, graded with the rule."""
+
     if verdict.floor == FLOOR_NO_TRAINING:
         return ACTION_NO_TRAINING, "No training of any kind today."
     if verdict.floor == FLOOR_BIKE_REST and session.is_bike:
@@ -1831,8 +1868,13 @@ def _session_action(
         return ACTION_RECOVERY, "An easy day back after a fever: an easy spin instead."
     # Batch 336 (CI330-03): wherever the session below would be held, picked or eased,
     # a test is ridden as planned or moved. Red and the floors above stay: they rule
-    # out hard work today, which is not an eased test.
-    if test_moved_not_eased and session.is_test and (verdict.status == "Amber" or verdict.held):
+    # out hard work today, which is not an eased test. Batch 406: and so on his first
+    # mornings home after a holiday, whatever the colour.
+    if (
+        test_moved_not_eased
+        and session.is_test
+        and (verdict.status == "Amber" or verdict.held or first_days_back)
+    ):
         return (
             ACTION_MOVE_TEST,
             "A test: ride it as planned or move it to a fresher day this week; ridden eased "
@@ -1841,7 +1883,12 @@ def _session_action(
     # Batch 300 (Craig, 1 Oct 2026): a light week holds the session on a mild concern,
     # and on an Amber made of two. A marked domain takes the ordinary action below, as
     # in any other week: W12's sweet spot is not ridden in full after a sub-60 night.
-    if recovery_class_block and not clearly_off and (verdict.status == "Amber" or verdict.held):
+    # Batch 406: his first mornings home after a holiday hold a light week's session too.
+    if (
+        recovery_class_block
+        and not clearly_off
+        and (verdict.status == "Amber" or verdict.held or first_days_back)
+    ):
         return (
             ACTION_HOLD_TARGETS,
             f"A planned {light_week or 'recovery'} week is already light: hold the session.",
@@ -1865,6 +1912,12 @@ def _session_action(
         if session.is_hard:
             return ACTION_EASE_HARD, "Amber: hard work eased a zone."
         return ACTION_AS_PLANNED, "Amber: Zone 2 kept at full length."
+    # Batch 406 (Craig's option a, 7 Dec 2026): on his first mornings home after a holiday
+    # of five or more nights a hard ride is eased a zone at full length, whatever the
+    # colour. Red, the floors, a test, a light week and a tired morning's choice are all
+    # decided above, so this only ever adds caution to a Green morning.
+    if first_days_back and session.is_hard:
+        return ACTION_EASE_HARD, "First days back from a holiday: hard work eased a zone."
     if verdict.held and session.is_hard:
         return (
             ACTION_MOVE_OR_HOLD,
@@ -2041,7 +2094,12 @@ def ride_transform(
     transforms a ride only when its session action changes it: a held or moved
     session, and a Zone 2 ride on an Amber morning, are ridden as planned. A ride the
     morning packet did not see falls back to the colour.
+
+    Batch 406: a hard ride eased on one of his first mornings home after a holiday is eased
+    whatever the colour, so on a Green morning it takes Amber's easing, offered as on Amber.
     """
+    if graded and status == "Green" and action == ACTION_EASE_HARD:
+        return RIDE_TRANSFORMS[ACTION_EASE_HARD]
     if status not in {"Amber", "Red"}:
         return None
     if not graded:
@@ -2131,6 +2189,28 @@ def week_nights_away(subject_date: date, windows: Sequence[HolidayWindow]) -> fr
         for night in nights
         if holiday_windows_away_overnight(windows, night - timedelta(days=1))
     )
+
+
+def holiday_return_day(subject_date: date, windows: Sequence[HolidayWindow]) -> int | None:
+    """Which of his first mornings home after a long holiday ``subject_date`` is (Batch 406).
+
+    ``1`` is the morning after a holiday window's end date, the day his plan picks up again:
+    a holiday skips its sessions up to and including its end date, and Resume ends it the
+    day before he is back (``holiday_pause``). Only a holiday of at least
+    ``holiday_return_min_nights`` nights counts, for ``holiday_return_mornings`` mornings.
+    ``None`` on any other morning, and on one another holiday covers. A resumed window counts
+    as it is stored: it records where he was.
+    """
+
+    if holiday_windows_covering_date(windows, subject_date):
+        return None
+    days = [
+        (subject_date - window.end_date).days
+        for window in windows
+        if (window.end_date - window.start_date).days >= _t("holiday_return_min_nights")
+    ]
+    back = [day for day in days if 1 <= day <= _t("holiday_return_mornings")]
+    return min(back) if back else None
 
 
 def hrv_normal_leave_out(
@@ -2239,6 +2319,7 @@ def build_grading_inputs(
         notes_feel_notch=max(0, min(1, notes_feel_notch)),
         notes_feel_words=notes_feel_words,
         hrv_nights_away=week_nights_away(day, holiday_windows),
+        holiday_return_day=holiday_return_day(day, holiday_windows),
         garmin_hrv_below_balanced=garmin_hrv_below_balanced(
             garmin_hrv_status, garmin_hrv_weekly_ms, garmin_hrv_baseline_low_ms
         ),
