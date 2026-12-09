@@ -1,6 +1,6 @@
-# Batch 406 — his first mornings home after a holiday: the words (draft for Craig's sign-off)
+# Batch 406 — his first mornings home after a holiday: the words (signed off by Craig, 8 Dec)
 
-**Draft, 7 Dec.** Craig chose "Build with the line" on 7 Dec: on his first three mornings home
+**Signed off as written on 8 Dec** ("Signed off"). Craig chose "Build with the line" on 7 Dec: on his first three mornings home
 after a holiday of five or more nights, a hard ride is eased a zone at full length, whatever
 the colour; Red and every health floor outrank it, a test is moved rather than eased (Batch
 336), and a planned light week holds its session (Batch 300). The app says so in one line of
