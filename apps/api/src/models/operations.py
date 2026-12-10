@@ -104,6 +104,7 @@ class ImprovementItem(Base, UUIDPrimaryKeyMixin):
         ),
         Index("ix_improvement_items_state_seen", "state", "last_seen_utc"),
         Index("ix_improvement_items_closed", "closed_utc"),
+        Index("ix_improvement_items_shipped", "shipped_utc"),
     )
 
     user_id: Mapped[uuid.UUID | None] = mapped_column(
@@ -130,3 +131,6 @@ class ImprovementItem(Base, UUIDPrimaryKeyMixin):
     last_seen_utc: Mapped[datetime] = mapped_column(DateTime(timezone=False), nullable=False)
     updated_utc: Mapped[datetime] = mapped_column(DateTime(timezone=False), nullable=False)
     closed_utc: Mapped[datetime | None] = mapped_column(DateTime(timezone=False), nullable=True)
+    #: Batch 393 (Decision #529): when its change went live, and when Mark was told of it.
+    shipped_utc: Mapped[datetime | None] = mapped_column(DateTime(timezone=False), nullable=True)
+    notified_utc: Mapped[datetime | None] = mapped_column(DateTime(timezone=False), nullable=True)

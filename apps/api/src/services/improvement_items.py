@@ -290,6 +290,9 @@ async def update_item(
         item.state = state
         if state in CLOSED_STATES:
             item.closed_utc = moment
+        if state == "shipped" and item.shipped_utc is None:
+            # Batch 393: from now it is on Mark's What's changed page.
+            item.shipped_utc = moment
     if lane is not None:
         if lane not in LANES:
             raise ValueError(f"unknown lane {lane!r}")
@@ -323,6 +326,7 @@ def serialize_item(item: ImprovementItem) -> dict[str, Any]:
         "id": str(item.id),
         "source": item.source,
         "kind": item.kind,
+        "fingerprint": item.fingerprint,
         "state": item.state,
         "lane": item.lane,
         "summary": item.summary,
@@ -335,6 +339,8 @@ def serialize_item(item: ImprovementItem) -> dict[str, Any]:
         "lastSeenUtc": _iso(item.last_seen_utc),
         "updatedUtc": _iso(item.updated_utc),
         "closedUtc": _iso(item.closed_utc),
+        "shippedUtc": _iso(item.shipped_utc),
+        "notifiedUtc": _iso(item.notified_utc),
     }
 
 
