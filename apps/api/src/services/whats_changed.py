@@ -87,6 +87,7 @@ WHAT_BY_KIND: Final[Mapping[str, str]] = {
     "symptom_notice_missing": "Your {surface} is now more careful when you say you feel unwell.",
 }
 WHAT_YOU_RAISED: Final = "What you pointed out about your {surface} is fixed."
+WHAT_SUGGESTED: Final = "The change the app suggested for your {surface} is done."
 WHAT_BEHIND_THE_SCENES: Final = "A fault behind the scenes with {job} is fixed."
 
 #: Who found it, and when.
@@ -94,7 +95,7 @@ WHY_BY_SOURCE: Final[Mapping[str, str]] = {
     "correction": "You raised it on {date}.",
     "dispute": "You raised it on {date}.",
     "pass_on": "You raised it with the coach on {date}.",
-    "suggestion": "You suggested it on {date}.",
+    "suggestion": "The app's weekly check suggested it on {date}.",
     "review": "The app's daily check spotted it on {date}.",
     "alert": "The app's own monitoring spotted it on {date}.",
     "job_outcome": "The app's own monitoring spotted it on {date}.",
@@ -103,11 +104,14 @@ WHY_DEFAULT: Final = "Spotted on {date}."
 UNDONE: Final = "Taken back out on {date}: it caused a problem, so things are back as they were."
 
 UNDO_PUSH: Final = "A recent fix caused a problem, so it has been taken back out. Tap to see."
-WEEKLY_PUSH: Final = "This week the app fixed {count} behind the scenes. Tap to see what."
+#: Also carries a change he would have been told of at once, had quiet hours not held it.
+WEEKLY_PUSH: Final = "This week the app fixed {count}. Tap to see what."
 _COUNT_WORDS: Final = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
 
-#: The sources where he asked for the change himself.
-ASKED: Final = frozenset({"correction", "dispute", "pass_on", "suggestion"})
+#: The sources where he raised the fault himself.
+ASKED: Final = frozenset({"correction", "dispute", "pass_on"})
+#: The weekly check's proposals: about what he sees, so he is told of them at once too.
+SUGGESTED: Final = "suggestion"
 
 
 def every_sentence() -> tuple[str, ...]:
@@ -120,6 +124,7 @@ def every_sentence() -> tuple[str, ...]:
         PUSH_TITLE,
         *WHAT_BY_KIND.values(),
         WHAT_YOU_RAISED,
+        WHAT_SUGGESTED,
         WHAT_BEHIND_THE_SCENES,
         *WHY_BY_SOURCE.values(),
         WHY_DEFAULT,
@@ -169,7 +174,7 @@ def surface(item: ImprovementItem) -> str:
 def noticeable(item: ImprovementItem) -> bool:
     """Would he see this change himself, or did he ask for it? Then he is told at once."""
 
-    return item.source in ASKED or item.kind in WHAT_BY_KIND
+    return item.source in ASKED or item.source == SUGGESTED or item.kind in WHAT_BY_KIND
 
 
 def what(item: ImprovementItem) -> str:
@@ -177,6 +182,8 @@ def what(item: ImprovementItem) -> str:
         return WHAT_BY_KIND[item.kind].format(surface=surface(item))
     if item.source in ASKED:
         return WHAT_YOU_RAISED.format(surface=surface(item))
+    if item.source == SUGGESTED:
+        return WHAT_SUGGESTED.format(surface=surface(item))
     job = str((item.detail or {}).get("job") or item.kind)
     return WHAT_BEHIND_THE_SCENES.format(job=JOB_SURFACES.get(job, JOB_SURFACE_DEFAULT))
 

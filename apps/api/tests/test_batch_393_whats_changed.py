@@ -115,6 +115,11 @@ def test_every_filled_in_surface_and_job_reads_as_plain_words() -> None:
             "You raised it with the coach on 7 Dec.",
         ),
         (
+            {"source": "suggestion", "kind": "repeat_question"},
+            "The change the app suggested for your morning brief is done.",
+            "The app's weekly check suggested it on 7 Dec.",
+        ),
+        (
             {"source": "job_outcome", "kind": "activity-poll", "detail": {}},
             "A fault behind the scenes with your sessions coming in from Garmin is fixed.",
             "The app's own monitoring spotted it on 7 Dec.",
@@ -434,7 +439,7 @@ async def test_sunday_gathers_the_week_s_untold_changes_into_one_push(
         await session.flush()
         pushed = await whats_changed.weekly_push(session, now=NOW + timedelta(hours=1))
         assert pushed >= 1
-        assert sent[0] == "This week the app fixed two faults behind the scenes. Tap to see what."
+        assert sent[0] == "This week the app fixed two faults. Tap to see what."
         assert all(row.notified_utc is not None for row in untold)
         assert stale.notified_utc is None and undone.notified_utc is None
         sent.clear()
