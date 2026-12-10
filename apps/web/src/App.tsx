@@ -63,6 +63,9 @@ const ExperimentsPage = lazy(() =>
 const HandoverPage = lazy(() =>
   import('./pages/HandoverPage').then((m) => ({ default: m.HandoverPage })),
 );
+const WhatsChangedPage = lazy(() =>
+  import('./pages/WhatsChangedPage').then((m) => ({ default: m.WhatsChangedPage })),
+);
 const OfflinePage = lazy(() =>
   import('./pages/OfflinePage').then((m) => ({ default: m.OfflinePage })),
 );
@@ -116,6 +119,7 @@ export function App() {
                       <Route path="/trends" element={<TrendsPage />} />
                       <Route path="/experiments" element={<ExperimentsPage />} />
                       <Route path="/handover" element={<HandoverPage />} />
+                      <Route path="/changes" element={<WhatsChangedPage />} />
                       <Route path="/coach-state" element={<CoachStatePage />} />
                       <Route path="/settings" element={<SettingsPage />} />
                       <Route path="/offline" element={<OfflinePage />} />

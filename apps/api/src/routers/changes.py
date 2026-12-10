@@ -39,7 +39,7 @@ async def read_changes(request: Request, user: CurrentUser, db: Db) -> dict[str,
                     "what": entry.what,
                     "why": entry.why,
                     "undone": entry.undone,
-                    "shippedUtc": entry.shipped_utc.isoformat(),
+                    "shippedUtc": entry.shipped_utc.replace(tzinfo=UTC).isoformat(),
                 }
                 for entry in found
             ],

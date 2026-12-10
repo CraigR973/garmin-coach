@@ -11,6 +11,7 @@ import {
   Thermometer,
   TrendingUp,
   Umbrella,
+  Wrench,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -53,6 +54,7 @@ export const MORE_GROUPS: NavGroup[] = [
       { to: '/reviews', label: 'Reviews', Icon: FileText, description: 'Weekly & monthly summaries' },
       { to: '/trends', label: 'Trends', Icon: TrendingUp, description: 'Long-range charts and history' },
       { to: '/holiday', label: 'Holiday', Icon: Umbrella, description: 'Pause your plan while away' },
+      { to: '/changes', label: "What's changed", Icon: Wrench, description: 'What the app has fixed' },
     ],
   },
   {
