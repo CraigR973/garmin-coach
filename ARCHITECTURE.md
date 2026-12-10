@@ -104,6 +104,32 @@ carries a figure, and the digest leaves such a line out (Batch 396, Decision #51
 `weekly-ops-digest` job (Sundays 19:00 London) emails Craig the week: findings by lane, alerts, Mark's points,
 unhealthy jobs, backups, the database against its limits and the intervals.icu countdown, or "all clear".
 
+**The ship lane and What's changed (Batch 393, Decision #529).** Safe fixes reach production without Craig, and
+no Claude run can merge. A second scheduled task (`docs/agent-commands/loop-fix.md`, 12:00 London) takes one
+`fix_alone` item, moves it to `building`, and pushes `claude/loop-<item>` holding one commit: a test that fails
+on `main` and the fix. `.github/workflows/loop-ship.yml` runs `main`'s own copy after CI on that push: its gate
+(no secrets) checks the commit is a proper loop pull request, the diff stays in the lane
+(`apps/api/src/tools/loop_ship.py`: `apps/api/src` and `tests` only, a deny list, size caps, no prompt version,
+no new words) and the new test fails on `main`; its ship job checks the item and the brakes (11:30–20:00
+London, three loop merges a week, the branch holds `main`, production up), opens the pull request, squash-merges
+it and waits for both hosts to serve it; its watch job reads the watchdog for six hours and reverts through a
+pull request if a new problem shows twice running. A `main` ruleset with no bypass (Craig's step) stops a run
+pushing to `main`. Each outcome moves the item (`shipped`, `verified`, `undone`; a refusal or a brake sends it
+back, two refusals to Craig), and the workflow's alerts reach Craig through `POST /api/v1/ops/alerts` and the
+email relay. An item that ships is on Mark's What's changed page (`/changes`, fixed words from
+`services/whats_changed.py`, never a model's); a fix he would see, raised or was suggested is pushed to him at
+once, the rest in one Sunday push with the digest, and an undo is told if he heard of the fix. The digest lists
+every shipped change. Runbook: `docs/runbooks/loop-ship-lane.md`.
+
+```text
+fix routine ─► claude/loop-<item> ─► CI ─► loop-ship: gate ─► ship (brakes) ─► merge ─► deploy
+                                                │ refused            │ held          │
+                                                ▼                    ▼               ▼
+                                     item back / to Craig     item back      shipped ─► Mark told
+                                                                             watch 6 h ─► verified
+                                                                                      └► revert ─► undone ─► Craig emailed
+```
+
 **Backup isolation (Batch 371, Decisions #477–479; shipped 7 Nov).** The API's 03:00 UTC backup writes a temporary owner-only dump in Linux RAM, reads its data end to end, encrypts with age and atomically publishes `.dump.age` on the backup volume. Missing public key, corrupt dump or failed encryption fails closed. Existing plaintext is preserved for a separately approved conversion/retirement; new encrypted retention remains seven nightly/four full. Sunday exports both the newest full and nightly ciphertext to a bucket/prefix-scoped B2 uploader with no read/delete/admin grants. GitHub's Sunday 04:17 UTC workflow uses a separate reader and the off-Railway identity to download/check/decrypt/restore both into its own temporary PostgreSQL 17 cluster on the GitHub runner, validates the restored records, then stops the server and removes its entire data directory. The cluster binds only literal loopback and accepts no external restore URL. A separate one-run administrator creates a database-owner restore login without superuser, role/database creation, replication, server-file or program-execution privileges; archive SQL never receives the administrator password. No plaintext, archive artifact or raw database error is published. A daily 05:00 UTC `backup-drill` reads the public main-workflow result (with `BACKUP_PROOF_GITHUB_TOKEN` when it is set, and, while GitHub cannot be read, relying on the last proof it verified up to that proof's eight days, Decision #515); the external watchdog also requires a real successful proof within eight days, so a skipped local job is insufficient.
 
 ```text
@@ -1047,7 +1073,8 @@ query, index, or migration work.
   per finding from any source (alert, unhealthy job, written correction, pass-on, dispute; later the reviewer and
   Mark's suggestions), repeats folded by a fingerprint unique among open rows; codes-only `summary` and `detail`,
   private `words` wiped 90 days after closing (`improvement-items-retention`, 03:55 UTC). Read and filed through the
-  token-gated `/api/v1/ops` routes (14-day reach; 404 until the tokens are set; `docs/runbooks/ops-feed.md`).
+  token-gated `/api/v1/ops` routes (14-day reach; 404 until the tokens are set; `docs/runbooks/ops-feed.md`). Migration `047` (Batch 393) adds `shipped_utc` (the first move to `shipped`, which puts it on Mark's What's
+  changed page) and `notified_utc` (when he was told); a new proposal never lowers its `failures` count.
 - `job_runs` (migration `027`, Batch 195): operator-only invocation evidence
   carrying the cadence window, start/finish, succeeded/skipped/degraded/failed
   status, stable reason and integer counters. It has RLS but no authenticated
