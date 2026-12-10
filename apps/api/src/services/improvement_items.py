@@ -298,9 +298,21 @@ async def update_item(
             raise ValueError(f"unknown lane {lane!r}")
         item.lane = lane
     if proposal is not None:
-        item.proposal = dict(proposal)
+        replacement = dict(proposal)
+        # Batch 393 (Decision #529): the ship lane counts failed tries here, and the
+        # second sends the item to Craig; a new proposal never lowers the count, whoever
+        # writes it, so a fix run cannot wipe it by sending a proposal without it.
+        kept = _failures(item.proposal)
+        if kept > _failures(replacement):
+            replacement["failures"] = kept
+        item.proposal = replacement
     item.updated_utc = moment
     return item
+
+
+def _failures(proposal: Mapping[str, Any] | None) -> int:
+    value = (proposal or {}).get("failures")
+    return value if isinstance(value, int) and not isinstance(value, bool) else 0
 
 
 async def wipe_old_words(session: AsyncSession, *, now: datetime | None = None) -> int:

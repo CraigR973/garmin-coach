@@ -304,6 +304,29 @@ async def test_shipping_stamps_the_item_once(db_conn: AsyncConnection) -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_new_proposal_never_lowers_the_failure_count(db_conn: AsyncConnection) -> None:
+    async with _factory(db_conn)() as session:
+        item_id = await improvement_items.record(
+            session,
+            source="review",
+            kind="figure_mismatch",
+            summary="A usual in the brief does not match the packet",
+            fingerprint=f"review:{uuid.uuid4()}",
+        )
+        sent = {"wouldDo": "Fix the usual", "failures": 1}
+        row = await improvement_items.update_item(session, item_id, proposal=sent)
+        assert row.proposal == sent
+        row = await improvement_items.update_item(session, item_id, proposal={"wouldDo": "x"})
+        assert row.proposal == {"wouldDo": "x", "failures": 1}
+        row = await improvement_items.update_item(session, item_id, proposal={"failures": 0})
+        assert row.proposal == {"failures": 1}
+        row = await improvement_items.update_item(session, item_id, proposal={"failures": True})
+        assert row.proposal == {"failures": 1}
+        row = await improvement_items.update_item(session, item_id, proposal={"failures": 2})
+        assert row.proposal == {"failures": 2}
+
+
+@pytest.mark.asyncio
 async def test_moving_an_item_to_shipped_or_undone_tells_mark_once(
     db_conn: AsyncConnection, ops_tokens: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
