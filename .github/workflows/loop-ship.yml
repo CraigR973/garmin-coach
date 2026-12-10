@@ -13,6 +13,8 @@ name: Loop ship lane
 #           request, squash-merge it, wait for production, tell the queue (the app
 #           tells Mark)
 #   watch   six hours of production; a new problem seen twice running: revert
+#   drill   run by hand: take back a docs-only commit on main by the same path a
+#           real revert takes, to prove it before the lane goes live
 #
 # Off until the repository variable LOOP_SHIP_ENABLED is "true" (Craig's switch).
 # Runbook: docs/runbooks/loop-ship-lane.md.
@@ -22,6 +24,13 @@ on:
     workflows: [CI]
     types: [completed]
     branches: ['claude/loop-**']
+  # The revert drill (docs/runbooks/loop-ship-lane.md). Only a docs-only commit on main.
+  workflow_dispatch:
+    inputs:
+      revert_sha:
+        description: A docs-only commit on main to take back
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -269,31 +278,14 @@ jobs:
       - name: A new problem, revert the change
         id: revert
         if: steps.watch.outputs.outcome == 'revert'
-        env:
-          PROBLEMS: ${{ steps.watch.outputs.problems }}
-        run: |
-          short="${ITEM_ID:0:8}"
-          branch="loop-revert/$short"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch --quiet origin main
-          git checkout -q -B "$branch" origin/main
-          git revert --no-edit "$MERGE_SHA"
-          printf '%s\n\n%s\n%s\n\n%s\n' \
-            "revert(loop): take back the fix for item $short" \
-            "Production reported a new problem within six hours of the loop's deploy: $PROBLEMS." \
-            "The ship lane's watch reverts on its own (Batch 393, Decision #529)." \
-            "Loop-Revert: $ITEM_ID" > "$RUNNER_TEMP/revert.txt"
-          git commit -q --amend -F "$RUNNER_TEMP/revert.txt"
-          git push -q origin "HEAD:refs/heads/$branch"
-          url="$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
-            --title "revert(loop): take back the fix for item $short" --body-file "$RUNNER_TEMP/revert.txt")"
-          pr="${url##*/}"
-          sha="$(gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$pr/merge" -f merge_method=squash \
-            -f commit_title="revert(loop): take back the fix for item $short (#$pr)" \
-            -F commit_message=@"$RUNNER_TEMP/revert.txt" --jq .sha)"
-          echo "pr=$pr" >> "$GITHUB_OUTPUT"
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+        uses: ./.github/actions/loop-revert
+        with:
+          merge-sha: ${{ needs.ship.outputs.merge_sha }}
+          item-id: ${{ needs.gate.outputs.item_id }}
+          reason: >-
+            Production reported a new problem within six hours of the loop's deploy:
+            ${{ steps.watch.outputs.problems }}. The ship lane's watch reverts on its own
+            (Batch 393, Decision #529).
       - name: Wait for production to serve the revert
         if: steps.revert.outputs.sha != ''
         working-directory: .
@@ -333,3 +325,57 @@ jobs:
       - name: The watch broke
         if: failure() && steps.watch.outcome == 'failure'
         run: python -m src.tools.loop_ship alert --code loop_watch_failed --item-id "$ITEM_ID"
+
+  drill:
+    name: Revert drill
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      REVERT_SHA: ${{ inputs.revert_sha }}
+      OPS_TOKEN: ${{ secrets.OPS_FEED_WRITE_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+      PYTHONPATH: .
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Only a docs-only commit on main
+        run: python -m src.tools.loop_ship drill-check --sha "$REVERT_SHA"
+      - name: Take it back by the real revert path
+        id: revert
+        uses: ./.github/actions/loop-revert
+        with:
+          merge-sha: ${{ inputs.revert_sha }}
+          reason: >-
+            A drill: Craig asked the ship lane to take back this docs-only commit, to
+            prove its revert path before the lane goes live (Batch 393, Decision #529).
+      - name: Wait for production to serve the revert
+        working-directory: .
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DONE_SHA: ${{ steps.revert.outputs.sha }}
+        run: >-
+          python scripts/monitor_deploy_freshness.py
+          --expected-sha "$DONE_SHA"
+          --repository "$GITHUB_REPOSITORY"
+          --endpoint "railway=$API_BASE/api/v1/health"
+          --endpoint "vercel=$WEB_BASE/api/v1/health"
+          --timeout-seconds 900
+          --interval-seconds 15
+          --request-timeout-seconds 10
+      - name: Email Craig as a real revert would, and run CI on main
+        run: |
+          python -m src.tools.loop_ship alert --code loop_reverted
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main

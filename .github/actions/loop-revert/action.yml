@@ -1,0 +1,62 @@
+name: Loop revert
+description: >-
+  Take back one commit on main through a pull request the workflow merges itself
+  (Batch 393, Decision #529). The ship lane's watch uses it for a fix that made
+  production worse; the revert drill uses it on a docs-only commit Craig names.
+inputs:
+  merge-sha:
+    description: The commit on main to take back.
+    required: true
+  item-id:
+    description: The queue item the commit fixed; empty for the drill.
+    required: false
+    default: ''
+  reason:
+    description: Why, in a sentence or two, for the revert's commit message.
+    required: true
+outputs:
+  pr:
+    description: The revert's pull request.
+    value: ${{ steps.revert.outputs.pr }}
+  sha:
+    description: The revert's commit on main.
+    value: ${{ steps.revert.outputs.sha }}
+runs:
+  using: composite
+  steps:
+    - id: revert
+      shell: bash
+      # Every input reaches the script through env, never pasted into it.
+      env:
+        MERGE_SHA: ${{ inputs.merge-sha }}
+        ITEM_ID: ${{ inputs.item-id }}
+        REASON: ${{ inputs.reason }}
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        if [ -n "$ITEM_ID" ]; then
+          short="${ITEM_ID:0:8}"
+          branch="loop-revert/$short"
+          title="revert(loop): take back the fix for item $short"
+          trailer="Loop-Revert: $ITEM_ID"
+        else
+          short="${MERGE_SHA:0:8}"
+          branch="loop-revert/drill-$short"
+          title="revert(loop): drill, take back $short"
+          trailer="Loop-Drill: $MERGE_SHA"
+        fi
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        git fetch --quiet origin main
+        git checkout -q -B "$branch" origin/main
+        git revert --no-edit "$MERGE_SHA"
+        printf '%s\n\n%s\n\n%s\n' "$title" "$REASON" "$trailer" > "$RUNNER_TEMP/revert.txt"
+        git commit -q --amend -F "$RUNNER_TEMP/revert.txt"
+        git push -q origin "HEAD:refs/heads/$branch"
+        url="$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
+          --title "$title" --body-file "$RUNNER_TEMP/revert.txt")"
+        pr="${url##*/}"
+        sha="$(gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$pr/merge" -f merge_method=squash \
+          -f commit_title="$title (#$pr)" -F commit_message=@"$RUNNER_TEMP/revert.txt" --jq .sha)"
+        echo "pr=$pr" >> "$GITHUB_OUTPUT"
+        echo "sha=$sha" >> "$GITHUB_OUTPUT"

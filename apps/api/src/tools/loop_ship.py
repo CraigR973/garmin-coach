@@ -608,6 +608,27 @@ def docs_only(paths: Sequence[str]) -> bool:
     return all(path.startswith("docs/") or path.endswith(".md") for path in paths)
 
 
+def drill_problems(repo: Path, sha: str, main_ref: str = "origin/main") -> list[str]:
+    """The revert drill may take back only a single docs-only commit already on ``main``.
+
+    So it proves the revert path (branch, pull request, merge under the ruleset, deploy,
+    Craig's email) and can never take back a change to the app.
+    """
+
+    try:
+        full = git(repo, "rev-parse", "--verify", f"{sha}^{{commit}}").strip()
+    except subprocess.CalledProcessError:
+        return ["unknown_commit"]
+    if not up_to_date(repo, full, main_ref):
+        return ["not_on_main"]
+    if len(git(repo, "rev-list", "--parents", "-n", "1", full).split()) != 2:
+        return ["not_a_single_commit"]
+    paths = git(repo, "diff", "--name-only", f"{full}^", full).splitlines()
+    if not paths or not docs_only(paths):
+        return ["not_docs_only"]
+    return []
+
+
 def watch(
     *,
     problems: Callable[[], Sequence[str]],
@@ -770,6 +791,12 @@ def cmd_watch(args: argparse.Namespace) -> int:
     return EXIT_PASS
 
 
+def cmd_drill_check(args: argparse.Namespace) -> int:
+    reasons = drill_problems(Path(args.repo), args.sha, args.main)
+    _output(ok="true" if not reasons else "false", reasons=",".join(reasons))
+    return EXIT_PASS if not reasons else EXIT_REFUSED
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", default=str(REPO_ROOT))
@@ -828,6 +855,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     watching.add_argument("--budget-minutes", type=float, default=345)
     watching.add_argument("--interval-seconds", type=float, default=300)
     watching.set_defaults(handler=cmd_watch)
+
+    drill = commands.add_parser("drill-check")
+    drill.add_argument("--sha", required=True)
+    drill.add_argument("--main", default="origin/main")
+    drill.set_defaults(handler=cmd_drill_check)
 
     args = parser.parse_args(argv)
     handler: Callable[[argparse.Namespace], int] = args.handler

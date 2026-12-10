@@ -628,7 +628,7 @@ def test_the_workflow_runs_the_checks_from_main_only() -> None:
     # workflow_run always runs the copy on the default branch; every job checks the
     # tooling out from main too, so a branch never judges itself.
     assert "workflow_run:" in workflow
-    assert workflow.count("uses: actions/checkout@v4") == workflow.count("ref: main") == 4
+    assert workflow.count("uses: actions/checkout@v4") == workflow.count("ref: main") == 5
     assert "vars.LOOP_SHIP_ENABLED == 'true'" in workflow
     # The gate runs the branch's tests: it holds no secret and cannot write.
     gate = workflow.split("\n  gate:\n", 1)[1].split("\n  settle:\n", 1)[0]
@@ -639,3 +639,65 @@ def test_the_workflow_runs_the_checks_from_main_only() -> None:
     for line in workflow.splitlines():
         if "${{" in line and "github.event.workflow_run.head_branch" in line:
             assert line.strip().startswith("BRANCH:"), line
+
+
+# -- The revert drill -------------------------------------------------------------------------
+
+
+def _commit(root: Path, path: str, text: str, message: str) -> str:
+    target = root / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text)
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", message)
+    return _git(root, "rev-parse", "HEAD")
+
+
+def test_the_drill_takes_back_only_one_docs_only_commit_on_main(repo: Path) -> None:
+    start = _git(repo, "rev-parse", "HEAD")
+    docs = _commit(repo, "docs/runbooks/drill.md", "A drill marker.\n", "docs: drill marker")
+    code = _commit(repo, "apps/api/src/services/pace.py", "x = 1\n", "fix: pace")
+    assert loop_ship.drill_problems(repo, docs, "main") == []
+    assert loop_ship.drill_problems(repo, code, "main") == ["not_docs_only"]
+    assert loop_ship.drill_problems(repo, start, "main") == ["not_a_single_commit"]
+    assert loop_ship.drill_problems(repo, "0" * 40, "main") == ["unknown_commit"]
+    _git(repo, "checkout", "-q", "-b", "side")
+    side = _commit(repo, "docs/side.md", "Side.\n", "docs: side")
+    _git(repo, "checkout", "-q", "main")
+    assert loop_ship.drill_problems(repo, side, "main") == ["not_on_main"]
+    _git(repo, "merge", "-q", "--no-ff", "-m", "merge side", "side")
+    merge = _git(repo, "rev-parse", "HEAD")
+    assert loop_ship.drill_problems(repo, merge, "main") == ["not_a_single_commit"]
+
+
+def test_the_drill_check_fails_its_step_for_anything_else(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    out = tmp_path / "out"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    docs = _commit(repo, "docs/drill.md", "A drill marker.\n", "docs: drill marker")
+    base = ["--repo", str(repo), "drill-check", "--main", "main", "--sha"]
+    assert loop_ship.main([*base, docs]) == 0
+    assert "ok=true" in out.read_text()
+    code = _commit(repo, "apps/api/src/services/pace.py", "x = 1\n", "fix: pace")
+    assert loop_ship.main([*base, code]) == 1
+    assert "reasons=not_docs_only" in out.read_text()
+
+
+def test_the_drill_runs_only_by_hand_and_only_after_its_check() -> None:
+    workflow = (loop_ship.REPO_ROOT / ".github/workflows/loop-ship.yml").read_text()
+    gate = workflow.split("\n  gate:\n", 1)[1].split("\n  settle:\n", 1)[0]
+    # A dispatch has no workflow_run, so the gate (and the jobs after it) never run.
+    assert "github.event.workflow_run.event == 'push'" in gate
+    drill = workflow.split("\n  drill:\n", 1)[1]
+    assert "if: github.event_name == 'workflow_dispatch'" in drill
+    assert drill.index("drill-check") < drill.index("uses: ./.github/actions/loop-revert")
+    watch = workflow.split("\n  watch:\n", 1)[1].split("\n  drill:\n", 1)[0]
+    assert "uses: ./.github/actions/loop-revert" in watch
+
+
+def test_the_revert_action_takes_its_inputs_only_through_env() -> None:
+    action = (loop_ship.REPO_ROOT / ".github/actions/loop-revert/action.yml").read_text()
+    script = action.split("      run: |\n", 1)[1]
+    assert "${{" not in script
+    assert "Loop-Revert: $ITEM_ID" in script and "Loop-Drill: $MERGE_SHA" in script
