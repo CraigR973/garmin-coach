@@ -1,0 +1,335 @@
+name: Loop ship lane
+
+# Batch 393 (G14 stage 5, Decision #529). A scheduled Claude run pushes a
+# claude/loop-<item> branch holding a failing test and the fix for one queue item; CI
+# runs on that push. This workflow then decides, with checks no run can change: a
+# workflow_run always runs the copy on main, and every job checks its tooling out from
+# main (apps/api/src/tools/loop_ship.py), never from the branch.
+#
+#   gate    no secrets: CI passed, the commit is a proper loop pull request, the diff
+#           stays in the lane, and the new tests fail on main
+#   settle  a refused branch goes back for another try, or to Craig
+#   ship    the item may ship, the brakes allow it, production is up: open the pull
+#           request, squash-merge it, wait for production, tell the queue (the app
+#           tells Mark)
+#   watch   six hours of production; a new problem seen twice running: revert
+#
+# Off until the repository variable LOOP_SHIP_ENABLED is "true" (Craig's switch).
+# Runbook: docs/runbooks/loop-ship-lane.md.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: ['claude/loop-**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: loop-ship
+  cancel-in-progress: false
+
+env:
+  API_BASE: https://api-production-e2bc7.up.railway.app
+  WEB_BASE: https://garmin-coach-one.vercel.app
+
+jobs:
+  gate:
+    name: Lane and failing-first proof
+    if: vars.LOOP_SHIP_ENABLED == 'true' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    outputs:
+      verdict: ${{ steps.gate.outputs.verdict }}
+      event: ${{ steps.gate.outputs.event }}
+      reasons: ${{ steps.gate.outputs.reasons }}
+      item_id: ${{ steps.gate.outputs.item_id }}
+    env:
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      CI_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/coach_test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fetch the loop commit
+        run: git fetch --no-tags --quiet origin "$HEAD_SHA"
+      # As CI's pytest job: PostgreSQL from the runner image, then the app's packages
+      # at the versions production runs. The proof runs the branch's tests, so this
+      # job holds no secret and can write nothing.
+      - name: Start PostgreSQL
+        timeout-minutes: 2
+        run: |
+          sudo systemctl start postgresql.service
+          until pg_isready -h localhost -p 5432; do sleep 1; done
+          sudo -u postgres psql -v ON_ERROR_STOP=1 -c "ALTER USER postgres PASSWORD 'postgres';"
+          sudo -u postgres createdb coach_test
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            apps/api/requirements-dev.txt
+            apps/api/requirements.lock
+      - name: Install the app's packages
+        working-directory: apps/api
+        run: |
+          grep -E '^[A-Za-z0-9_.-]+==' requirements.lock | sed -E 's/[[:space:]]*\\$//' > "$RUNNER_TEMP/lock-constraints.txt"
+          pip install -r requirements-dev.txt -c "$RUNNER_TEMP/lock-constraints.txt"
+      - name: Migrate the test database
+        working-directory: apps/api
+        run: alembic upgrade head
+      - name: Judge the branch
+        id: gate
+        working-directory: apps/api
+        env:
+          PYTHONPATH: .
+        run: >-
+          python -m src.tools.loop_ship gate
+          --base origin/main --head "$HEAD_SHA" --ci "$CI_CONCLUSION" --figures
+
+  settle:
+    name: Hand a refused fix back
+    needs: gate
+    if: needs.gate.outputs.verdict == 'refused'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      ITEM_ID: ${{ needs.gate.outputs.item_id }}
+      EVENT: ${{ needs.gate.outputs.event }}
+      REASONS: ${{ needs.gate.outputs.reasons }}
+      OPS_TOKEN: ${{ secrets.OPS_FEED_WRITE_TOKEN }}
+      PYTHONPATH: .
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tell the queue
+        run: |
+          echo "Refused: $REASONS"
+          if [ -z "$ITEM_ID" ]; then
+            python -m src.tools.loop_ship alert --code loop_gate_unreadable
+            exit 1
+          fi
+          python -m src.tools.loop_ship move --event "$EVENT" --item-id "$ITEM_ID" --reasons "$REASONS"
+
+  ship:
+    name: Brakes, merge and production
+    needs: gate
+    if: needs.gate.outputs.verdict == 'pass'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    outputs:
+      shipped: ${{ steps.shipped.outputs.shipped }}
+      merge_sha: ${{ steps.merge.outputs.merge_sha }}
+      merged_at: ${{ steps.merge.outputs.merged_at }}
+      baseline: ${{ steps.check.outputs.baseline }}
+    env:
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      ITEM_ID: ${{ needs.gate.outputs.item_id }}
+      OPS_TOKEN: ${{ secrets.OPS_FEED_WRITE_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+      PYTHONPATH: .
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Fetch the loop commit
+        run: git fetch --no-tags --quiet origin "$HEAD_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Item, brakes and production before the merge
+        id: check
+        run: >-
+          python -m src.tools.loop_ship preflight
+          --base origin/main --head "$HEAD_SHA" --item-id "$ITEM_ID"
+      - name: Not now, hand the item back
+        if: steps.check.outputs.ok != 'true'
+        env:
+          EVENT: ${{ steps.check.outputs.event }}
+          REASONS: ${{ steps.check.outputs.reasons }}
+        run: |
+          echo "Held: $REASONS"
+          python -m src.tools.loop_ship move --event "$EVENT" --item-id "$ITEM_ID" --reasons "$REASONS"
+      - name: Open the pull request and merge it
+        id: merge
+        if: steps.check.outputs.ok == 'true'
+        run: |
+          python -m src.tools.loop_ship body --head "$HEAD_SHA" \
+            --body-out "$RUNNER_TEMP/body.md" --title-out "$RUNNER_TEMP/title.txt"
+          title="$(cat "$RUNNER_TEMP/title.txt")"
+          url="$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$BRANCH" \
+            --title "$title" --body-file "$RUNNER_TEMP/body.md")"
+          pr="${url##*/}"
+          echo "pr=$pr" >> "$GITHUB_OUTPUT"
+          sha="$(gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$pr/merge" \
+            -f merge_method=squash -f sha="$HEAD_SHA" -f commit_title="$title (#$pr)" \
+            -F commit_message=@"$RUNNER_TEMP/body.md" --jq .sha)"
+          echo "merge_sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "merged_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+      - name: Wait for production to serve the merge
+        id: deploy
+        if: steps.merge.outputs.merge_sha != ''
+        working-directory: .
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MERGE_SHA: ${{ steps.merge.outputs.merge_sha }}
+        run: >-
+          python scripts/monitor_deploy_freshness.py
+          --expected-sha "$MERGE_SHA"
+          --repository "$GITHUB_REPOSITORY"
+          --endpoint "railway=$API_BASE/api/v1/health"
+          --endpoint "vercel=$WEB_BASE/api/v1/health"
+          --timeout-seconds 900
+          --interval-seconds 15
+          --request-timeout-seconds 10
+      - name: Shipped, tell the queue (the app tells Mark)
+        id: shipped
+        if: steps.deploy.outcome == 'success'
+        env:
+          PR: ${{ steps.merge.outputs.pr }}
+          MERGE_SHA: ${{ steps.merge.outputs.merge_sha }}
+        run: |
+          python -m src.tools.loop_ship move --event shipped --item-id "$ITEM_ID" \
+            --pr "$PR" --sha "$MERGE_SHA"
+          echo "shipped=true" >> "$GITHUB_OUTPUT"
+          # Merges made with this token start no workflow, so CI on main is started here.
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main
+      - name: Production never served the merge
+        if: failure() && steps.merge.outputs.merge_sha != '' && steps.shipped.outcome != 'success'
+        run: |
+          python -m src.tools.loop_ship move --event unverified --item-id "$ITEM_ID" || true
+          python -m src.tools.loop_ship alert --code loop_deploy_unverified --item-id "$ITEM_ID"
+      - name: The ship step broke before a merge
+        if: failure() && steps.merge.outputs.merge_sha == ''
+        run: python -m src.tools.loop_ship alert --code loop_ship_failed --item-id "$ITEM_ID"
+
+  watch:
+    name: Six hours of production
+    needs: [gate, ship]
+    if: needs.ship.outputs.shipped == 'true'
+    runs-on: ubuntu-24.04
+    # A hosted job may run six hours; the watch stops itself at 345 minutes or six
+    # hours after the merge, whichever is first.
+    timeout-minutes: 358
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      ITEM_ID: ${{ needs.gate.outputs.item_id }}
+      MERGE_SHA: ${{ needs.ship.outputs.merge_sha }}
+      MERGED_AT: ${{ needs.ship.outputs.merged_at }}
+      BASELINE: ${{ needs.ship.outputs.baseline }}
+      OPS_TOKEN: ${{ secrets.OPS_FEED_WRITE_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+      PYTHONPATH: .
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Watch production
+        id: watch
+        run: >-
+          python -m src.tools.loop_ship watch
+          --merge-sha "$MERGE_SHA" --merged-at "$MERGED_AT" --baseline "$BASELINE"
+          --budget-minutes 345 --interval-seconds 300
+      - name: Six quiet hours, the change is verified
+        if: steps.watch.outputs.outcome == 'clear'
+        run: python -m src.tools.loop_ship move --event verified --item-id "$ITEM_ID"
+      - name: A new problem, revert the change
+        id: revert
+        if: steps.watch.outputs.outcome == 'revert'
+        env:
+          PROBLEMS: ${{ steps.watch.outputs.problems }}
+        run: |
+          short="${ITEM_ID:0:8}"
+          branch="loop-revert/$short"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --quiet origin main
+          git checkout -q -B "$branch" origin/main
+          git revert --no-edit "$MERGE_SHA"
+          printf '%s\n\n%s\n%s\n\n%s\n' \
+            "revert(loop): take back the fix for item $short" \
+            "Production reported a new problem within six hours of the loop's deploy: $PROBLEMS." \
+            "The ship lane's watch reverts on its own (Batch 393, Decision #529)." \
+            "Loop-Revert: $ITEM_ID" > "$RUNNER_TEMP/revert.txt"
+          git commit -q --amend -F "$RUNNER_TEMP/revert.txt"
+          git push -q origin "HEAD:refs/heads/$branch"
+          url="$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
+            --title "revert(loop): take back the fix for item $short" --body-file "$RUNNER_TEMP/revert.txt")"
+          pr="${url##*/}"
+          sha="$(gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$pr/merge" -f merge_method=squash \
+            -f commit_title="revert(loop): take back the fix for item $short (#$pr)" \
+            -F commit_message=@"$RUNNER_TEMP/revert.txt" --jq .sha)"
+          echo "pr=$pr" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - name: Wait for production to serve the revert
+        if: steps.revert.outputs.sha != ''
+        working-directory: .
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REVERT_SHA: ${{ steps.revert.outputs.sha }}
+        run: >-
+          python scripts/monitor_deploy_freshness.py
+          --expected-sha "$REVERT_SHA"
+          --repository "$GITHUB_REPOSITORY"
+          --endpoint "railway=$API_BASE/api/v1/health"
+          --endpoint "vercel=$WEB_BASE/api/v1/health"
+          --timeout-seconds 900
+          --interval-seconds 15
+          --request-timeout-seconds 10
+      - name: Reverted, tell the queue and Craig (the app tells Mark)
+        if: steps.revert.outputs.sha != ''
+        env:
+          PROBLEMS: ${{ steps.watch.outputs.problems }}
+          PR: ${{ steps.revert.outputs.pr }}
+          REVERT_SHA: ${{ steps.revert.outputs.sha }}
+        run: |
+          python -m src.tools.loop_ship move --event undone --item-id "$ITEM_ID" \
+            --reasons "$PROBLEMS" --pr "$PR" --sha "$REVERT_SHA"
+          python -m src.tools.loop_ship alert --code loop_reverted --item-id "$ITEM_ID"
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main
+          echo "Reverted for: $PROBLEMS"
+          exit 1
+      - name: The revert itself failed
+        if: failure() && steps.revert.outcome == 'failure'
+        run: python -m src.tools.loop_ship alert --code loop_revert_failed --item-id "$ITEM_ID"
+      - name: Another change landed, the watch cannot tell whose problem it is
+        if: steps.watch.outputs.outcome == 'unattributable'
+        run: |
+          python -m src.tools.loop_ship alert --code loop_watch_unattributable --item-id "$ITEM_ID"
+          exit 1
+      - name: The watch broke
+        if: failure() && steps.watch.outcome == 'failure'
+        run: python -m src.tools.loop_ship alert --code loop_watch_failed --item-id "$ITEM_ID"
