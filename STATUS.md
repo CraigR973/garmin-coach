@@ -6,6 +6,21 @@
 
 ## Now
 
+**10 Dec — Batch 393 is built and waiting for Craig: approved fixes ship on their own, and Mark hears about every change (Decision #529).** [PR #472](https://github.com/CraigR973/garmin-coach/pull/472) on `feat/batch-393-loop-ship-lane`.
+- *What it does:* a scheduled fix routine (`docs/agent-commands/loop-fix.md`) pushes `claude/loop-<item>` with a failing test and the fix; `loop-ship.yml`, always `main`'s copy, checks the lane, proves the test fails on `main`, applies the brakes (11:30–20:00 London, three a week, branch holds `main`, production up), merges, watches production six hours and reverts on its own. Mark sees each shipped fix on What's changed (More → For you) and by push; Craig gets seven `loop_*` alerts by email and every change in his Sunday digest. A hand-run revert drill proves the undo path on a docs-only commit. Migration 047.
+- *Waiting for Craig:* (1) sign-off of the words (`docs/drafts/2026-12-09-batch-393-wording.md`); (2) approval of the AGENTS.md lanes section, on the branch as drafted. After the merge: his steps A–D in `docs/runbooks/loop-ship-lane.md` (the `main` ruleset, the Actions permission, the `OPS_FEED_WRITE_TOKEN` secret, the fix routine), the drills, then `LOOP_SHIP_ENABLED=true`.
+- *Gate:* pytest 4,396 passed, 0 skipped (fresh throwaway Postgres); ruff, format, mypy clean; `pnpm -r test` 65 + 729; web build; lint 0 errors; 28 deliberate breaks each fail a test; the page checked at phone size on a local API with invented data.
+- *Gotchas:* once the ruleset is on, nobody pushes to `main` directly, agents included: close-out docs go through a pull request (`closeout.md` step 13). The fix routine's cloud image must have Python 3.12 (its first run shows). Not stopped by the ruleset: a run that found a way to open and merge a pull request through GitHub's API. A `git push` from this Mac on 10 Dec updated the branch and then hung; check `git ls-remote` before retrying a push.
+
+**Next:** Craig's two sign-offs → merge and verify production (migration 047 runs on deploy) → his steps A–D → drills → switch on → the first live loop fix read back under watch (393.7), then 392.
+
+**9 Dec — Batch 393 started on Craig's early go and is paused at batch-start for his go on a corrected design (Decision #529).** Craig's "Go now" (9 Dec) for G14's stages 5 and 4 (393, then 392), ahead of the 13 Dec digest.
+- *Found:* a scheduled run can push a `claude/` branch but cannot open or merge a pull request through the cloud GitHub proxy (`gh pr` is refused), and nothing stops it pushing to `main` unless GitHub does; a run cannot hold an Anthropic key, so it cannot run a paid prompt test.
+- *Corrected design:* the run writes the failing test and the fix and pushes; a GitHub Actions workflow proves the test fails on `main` and passes with the fix, checks the lane's limits and the brakes, merges, watches production for 6 hours and reverts on its own. First version: technical faults, wrong figures and more caution; prompt changes, migrations and the floors go to Craig; wording waits for Mark's yes (392).
+- *Craig's steps before the switch-on:* a `main` ruleset, the feed's write token as a GitHub secret, the fix routine on his other Claude account, sign-off of What's changed and its push words, the AGENTS.md amendment.
+
+**Next:** Craig's go on the corrected design (or changes); then the build, about 2–3 days, on `feat/batch-393-loop-ship-lane`.
+
 **9 Dec, 10:00 GMT — Batch 406 is live: back from a holiday, the first days are eased (Decision #528).** [PR #471](https://github.com/CraigR973/garmin-coach/pull/471) squash-merged at 10:00 GMT as `06ae9e8f50cfb47d8d970e202bd8258ea6be6acf`; Craig's option (a) and "Build with the line" (7 Dec), and the words signed off by him on 8 Dec.
 - *What it does:* on his first three mornings home after a holiday of five or more nights (counted from the morning after the holiday's last day in the app), a hard ride is eased a zone at full length whatever the colour; Red and every floor outrank it, a test is moved, a light week holds, a tired morning's choice stands. On a Green morning the eased ride is offered as on Amber (the proposal and Home's "Approve today's eased ride"), and today's call names the return, not fatigue. On each of those mornings the app writes one line, "Day N of 3 back from your holiday: hard efforts are eased a zone on each of these mornings.", on Home (`verdictReturn`) and in the brief after the holiday line.
 - *Words, signed off by Craig on 8 Dec as written:* `docs/drafts/2026-12-07-batch-406-wording.md` (the line in its three forms, the Green "Take the edge off" line, the Green test-day line). No prompt change, so no paid test and nothing regenerated.
@@ -3043,6 +3058,8 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 ---
 
 ## Log
+
+**10 Dec — Batch 393 built ([PR #472](https://github.com/CraigR973/garmin-coach/pull/472), Decision #529), waiting for Craig's sign-offs.** The ship lane (a fix routine pushes, a workflow on `main` checks, merges, watches and reverts), the revert drill, What's changed for Mark, the loop alerts and the digest's changes.
 
 **9 Dec — Back from a holiday, the first days are eased ([PR #471](https://github.com/CraigR973/garmin-coach/pull/471), `06ae9e8`, Decision #528).** On his first three mornings home after a holiday of five or more nights a hard ride is eased a zone whatever the colour, and one app-written line on Home and in the brief says which morning home it is; a recovered morning's eased ride and test day get their own lines. Words signed off by Craig; live on both hosts.
 

@@ -10,6 +10,9 @@ on:
       - 'chore/**'
   pull_request:
     branches: [main]
+  # Batch 393 (Decision #529): the loop's ship lane merges with the workflow token,
+  # which starts no workflow, so it starts CI on main itself after a merge or revert.
+  workflow_dispatch:
 
 jobs:
   lint-api:

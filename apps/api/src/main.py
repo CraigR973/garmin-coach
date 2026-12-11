@@ -24,6 +24,7 @@ from src.routers import (
     block_generator,
     breathwork_brief,
     brief_chat,
+    changes,
     coach_chat,
     coaching_state,
     daily_loop,
@@ -161,6 +162,7 @@ app.include_router(reviews.router)
 app.include_router(disputes.router)
 app.include_router(trends.router)
 app.include_router(handover.router)
+app.include_router(changes.router)
 app.include_router(tts.router)
 app.include_router(sleep.router)
 app.include_router(ftp_test.router)

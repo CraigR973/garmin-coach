@@ -92,6 +92,37 @@ real Anthropic money to regenerate beyond what the close-out itself requires. If
 a batch's close-out would touch one of those, do the rest and stop at that step
 with the reason.
 
+## The loop's lanes (Batch 393, Decisions #507, #529)
+
+The self-improving loop (G14) files what it finds in the app's queue
+(`improvement_items`), and each item has a lane:
+
+- **Fix alone**: a technical fault, a wrong figure, or more caution. The fix routine
+  (`docs/agent-commands/loop-fix.md`) writes a failing test and the fix and pushes a
+  `claude/loop-` branch; the ship lane (`.github/workflows/loop-ship.yml`, runbook
+  `docs/runbooks/loop-ship-lane.md`) merges it behind its brakes, without Craig. That
+  merge is the lane's close-out. No session merges a `claude/loop-` branch by hand, and
+  none changes the lane's rules (`apps/api/src/tools/loop_ship.py`), its workflow or its
+  deny list without Craig's go.
+- **Mark's yes**: wording, layout and what he sees. Once Batch 392 is live, Mark's yes
+  counts as Craig's sign-off for wording Mark asked for himself; until then, as before.
+- **Evidence**: a coaching or health change. Until Batch 394 is live, these stay with
+  Craig.
+- **Craig**: money, his accounts, deleting data, loosening a symptom rule, and anything
+  the lane refuses or hands on.
+
+Whatever the lane, these still come to Craig: Mark-facing words Mark did not ask for;
+destructive or irreversible operations; credential and hosting changes; spending real
+Anthropic money beyond a close-out's own needs; a change to a prompt or its version;
+migrations; dependency, workflow and hosting files; the coaching and symptom floors; and
+the loop's own rules.
+
+Mark is told of every fix that ships (`services/whats_changed.py`). A fix made by hand
+for a queue item is moved to `shipped` through the ops feed, so he hears of it too.
+
+Since the ship lane's ruleset, nobody pushes to `main` directly: every change lands
+through a pull request, close-out docs included (`closeout.md`, step 13).
+
 ## Session handoff protocol (both tools)
 At the **end** of a work session: (1) update `STATUS.md` — overwrite the "Now"
 block (current state + next step + gotchas) and prepend a dated line to the

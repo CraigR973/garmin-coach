@@ -72,6 +72,7 @@ from src.services import (
     improvement_items,
     operator_email,
     weekly_digest,
+    whats_changed,
     zwift_rail,
 )
 from src.services.activity_timeseries_retention import (
@@ -637,6 +638,15 @@ async def run_weekly_ops_digest() -> JobResult:
     Sundays 19:00 London, after the weekly review. Skipped while the email route is unset.
     """
 
+    # Batch 393 (Decision #529): Mark's one push for the week's changes he was not yet
+    # told of, first and on its own, so a digest that cannot be emailed never holds it up.
+    changes_pushed = 0
+    try:
+        async with AsyncSessionLocal() as session:
+            changes_pushed = await whats_changed.weekly_push(session)
+            await session.commit()
+    except Exception:
+        log.warning("whats changed weekly push failed", exc_info=True)
     if not operator_email.route_ready():
         return JobResult.skipped("email_route_unset")
     async with AsyncSessionLocal() as session:
@@ -646,7 +656,11 @@ async def run_weekly_ops_digest() -> JobResult:
     if not sent:
         return JobResult.failed("digest_not_sent")
     return JobResult.succeeded(
-        sent=1, findings=len(data.findings), unhealthy_jobs=len(data.unhealthy)
+        sent=1,
+        findings=len(data.findings),
+        unhealthy_jobs=len(data.unhealthy),
+        changes=len(data.changes),
+        changes_pushed=changes_pushed,
     )
 
 

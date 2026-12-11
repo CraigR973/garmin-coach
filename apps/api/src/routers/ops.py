@@ -17,8 +17,10 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any, Literal
 
+import structlog
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field, ValidationInfo, field_validator
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
@@ -26,8 +28,11 @@ from src.database import get_db
 from src.models.operations import ImprovementItem
 from src.rate_limit import limiter
 from src.services import improvement_items as items
+from src.services import whats_changed
+from src.services.admin_alerts import LOOP_ALERT_KINDS, admin_alert
 
 router = APIRouter(prefix="/api/v1/ops", tags=["ops"])
+log: structlog.stdlib.BoundLogger = structlog.get_logger(__name__)
 
 PROPOSAL_MAX_BYTES = 16_000
 DETAIL_MAX_KEYS = 30
@@ -204,6 +209,7 @@ async def file_item(
 async def move_item(
     request: Request, item_id: uuid.UUID, payload: ItemPatch, db: AsyncSession = Depends(get_db)
 ) -> dict[str, Any]:
+    before = await db.scalar(select(ImprovementItem.state).where(ImprovementItem.id == item_id))
     try:
         row = await items.update_item(
             db, item_id, state=payload.state, lane=payload.lane, proposal=payload.proposal
@@ -214,5 +220,39 @@ async def move_item(
         await db.rollback()
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     await db.commit()
+    if payload.state in {"shipped", "undone"} and payload.state != before:
+        # Batch 393: Mark hears about every change. A failed push never fails the move.
+        try:
+            await whats_changed.on_moved(db, row, payload.state)
+            await db.commit()
+        except Exception:
+            await db.rollback()
+            log.warning("whats changed notice failed", item_id=str(item_id), exc_info=True)
     await db.refresh(row)
     return _envelope({"item": items.serialize_item(row)})
+
+
+class AlertIn(BaseModel):
+    code: str
+    itemId: uuid.UUID | None = None
+
+    @field_validator("code")
+    @classmethod
+    def _known(cls, value: str) -> str:
+        if value not in LOOP_ALERT_KINDS:
+            raise ValueError("unknown alert")
+        return value
+
+
+@router.post("/alerts", dependencies=[require_write], status_code=status.HTTP_202_ACCEPTED)
+@limiter.limit("30/minute")
+async def raise_alert(request: Request, payload: AlertIn) -> dict[str, Any]:
+    """The loop's ship lane tells Craig (Batch 393): an email and a queue item, as any alert."""
+
+    admin_alert(
+        log,
+        "loop ship lane alert",
+        kind=payload.code,
+        artifact=str(payload.itemId) if payload.itemId else "none",
+    )
+    return _envelope({"alert": payload.code})

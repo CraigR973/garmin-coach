@@ -48,6 +48,8 @@ class DigestData:
     runs: Counter[str] = field(default_factory=Counter)
     unhealthy: dict[str, Counter[str]] = field(default_factory=dict)
     open_items: int = 0
+    #: Batch 393: the week's shipped changes (What's changed), loop-made or by hand.
+    changes: list[dict[str, Any]] = field(default_factory=list)
     latest: dict[str, JobRun] = field(default_factory=dict)
 
 
@@ -76,6 +78,29 @@ async def collect(session: AsyncSession, *, now: datetime | None = None) -> Dige
             data.alerts[item.kind] += item.occurrences
         elif item.source in ("correction", "pass_on", "dispute") and item.first_seen_utc >= start:
             data.mark_points[item.source] += 1
+    shipped = await session.scalars(
+        select(ImprovementItem)
+        .where(ImprovementItem.shipped_utc >= start)
+        .order_by(ImprovementItem.shipped_utc)
+    )
+    for item in shipped:
+        proposal = item.proposal or {}
+        raw_watch = proposal.get("watch")
+        watch: dict[str, Any] = raw_watch if isinstance(raw_watch, dict) else {}
+        data.changes.append(
+            {
+                "id": str(item.id),
+                "summary": item.summary,
+                "kind": item.kind,
+                "detail": item.detail or {},
+                "state": item.state,
+                "shipped_utc": item.shipped_utc,
+                "by_loop": proposal.get("shippedBy") == "loop",
+                "pr": proposal.get("pr"),
+                "revert_pr": proposal.get("revertPr"),
+                "problems": list(watch.get("problems") or []),
+            }
+        )
     data.open_items = len(
         list(
             await session.scalars(
@@ -116,6 +141,18 @@ def _when(moment: datetime) -> str:
 def _count(counters: dict[str, Any], key: str) -> int | None:
     value = counters.get(key)
     return int(value) if isinstance(value, int | float) else None
+
+
+def _change_line(change: Mapping[str, Any]) -> str:
+    """One shipped change: when, what, its item, how it shipped and how it stands."""
+
+    how = f"loop, PR #{change['pr']}" if change["by_loop"] and change["pr"] else "by hand"
+    line = f"{_day(change['shipped_utc'])}: {_finding_line(change)} (item {change['id'][:8]}, {how}"
+    if change["state"] == "undone":
+        problems = ", ".join(change["problems"]) or "a new problem"
+        revert = f", revert PR #{change['revert_pr']}" if change["revert_pr"] else ""
+        return f"{line}; UNDONE after {problems}{revert})"
+    return f"{line}; {change['state']})"
 
 
 def _finding_line(finding: Mapping[str, Any]) -> str:
@@ -166,6 +203,15 @@ def compose(data: DigestData) -> tuple[str, str]:
     else:
         lines.append("- No findings this week.")
     lines.append(f"- Open items in the queue: {data.open_items}")
+
+    lines += ["", "CHANGES SHIPPED (Mark sees each on What's changed)"]
+    if data.changes:
+        for change in data.changes:
+            lines.append(f"  • {_change_line(change)}")
+        if any(change["state"] == "undone" for change in data.changes):
+            attention.append("changes undone")
+    else:
+        lines.append("- None this week.")
 
     lines += ["", "ALERTS"]
     if data.alerts:

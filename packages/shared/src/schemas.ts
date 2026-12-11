@@ -2524,3 +2524,27 @@ export const handoverEnvelopeSchema = z.object({
   meta: apiMetaSchema,
   errors: z.array(apiErrorSchema),
 });
+
+// --- What's changed (Batch 393, G14 stage 5, Decision #529) ---
+// Every fix the app made to itself. Every sentence is the API's fixed wording
+// (apps/api/src/services/whats_changed.py), never a model's text.
+
+export const whatsChangedEntrySchema = z.object({
+  id: z.guid(),
+  date: z.string().min(1),
+  what: z.string().min(1),
+  why: z.string().min(1),
+  undone: z.string().min(1).nullable(),
+  shippedUtc: isoDateTimeSchema,
+});
+
+export const whatsChangedEnvelopeSchema = z.object({
+  data: z.object({
+    title: z.string().min(1),
+    intro: z.string().min(1),
+    empty: z.string().min(1),
+    entries: z.array(whatsChangedEntrySchema),
+  }),
+  meta: apiMetaSchema,
+  errors: z.array(apiErrorSchema),
+});

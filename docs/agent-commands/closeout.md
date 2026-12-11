@@ -60,8 +60,13 @@ the gate this depends on and the short list of steps that stay explicit.
     - `ARCHITECTURE.md`: tick or revise roadmap/spec items touched by the batch.
     - `docs/phase-batches.md`: strike through the batch title and set status to
       `Shipped`.
-12. Commit the closeout docs with a Conventional Commit message.
-13. Push `main`.
+12. Commit the closeout docs with a Conventional Commit message, on a branch
+    `chore/closeout-<batch>` cut from `origin/main`.
+13. Land them through a pull request: push the branch, open a pull request to
+    `main`, and squash-merge it (`gh pr merge <number> --squash`). Since Batch 393
+    (`docs/runbooks/loop-ship-lane.md`, step A) `main` refuses a direct push, from
+    anyone; the ruleset requires no checks, so a docs-only pull request may merge
+    without waiting for its CI, as the direct push did.
 14. Wait for the docs-only production redeploy if auto-deploy starts another run,
     then re-check `/api/v1/health` and the web URL.
 15. Report the closed batch, commits, CI result, deploy verification, and next

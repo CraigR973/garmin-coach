@@ -290,14 +290,29 @@ async def update_item(
         item.state = state
         if state in CLOSED_STATES:
             item.closed_utc = moment
+        if state == "shipped" and item.shipped_utc is None:
+            # Batch 393: from now it is on Mark's What's changed page.
+            item.shipped_utc = moment
     if lane is not None:
         if lane not in LANES:
             raise ValueError(f"unknown lane {lane!r}")
         item.lane = lane
     if proposal is not None:
-        item.proposal = dict(proposal)
+        replacement = dict(proposal)
+        # Batch 393 (Decision #529): the ship lane counts failed tries here, and the
+        # second sends the item to Craig; a new proposal never lowers the count, whoever
+        # writes it, so a fix run cannot wipe it by sending a proposal without it.
+        kept = _failures(item.proposal)
+        if kept > _failures(replacement):
+            replacement["failures"] = kept
+        item.proposal = replacement
     item.updated_utc = moment
     return item
+
+
+def _failures(proposal: Mapping[str, Any] | None) -> int:
+    value = (proposal or {}).get("failures")
+    return value if isinstance(value, int) and not isinstance(value, bool) else 0
 
 
 async def wipe_old_words(session: AsyncSession, *, now: datetime | None = None) -> int:
@@ -323,6 +338,7 @@ def serialize_item(item: ImprovementItem) -> dict[str, Any]:
         "id": str(item.id),
         "source": item.source,
         "kind": item.kind,
+        "fingerprint": item.fingerprint,
         "state": item.state,
         "lane": item.lane,
         "summary": item.summary,
@@ -335,6 +351,8 @@ def serialize_item(item: ImprovementItem) -> dict[str, Any]:
         "lastSeenUtc": _iso(item.last_seen_utc),
         "updatedUtc": _iso(item.updated_utc),
         "closedUtc": _iso(item.closed_utc),
+        "shippedUtc": _iso(item.shipped_utc),
+        "notifiedUtc": _iso(item.notified_utc),
     }
 
 

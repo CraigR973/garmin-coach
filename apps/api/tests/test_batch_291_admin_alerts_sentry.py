@@ -138,6 +138,14 @@ def test_the_kinds() -> None:
         "brief_check",
         # Batch 365: Garmin or Hive refused the app's stored login.
         "source_auth",
+        # Batch 393: the loop's ship lane, raised by its workflow.
+        "loop_gate_unreadable",
+        "loop_ship_failed",
+        "loop_deploy_unverified",
+        "loop_reverted",
+        "loop_revert_failed",
+        "loop_watch_unattributable",
+        "loop_watch_failed",
     }
     assert generation_failure_kind("billing", "brief") == KIND_BILLING
     assert generation_failure_kind("billing", "longitudinal_analysis") == KIND_BILLING

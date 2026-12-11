@@ -45,6 +45,18 @@ KIND_BRIEF_CHECK: Final = "brief_check"
 #: Batch 365 (DS357-01): Garmin or Hive refused the app's stored login. Before this it was
 #: a warning and a failed job (1 Nov 2026: twelve hours, nobody told).
 KIND_SOURCE_AUTH: Final = "source_auth"
+#: Batch 393 (Decision #529): the loop's ship lane, raised by its GitHub workflow through
+#: ``POST /api/v1/ops/alerts``. Each one needs Craig.
+LOOP_ALERT_SUBJECTS: Final[dict[str, str]] = {
+    "loop_gate_unreadable": "The loop pushed a fix its ship lane could not read",
+    "loop_ship_failed": "The loop's ship lane broke before a merge",
+    "loop_deploy_unverified": "A loop fix merged but production never served it",
+    "loop_reverted": "A loop fix was undone: production reported a new problem",
+    "loop_revert_failed": "A loop fix needs undoing and the revert failed",
+    "loop_watch_unattributable": "Another change landed while a loop fix was under watch",
+    "loop_watch_failed": "The watch on a loop fix broke",
+}
+LOOP_ALERT_KINDS: Final = frozenset(LOOP_ALERT_SUBJECTS)
 KINDS: Final = frozenset(
     {
         KIND_BILLING,
@@ -59,6 +71,7 @@ KINDS: Final = frozenset(
         KIND_COACH_MEMORY,
         KIND_BRIEF_CHECK,
         KIND_SOURCE_AUTH,
+        *LOOP_ALERT_KINDS,
     }
 )
 
@@ -80,6 +93,7 @@ EMAIL_SUBJECTS: Final[dict[str, str]] = {
     KIND_COACH_MEMORY: "The nightly coach-memory step failed",
     KIND_BRIEF_CHECK: "A brief or post-session read missed its check",
     KIND_SOURCE_AUTH: "Garmin or Hive refused the app's login",
+    **LOOP_ALERT_SUBJECTS,
 }
 
 
