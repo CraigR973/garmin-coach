@@ -1,6 +1,6 @@
-# Batch 393 — What's changed: the words (for Craig's sign-off)
+# Batch 393 — What's changed: the words
 
-**Not yet signed off.** From Batch 393, Mark is told of every fix the app makes to itself:
+**Signed off by Craig on 11 Dec 2026** ("Signed off", Decision #529), with section 7's AGENTS.md text. From Batch 393, Mark is told of every fix the app makes to itself:
 on a new page, and by a push. Every sentence below is fixed text in the app, put together
 from the fixed parts of a fix (what kind of fault, where it showed, who found it, and
 dates), never written by a model, so nothing reaches him that you have not read here.

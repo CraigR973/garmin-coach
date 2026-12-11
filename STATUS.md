@@ -6,13 +6,14 @@
 
 ## Now
 
-**10 Dec — Batch 393 is built and waiting for Craig: approved fixes ship on their own, and Mark hears about every change (Decision #529).** [PR #472](https://github.com/CraigR973/garmin-coach/pull/472) on `feat/batch-393-loop-ship-lane`.
-- *What it does:* a scheduled fix routine (`docs/agent-commands/loop-fix.md`) pushes `claude/loop-<item>` with a failing test and the fix; `loop-ship.yml`, always `main`'s copy, checks the lane, proves the test fails on `main`, applies the brakes (11:30–20:00 London, three a week, branch holds `main`, production up), merges, watches production six hours and reverts on its own. Mark sees each shipped fix on What's changed (More → For you) and by push; Craig gets seven `loop_*` alerts by email and every change in his Sunday digest. A hand-run revert drill proves the undo path on a docs-only commit. Migration 047.
-- *Waiting for Craig:* (1) sign-off of the words (`docs/drafts/2026-12-09-batch-393-wording.md`); (2) approval of the AGENTS.md lanes section, on the branch as drafted. After the merge: his steps A–D in `docs/runbooks/loop-ship-lane.md` (the `main` ruleset, the Actions permission, the `OPS_FEED_WRITE_TOKEN` secret, the fix routine), the drills, then `LOOP_SHIP_ENABLED=true`.
-- *Gate:* pytest 4,396 passed, 0 skipped (fresh throwaway Postgres); ruff, format, mypy clean; `pnpm -r test` 65 + 729; web build; lint 0 errors; 28 deliberate breaks each fail a test; the page checked at phone size on a local API with invented data.
-- *Gotchas:* once the ruleset is on, nobody pushes to `main` directly, agents included: close-out docs go through a pull request (`closeout.md` step 13). The fix routine's cloud image must have Python 3.12 (its first run shows). Not stopped by the ruleset: a run that found a way to open and merge a pull request through GitHub's API. A `git push` from this Mac on 10 Dec updated the branch and then hung; check `git ls-remote` before retrying a push.
+**11 Dec — Batch 393's app side is live; the ship lane waits for Craig's steps before it is switched on (Decision #529).** Craig signed off the What's changed words and the AGENTS.md lanes text ("Signed off", 11 Dec); [PR #472](https://github.com/CraigR973/garmin-coach/pull/472) merged at 14:01 London (`62764bf7`), after the morning window.
+- *Live now:* migration 047 (`shipped_utc`, `notified_utc` on `improvement_items`); What's changed for Mark (More → For you; `GET /api/v1/changes`, empty until the first fix ships); a push for a fix he would notice, raised or was suggested, and one Sunday push for the rest with the digest; `POST /api/v1/ops/alerts` for the workflow's seven `loop_*` alerts; the digest's changes section; `loop-ship.yml` and the revert action on `main`, idle until the repository variable `LOOP_SHIP_ENABLED` is `true`.
+- *A hand move counts:* moving a queue item to `shipped` through the ops feed now lists it on Mark's page and may push him at once, so move one only when its fix is live. The reviewer only ever moves `new` to `triaged`.
+- *Waiting for Craig (`docs/runbooks/loop-ship-lane.md`):* A the `main` ruleset; B Actions may create pull requests; C the `OPS_FEED_WRITE_TOKEN` secret; D the fix routine on his other Claude account, left off. Then E the drills (a direct push refused; the revert drill on a docs-only commit; the gate drill after F) and F `LOOP_SHIP_ENABLED=true`.
+- *Gate:* pull request CI 16 passed, 0 failing; local pytest 4,396 passed, 0 skipped; ruff, format, mypy clean; `pnpm -r test` 65 + 729; build; lint 0 errors; 28 deliberate breaks each fail a test. Production: both hosts serve `62764bf7`, `db: ok`, the usual 401s, `/api/v1/changes` 401 without a token, web 200.
+- *Gotchas:* once the ruleset is on, nobody pushes to `main` directly, agents included: close-out docs go through a pull request (`closeout.md` step 13). The routine's cloud image must have Python 3.12 (its first run shows). Not stopped by the ruleset: a run that found a way to open and merge a pull request through GitHub's API. A `git push` from this Mac on 10 Dec updated the branch and then hung; check `git ls-remote` before retrying.
 
-**Next:** Craig's two sign-offs → merge and verify production (migration 047 runs on deploy) → his steps A–D → drills → switch on → the first live loop fix read back under watch (393.7), then 392.
+**Next:** Craig's steps A–D → the drills → the switch → the first live loop fix read back under watch (393.7), then 392.
 
 **9 Dec — Batch 393 started on Craig's early go and is paused at batch-start for his go on a corrected design (Decision #529).** Craig's "Go now" (9 Dec) for G14's stages 5 and 4 (393, then 392), ahead of the 13 Dec digest.
 - *Found:* a scheduled run can push a `claude/` branch but cannot open or merge a pull request through the cloud GitHub proxy (`gh pr` is refused), and nothing stops it pushing to `main` unless GitHub does; a run cannot hold an Anthropic key, so it cannot run a paid prompt test.
@@ -3058,6 +3059,8 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 ---
 
 ## Log
+
+**11 Dec — Batch 393's app side live ([PR #472](https://github.com/CraigR973/garmin-coach/pull/472), `62764bf7`, Decision #529).** Craig signed off the words and the AGENTS.md lanes text; merged after the morning window; migration 047 ran; What's changed is live and empty; the ship lane stays off until Craig's steps, the drills and his switch.
 
 **10 Dec — Batch 393 built ([PR #472](https://github.com/CraigR973/garmin-coach/pull/472), Decision #529), waiting for Craig's sign-offs.** The ship lane (a fix routine pushes, a workflow on `main` checks, merges, watches and reverts), the revert drill, What's changed for Mark, the loop alerts and the digest's changes.
 
