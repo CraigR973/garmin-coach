@@ -104,7 +104,7 @@ carries a figure, and the digest leaves such a line out (Batch 396, Decision #51
 `weekly-ops-digest` job (Sundays 19:00 London) emails Craig the week: findings by lane, alerts, Mark's points,
 unhealthy jobs, backups, the database against its limits and the intervals.icu countdown, or "all clear".
 
-**The ship lane and What's changed (Batch 393, Decision #529).** Safe fixes reach production without Craig, and
+**The ship lane and What's changed (Batch 393, Decision #529; app side live 11 Dec, the lane off until Craig's switch).** Safe fixes reach production without Craig, and
 no Claude run can merge. A second scheduled task (`docs/agent-commands/loop-fix.md`, 12:00 London) takes one
 `fix_alone` item, moves it to `building`, and pushes `claude/loop-<item>` holding one commit: a test that fails
 on `main` and the fix. `.github/workflows/loop-ship.yml` runs `main`'s own copy after CI on that push: its gate
