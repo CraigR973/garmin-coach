@@ -6,6 +6,14 @@
 
 ## Now
 
+**12 Dec, 13:25 — the ship lane is switched on and all three drills passed; the fix routine waits for Craig to switch it on (Decision #529).** Craig set `LOOP_SHIP_ENABLED=true` at 13:05 (step F) and gave his "Go" for drill 3.
+- *Drill 3, the gate holds (13:08–13:14):* an empty commit naming no queue item, pushed as `claude/loop-drill`, passed CI; the lane's gate refused it (no loop title, headings, item trailer, test or fix); the refusal step sent the `loop_gate_unreadable` alert (202, operator email sent) and failed the run on purpose. Nothing merged, no pull request was opened and `main` did not move. The branch is deleted.
+- *Queue:* every alert also files a queue item, so drills 2 and 3 left a `loop_reverted` and a `loop_gate_unreadable` item; both were moved to `dismissed` through the ops feed with a note that they were drills. A closed item never reopens, so a real alert of either kind opens a new row, and the fix routine never takes a `loop_` kind.
+- *Seen:* a lane run started by CI reports `main`'s commit and branch, not the loop branch's, so find it by its time or by the CI run before it.
+- *Still to prove live:* the fix routine's first run (its image must have Python 3.12) and the first real loop fix, read back under watch (393.7).
+
+**Next:** Craig switches the fix routine on (Scheduled tasks, on his other Claude account) and tells Mark in his own words (runbook step F); it first runs at 12:00 London the next day. Then 393.7, the first live loop fix read back under watch; then 392.
+
 **12 Dec — Craig's steps A–D are done and drills 1 and 2 passed; the ship lane waits for his switch and drill 3 (Decision #529).** Craig's "A–D done" and "Go, both" (12 Dec).
 - *Checked on GitHub (11:26 London):* the ruleset `main: pull requests only` is active with an empty bypass list, and GitHub reports that Craig can never bypass it; Actions may create and approve pull requests (the default permission stays read); the `OPS_FEED_WRITE_TOKEN` secret was set at 11:15; `LOOP_SHIP_ENABLED` is unset. Step D (the fix routine, left off) is on Craig's other Claude account, so it cannot be seen from here.
 - *Drill 1, the ruleset holds (11:30):* an empty commit pushed straight to `main` was refused (`GH013`, "Changes must be made through a pull request"); `main` did not move.
@@ -3069,6 +3077,8 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 ---
 
 ## Log
+
+**12 Dec — the ship lane switched on; drill 3 passed (Decision #529).** Craig set `LOOP_SHIP_ENABLED`; the gate refused a `claude/loop-` commit naming no item, alerted Craig and merged nothing; the two drills' queue items were dismissed. The fix routine waits for Craig to switch it on.
 
 **12 Dec — the secret scan's three false alarms ignored by fingerprint (`.gitleaksignore`, Decision #529).** Found by drill 2: CI started by hand on `main` scans the whole history; push-started CI was never affected.
 
