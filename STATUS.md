@@ -11,6 +11,7 @@
 - *Drill 1, the ruleset holds (11:30):* an empty commit pushed straight to `main` was refused (`GH013`, "Changes must be made through a pull request"); `main` did not move.
 - *Drill 2, the revert path works (11:33–11:36):* a one-line docs commit went in by [PR #474](https://github.com/CraigR973/garmin-coach/pull/474) (`150a663d`) and was live on both hosts by 11:35. The lane's revert drill (`gh workflow run loop-ship.yml` with that commit) opened and squash-merged its own revert, [PR #475](https://github.com/CraigR973/garmin-coach/pull/475) (`3c143100`), under the ruleset; both production paths served it 32 seconds after the merge; the app accepted the `loop_reverted` alert (202) and logged the operator email as sent; CI was started on `main`. `main`'s files match those before the drill.
 - *Seen:* GitHub left a CI run waiting for approval (`action_required`) on the revert's own pull request, created after it merged. It never runs, and the lane reads only a branch's push CI, so nothing waits on it; each pull request the lane opens will leave one.
+- *Found by drill 2, fixed the same day:* a CI run started by hand (as the lane does on `main` after each merge or revert, since its own merges start no workflow) makes the secret scan check every commit, and it failed on three false alarms in old versions of `scripts/smoke_daily_loop.py` (a call's argument list: variable names, no key). `.gitleaksignore` now lists exactly those three findings (Craig's "Yes, fix it"); a CI run started by hand on the fix branch passed the scan. The lane's watch reads only production's health, never CI, so nothing could have been reverted by it.
 - *Found:* the HTTP client's own INFO line logs the alert relay's full URL on every operator email, though `operator_email.py` says the relay URL is never logged. The relay also needs its secret and mails only Craig, so the risk is low.
 
 **Next:** Craig sets `LOOP_SHIP_ENABLED=true` (step F); drill 3 with his go (a `claude/loop-drill` push the gate must refuse, with his "could not read" email); then he switches the fix routine on and tells Mark; then the first live loop fix read back under watch (393.7); then 392.
@@ -3068,6 +3069,8 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 ---
 
 ## Log
+
+**12 Dec — the secret scan's three false alarms ignored by fingerprint (`.gitleaksignore`, Decision #529).** Found by drill 2: CI started by hand on `main` scans the whole history; push-started CI was never affected.
 
 **12 Dec — Craig's steps A–D done; drills 1 and 2 of the ship lane passed ([PR #474](https://github.com/CraigR973/garmin-coach/pull/474), [PR #475](https://github.com/CraigR973/garmin-coach/pull/475)).** The ruleset refused a direct push to `main`; the lane's revert drill took a docs-only commit back through a pull request it merged itself, production served it 32 seconds later and the alert email went. The lane stays off until Craig's switch and drill 3.
 
