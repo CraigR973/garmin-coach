@@ -6,6 +6,15 @@
 
 ## Now
 
+**12 Dec — Craig's steps A–D are done and drills 1 and 2 passed; the ship lane waits for his switch and drill 3 (Decision #529).** Craig's "A–D done" and "Go, both" (12 Dec).
+- *Checked on GitHub (11:26 London):* the ruleset `main: pull requests only` is active with an empty bypass list, and GitHub reports that Craig can never bypass it; Actions may create and approve pull requests (the default permission stays read); the `OPS_FEED_WRITE_TOKEN` secret was set at 11:15; `LOOP_SHIP_ENABLED` is unset. Step D (the fix routine, left off) is on Craig's other Claude account, so it cannot be seen from here.
+- *Drill 1, the ruleset holds (11:30):* an empty commit pushed straight to `main` was refused (`GH013`, "Changes must be made through a pull request"); `main` did not move.
+- *Drill 2, the revert path works (11:33–11:36):* a one-line docs commit went in by [PR #474](https://github.com/CraigR973/garmin-coach/pull/474) (`150a663d`) and was live on both hosts by 11:35. The lane's revert drill (`gh workflow run loop-ship.yml` with that commit) opened and squash-merged its own revert, [PR #475](https://github.com/CraigR973/garmin-coach/pull/475) (`3c143100`), under the ruleset; both production paths served it 32 seconds after the merge; the app accepted the `loop_reverted` alert (202) and logged the operator email as sent; CI was started on `main`. `main`'s files match those before the drill.
+- *Seen:* GitHub left a CI run waiting for approval (`action_required`) on the revert's own pull request, created after it merged. It never runs, and the lane reads only a branch's push CI, so nothing waits on it; each pull request the lane opens will leave one.
+- *Found:* the HTTP client's own INFO line logs the alert relay's full URL on every operator email, though `operator_email.py` says the relay URL is never logged. The relay also needs its secret and mails only Craig, so the risk is low.
+
+**Next:** Craig sets `LOOP_SHIP_ENABLED=true` (step F); drill 3 with his go (a `claude/loop-drill` push the gate must refuse, with his "could not read" email); then he switches the fix routine on and tells Mark; then the first live loop fix read back under watch (393.7); then 392.
+
 **11 Dec — Batch 393's app side is live; the ship lane waits for Craig's steps before it is switched on (Decision #529).** Craig signed off the What's changed words and the AGENTS.md lanes text ("Signed off", 11 Dec); [PR #472](https://github.com/CraigR973/garmin-coach/pull/472) merged at 14:01 London (`62764bf7`), after the morning window.
 - *Live now:* migration 047 (`shipped_utc`, `notified_utc` on `improvement_items`); What's changed for Mark (More → For you; `GET /api/v1/changes`, empty until the first fix ships); a push for a fix he would notice, raised or was suggested, and one Sunday push for the rest with the digest; `POST /api/v1/ops/alerts` for the workflow's seven `loop_*` alerts; the digest's changes section; `loop-ship.yml` and the revert action on `main`, idle until the repository variable `LOOP_SHIP_ENABLED` is `true`.
 - *A hand move counts:* moving a queue item to `shipped` through the ops feed now lists it on Mark's page and may push him at once, so move one only when its fix is live. The reviewer only ever moves `new` to `triaged`.
@@ -3059,6 +3068,8 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 ---
 
 ## Log
+
+**12 Dec — Craig's steps A–D done; drills 1 and 2 of the ship lane passed ([PR #474](https://github.com/CraigR973/garmin-coach/pull/474), [PR #475](https://github.com/CraigR973/garmin-coach/pull/475)).** The ruleset refused a direct push to `main`; the lane's revert drill took a docs-only commit back through a pull request it merged itself, production served it 32 seconds later and the alert email went. The lane stays off until Craig's switch and drill 3.
 
 **11 Dec — Batch 393's app side live ([PR #472](https://github.com/CraigR973/garmin-coach/pull/472), `62764bf7`, Decision #529).** Craig signed off the words and the AGENTS.md lanes text; merged after the morning window; migration 047 ran; What's changed is live and empty; the ship lane stays off until Craig's steps, the drills and his switch.
 
