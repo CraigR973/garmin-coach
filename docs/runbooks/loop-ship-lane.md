@@ -130,5 +130,3 @@ but a run that found another way to open and merge a pull request through GitHub
 would not be stopped by the ruleset (a merge through a pull request is allowed). The
 routine reads only the app's own queue (Mark's points and the reviewer's findings), and
 treats it as data, so the way in is narrow; it is stated here so it is never forgotten.
-
-Revert drill, 12 Dec 2026: this line went in by pull request so the ship lane could take it back.
