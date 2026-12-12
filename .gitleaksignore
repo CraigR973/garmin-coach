@@ -1,0 +1,12 @@
+# Findings the secret scan may skip, one fingerprint each (commit, file, rule, line).
+#
+# All three are false alarms in old versions of scripts/smoke_daily_loop.py: the default
+# generic-api-key rule reads a call's argument list (variable names, no key) as a key.
+# A CI run started by hand scans every commit, so without these the run the ship lane
+# starts on main after each merge or revert fails (found by the lane's revert drill,
+# 12 Dec 2026; Batch 393, Decision #529).
+#
+# Add a line here only for a finding checked by hand and shown to be no secret.
+f4dd672af421a4db7de4dcc1821986102f90bed0:scripts/smoke_daily_loop.py:generic-api-key:189
+ea5429710a14aac6350799efed26e1f205ff1fc6:scripts/smoke_daily_loop.py:generic-api-key:149
+a0dd28cacf7c31d909bc87acdcddc69cd96a87b4:scripts/smoke_daily_loop.py:generic-api-key:149
