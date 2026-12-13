@@ -15,7 +15,8 @@ from ``main``, so a branch can never change the rules it is judged by:
   baseline, seen twice running, means revert; another commit landing on ``main``
   (beyond the docs) means the watch can no longer tell whose problem it is.
 - ``move`` and ``alert``: each outcome reaches the queue (and, through the app, Mark
-  and Craig), with the item's proposal kept whole.
+  and Craig), with the item's proposal kept whole. When an item goes back for another
+  try, ``move`` names its branch for the workflow to delete (``branch_to_clear``).
 
 Standard library only (the figures check in ``gate`` imports the app lazily), so the
 jobs that hold the queue's token install nothing. Every command reports through
@@ -512,6 +513,27 @@ def payload(
     raise ValueError(f"unknown event {event!r}")
 
 
+def loop_branch(item_id: str) -> str:
+    """The one branch the fix routine may push for an item (``loop-fix.md``, rule 1)."""
+
+    return f"claude/loop-{item_id[:8]}"
+
+
+def branch_to_clear(branch: str | None, item_id: str, state: str | None) -> str | None:
+    """The branch the workflow deletes once its item goes back for another try.
+
+    The retry pushes the same name and may never force-push, so a branch left behind
+    refuses it and strands the item in ``building`` (found 13 Dec, before any run). Only
+    the branch the lane judged, only under the item's own name, and only for ``proposed``:
+    an item sent to Craig keeps its branch for him to look at, and nothing retries one
+    that shipped.
+    """
+
+    if state != "proposed" or not branch or not item_id:
+        return None
+    return branch if branch == loop_branch(item_id) else None
+
+
 # -- The queue ------------------------------------------------------------------------------
 
 #: The alerts the workflow may raise; the app emails Craig for each (``admin_alerts``).
@@ -748,7 +770,12 @@ def cmd_move(args: argparse.Namespace) -> int:
         pr=args.pr,
         sha=args.sha,
     )
-    print(json.dumps({"item": args.item_id, "event": args.event, "state": state}))
+    _output(
+        item=args.item_id,
+        event=args.event,
+        state=state or "",
+        clear_branch=branch_to_clear(args.branch, args.item_id, state) or "",
+    )
     return EXIT_PASS
 
 
@@ -841,6 +868,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     move.add_argument("--reasons")
     move.add_argument("--pr", type=int)
     move.add_argument("--sha")
+    move.add_argument("--branch", help="the branch judged; named back if it is to be deleted")
     move.set_defaults(handler=cmd_move)
 
     alert = commands.add_parser("alert")

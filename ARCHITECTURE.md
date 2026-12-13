@@ -115,7 +115,9 @@ London, three loop merges a week, the branch holds `main`, production up), opens
 it and waits for both hosts to serve it; its watch job reads the watchdog for six hours and reverts through a
 pull request if a new problem shows twice running. A `main` ruleset with no bypass (Craig's step) stops a run
 pushing to `main`. Each outcome moves the item (`shipped`, `verified`, `undone`; a refusal or a brake sends it
-back, two refusals to Craig), and the workflow's alerts reach Craig through `POST /api/v1/ops/alerts` and the
+back and deletes its branch so the retry can push the same name, two refusals to Craig, who keeps the branch);
+the routine hands back an item it cannot finish (a refused push, or one an earlier run left in `building`), so
+none waits there for a fix that is not coming. The workflow's alerts reach Craig through `POST /api/v1/ops/alerts` and the
 email relay. An item that ships is on Mark's What's changed page (`/changes`, fixed words from
 `services/whats_changed.py`, never a model's); a fix he would see, raised or was suggested is pushed to him at
 once, the rest in one Sunday push with the digest, and an undo is told if he heard of the fix. The digest lists
@@ -126,7 +128,7 @@ fix routine ─► claude/loop-<item> ─► CI ─► loop-ship: gate ─► sh
                                                 │ refused            │ held          │
                                                 ▼                    ▼               ▼
                                      item back / to Craig     item back      shipped ─► Mark told
-                                                                             watch 6 h ─► verified
+                                     (back: branch deleted for the retry)    watch 6 h ─► verified
                                                                                       └► revert ─► undone ─► Craig emailed
 ```
 

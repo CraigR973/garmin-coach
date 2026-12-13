@@ -22,6 +22,12 @@ loop-ship.yml (main's copy; every job checks its tools out from main)
           Mark told if he had heard of the fix
 ```
 
+An item that goes back for another try loses its branch: the retry pushes the same name
+and may never force-push, so a branch left behind would refuse it. An item sent to Craig
+keeps its branch to look at. The routine hands back an item it cannot finish (a refused
+push, or one an earlier run left in `building` with no branch pushed), a failure counted,
+so no item waits in `building` for a fix that is not coming (13 Dec).
+
 The routine's instructions: `docs/agent-commands/loop-fix.md`. The lane's rules:
 `apps/api/src/tools/loop_ship.py`. Mark's notices: `apps/api/src/services/whats_changed.py`.
 
@@ -103,7 +109,11 @@ faults. Each one shows under More → What's changed, and your phone tells you."
 - **Stop new fixes:** switch the fix routine off. Nothing in the app depends on it.
 - **Stop the workflow too:** set `LOOP_SHIP_ENABLED` to `false`; a branch already pushed
   is then ignored. A watch already running finishes; cancel it in **Actions** to stop it.
-- An item left in `building` by a pause goes back with a move to `proposed`.
+- An item left in `building` by a pause: if its branch was never pushed, the next run
+  hands it back by itself. If it was pushed, move the item to `proposed` and delete its
+  `claude/loop-` branch, or the retry's push is refused and counts as a failure.
+- To send an item Craig was given back to the loop, delete its `claude/loop-` branch
+  first, for the same reason.
 
 ## What reaches Craig
 

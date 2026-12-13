@@ -419,6 +419,78 @@ def test_nothing_moves_for_a_missing_item_or_event_none() -> None:
     assert all(method == "GET" for method, _, _ in queue.calls)
 
 
+def test_only_a_branch_handed_back_for_another_try_is_cleared() -> None:
+    # The retry pushes the same name and may not force-push, so a branch left behind
+    # would refuse it and strand the item in building (found 13 Dec).
+    own = loop_ship.loop_branch(ITEM)
+    assert own == "claude/loop-1a2b3c4d"
+    assert loop_ship.branch_to_clear(own, ITEM, "proposed") == own
+    # Sent to Craig, the branch stays for him to look at; nothing retries a shipped item.
+    assert loop_ship.branch_to_clear(own, ITEM, "escalated") is None
+    assert loop_ship.branch_to_clear(own, ITEM, "shipped") is None
+    assert loop_ship.branch_to_clear(own, ITEM, None) is None
+    # Never another item's branch, a drill's, main, or a branch nobody named.
+    assert loop_ship.branch_to_clear(loop_ship.loop_branch(OTHER), ITEM, "proposed") is None
+    assert loop_ship.branch_to_clear("claude/loop-drill", ITEM, "proposed") is None
+    assert loop_ship.branch_to_clear("main", ITEM, "proposed") is None
+    assert loop_ship.branch_to_clear(None, ITEM, "proposed") is None
+    assert loop_ship.branch_to_clear(own, "", "proposed") is None
+
+
+@pytest.mark.parametrize(
+    ("event", "failures", "cleared"),
+    [
+        ("refused", 0, True),
+        ("held", 1, True),
+        ("refused", 1, False),
+        ("escalated", 0, False),
+        ("shipped", 0, False),
+    ],
+)
+def test_the_move_command_names_the_branch_to_clear_only_for_a_retry(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, event: str, failures: int, cleared: bool
+) -> None:
+    queue = _Queue(_item(proposal={"failures": failures}))
+    monkeypatch.setattr(loop_ship, "_ops_from", lambda args: queue)
+    out = tmp_path / "out"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    branch = loop_ship.loop_branch(ITEM)
+    args = ["move", "--event", event, "--item-id", ITEM, "--reasons", "x", "--branch", branch]
+    assert loop_ship.main(args) == 0
+    written = out.read_text().splitlines()
+    assert ("clear_branch=" + (branch if cleared else "")) in written
+    assert any(line.startswith("state=") for line in written)
+
+
+def test_a_handed_back_branch_is_deleted_only_after_the_queue_hears() -> None:
+    workflow = (loop_ship.REPO_ROOT / ".github/workflows/loop-ship.yml").read_text()
+    settle = workflow.split("\n  settle:\n", 1)[1].split("\n  ship:\n", 1)[0]
+    ship = workflow.split("\n  ship:\n", 1)[1].split("\n  watch:\n", 1)[0]
+    for job in (settle, ship):
+        assert "contents: write" in job
+        move = job.index('--branch "$BRANCH"')
+        delete = job.index('gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$CLEAR"')
+        assert move < delete
+        # Only the commit the lane judged: a branch that moved since is left alone.
+        assert '[ "$current" = "$HEAD_SHA" ]' in job[move:]
+    # The name reaches the shell only through env, as every untrusted value does.
+    for line in workflow.splitlines():
+        if "${{" in line and "outputs.clear_branch" in line:
+            assert line.strip().startswith("CLEAR:"), line
+
+
+def test_the_routine_never_leaves_an_item_stranded_in_building() -> None:
+    # A building item stops every later run, so one a run cannot finish goes back to the
+    # queue: a refused push, or an earlier run that broke off before pushing.
+    rules = " ".join((loop_ship.REPO_ROOT / "docs/agent-commands/loop-fix.md").read_text().split())
+    assert "## Handing an item back" in rules
+    assert "If the push is refused, do not try again and never force-push" in rules
+    assert "git ls-remote --heads origin claude/loop-<id8>" in rules
+    assert '"takenAt": "<now in UTC>"' in rules
+    assert '"push_refused"' in rules and "`never_pushed`" in rules
+    assert "`escalated` once `failures` reaches two" in rules
+
+
 def test_alerts_are_a_closed_list() -> None:
     queue = _Queue()
     loop_ship.raise_alert(queue, "loop_reverted", ITEM)

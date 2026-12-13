@@ -8,7 +8,8 @@ name: Loop ship lane
 #
 #   gate    no secrets: CI passed, the commit is a proper loop pull request, the diff
 #           stays in the lane, and the new tests fail on main
-#   settle  a refused branch goes back for another try, or to Craig
+#   settle  a refused branch goes back for another try, or to Craig; a branch going
+#           back is deleted, so the retry can push the same name
 #   ship    the item may ship, the brakes allow it, production is up: open the pull
 #           request, squash-merge it, wait for production, tell the queue (the app
 #           tells Mark)
@@ -108,11 +109,17 @@ jobs:
     if: needs.gate.outputs.verdict == 'refused'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # Write only to delete the refused branch; nothing from the branch runs here.
+    permissions:
+      contents: write
     env:
       ITEM_ID: ${{ needs.gate.outputs.item_id }}
       EVENT: ${{ needs.gate.outputs.event }}
       REASONS: ${{ needs.gate.outputs.reasons }}
       OPS_TOKEN: ${{ secrets.OPS_FEED_WRITE_TOKEN }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      GH_TOKEN: ${{ github.token }}
       PYTHONPATH: .
     defaults:
       run:
@@ -126,13 +133,32 @@ jobs:
         with:
           python-version: "3.12"
       - name: Tell the queue
+        id: move
         run: |
           echo "Refused: $REASONS"
           if [ -z "$ITEM_ID" ]; then
             python -m src.tools.loop_ship alert --code loop_gate_unreadable
             exit 1
           fi
-          python -m src.tools.loop_ship move --event "$EVENT" --item-id "$ITEM_ID" --reasons "$REASONS"
+          python -m src.tools.loop_ship move --event "$EVENT" --item-id "$ITEM_ID" --reasons "$REASONS" \
+            --branch "$BRANCH"
+      # The retry pushes the same name and may never force-push (loop-fix.md, rule 1), so
+      # a branch left here would refuse it and strand the item in building. An item sent
+      # to Craig keeps its branch for him to look at.
+      - name: Clear the branch for the retry
+        if: steps.move.outputs.clear_branch != ''
+        env:
+          CLEAR: ${{ steps.move.outputs.clear_branch }}
+        run: |
+          current="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$CLEAR" --jq .object.sha || true)"
+          if [ -z "$current" ]; then
+            echo "$CLEAR could not be read (already gone?); nothing deleted."
+          elif [ "$current" = "$HEAD_SHA" ]; then
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$CLEAR"
+            echo "Deleted $CLEAR for the retry."
+          else
+            echo "$CLEAR moved since it was judged; left in place."
+          fi
 
   ship:
     name: Brakes, merge and production
@@ -175,13 +201,30 @@ jobs:
           python -m src.tools.loop_ship preflight
           --base origin/main --head "$HEAD_SHA" --item-id "$ITEM_ID"
       - name: Not now, hand the item back
+        id: hold
         if: steps.check.outputs.ok != 'true'
         env:
           EVENT: ${{ steps.check.outputs.event }}
           REASONS: ${{ steps.check.outputs.reasons }}
         run: |
           echo "Held: $REASONS"
-          python -m src.tools.loop_ship move --event "$EVENT" --item-id "$ITEM_ID" --reasons "$REASONS"
+          python -m src.tools.loop_ship move --event "$EVENT" --item-id "$ITEM_ID" --reasons "$REASONS" \
+            --branch "$BRANCH"
+      # As in settle: a held item's retry pushes the same name, so its branch goes.
+      - name: Clear the branch for the retry
+        if: steps.hold.outputs.clear_branch != ''
+        env:
+          CLEAR: ${{ steps.hold.outputs.clear_branch }}
+        run: |
+          current="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$CLEAR" --jq .object.sha || true)"
+          if [ -z "$current" ]; then
+            echo "$CLEAR could not be read (already gone?); nothing deleted."
+          elif [ "$current" = "$HEAD_SHA" ]; then
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$CLEAR"
+            echo "Deleted $CLEAR for the retry."
+          else
+            echo "$CLEAR moved since it was judged; left in place."
+          fi
       - name: Open the pull request and merge it
         id: merge
         if: steps.check.outputs.ok == 'true'

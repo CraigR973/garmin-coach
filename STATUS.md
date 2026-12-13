@@ -6,6 +6,14 @@
 
 ## Now
 
+**13 Dec — the fix routine is switched on, and a stall its first retry would have caused is fixed before it ran (Decision #529).** Its 12:00 run did not happen because the routine had been left off (step F); Craig switched it on that afternoon, so it first runs at 12:00 London on 14 Dec. His "Yes, fix it" (13 Dec) for the fix below.
+- *Found before any run:* the ship lane never deleted a `claude/loop-` branch, and an item it sends back or holds goes to `proposed` for another try. The retry pushes the same name and may never force-push, so GitHub would refuse it, the item would stay in `building`, and every later run would stop at "a fix is in flight". Nothing would reach Mark or production; the loop would simply stop, seen only in the routine's notes on Craig's other account.
+- *Fixed ([PR #479](https://github.com/CraigR973/garmin-coach/pull/479)):* when the lane hands an item back for another try, it deletes the item's branch (only the branch it judged, under the item's own name, and only if it has not moved since); an item sent to Craig keeps its branch. The routine hands back an item it cannot finish, a failure counted: a refused push, or one an earlier run left in `building` over twelve hours with no branch pushed. It stamps `takenAt` when it takes an item, because a repeat of the fault moves `updatedUtc`.
+- *Queue for the first run:* 16 items in the fix-alone lane, taken oldest first: a correction from 5 Dec, then the reviewer's findings from 8 Dec on; the relay-URL log item is 15th. A run fixes at most one and passes to Craig any that needs new words or a prompt change.
+- *Gate:* local pytest 4,404 passed, 0 skipped (a fresh throwaway Postgres); ruff, format, mypy clean; `pnpm -r test` 65 + 729; web build and lint (0 errors); 9 of 9 deliberate breaks each fail a test; the new workflow step run under the runner's shell with a stubbed `gh`. Merged only with every CI check green on both waves. Live on merge: the workflow and the routine's rules are read from `main`; the app itself does not change.
+
+**Next:** read back the routine's first run after 12:00 London on 14 Dec, which also proves the schedule fires on its own (393.7 once its first fix ships); Craig tells Mark in his own words (step F). Then 392.
+
 **12 Dec, 13:25 — the ship lane is switched on and all three drills passed; the fix routine waits for Craig to switch it on (Decision #529).** Craig set `LOOP_SHIP_ENABLED=true` at 13:05 (step F) and gave his "Go" for drill 3.
 - *Drill 3, the gate holds (13:08–13:14):* an empty commit naming no queue item, pushed as `claude/loop-drill`, passed CI; the lane's gate refused it (no loop title, headings, item trailer, test or fix); the refusal step sent the `loop_gate_unreadable` alert (202, operator email sent) and failed the run on purpose. Nothing merged, no pull request was opened and `main` did not move. The branch is deleted.
 - *Queue:* every alert also files a queue item, so drills 2 and 3 left a `loop_reverted` and a `loop_gate_unreadable` item; both were moved to `dismissed` through the ops feed with a note that they were drills. A closed item never reopens, so a real alert of either kind opens a new row, and the fix routine never takes a `loop_` kind.
@@ -3077,6 +3085,8 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 ---
 
 ## Log
+
+**13 Dec — a stall the loop's first retry would have caused, fixed before the fix routine's first run ([PR #479](https://github.com/CraigR973/garmin-coach/pull/479), Decision #529).** The lane deletes the branch of an item it hands back for another try, and the routine hands back an item it cannot finish instead of stopping. The routine is switched on and first runs at 12:00 London on 14 Dec.
 
 **12 Dec — the ship lane switched on; drill 3 passed (Decision #529).** Craig set `LOOP_SHIP_ENABLED`; the gate refused a `claude/loop-` commit naming no item, alerted Craig and merged nothing; the two drills' queue items were dismissed. The fix routine waits for Craig to switch it on.
 
