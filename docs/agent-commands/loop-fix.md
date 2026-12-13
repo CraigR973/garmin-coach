@@ -16,8 +16,12 @@ production for six hours, and takes the fix back if production gets worse.
    comment on, approve or merge a pull request, never create an issue, a tag or a release,
    and never call GitHub's API.
 2. **One item a run.** If any item is in state `building`, stop: a fix is already in
-   flight. If three commits with a `Loop-Item:` trailer reached `main` in the last seven
-   days, stop: that is the week's cap.
+   flight. The one exception is an item an earlier run left behind: in `building` for more
+   than twelve hours (its `proposal.takenAt`, or `updatedUtc` if it has none) with no
+   branch pushed (`git ls-remote --heads origin claude/loop-<id8>` prints nothing). Hand
+   that one back (see "Handing an item back") and carry on. If three commits with a
+   `Loop-Item:` trailer reached `main` in the last seven days, stop: that is the week's
+   cap.
 3. **Stay in the lane.** The workflow refuses anything else, and a refusal counts against
    the item (two and it goes to Craig):
    - change only files under `apps/api/src/` and `apps/api/tests/`, and delete none;
@@ -65,7 +69,8 @@ production for six hours, and takes the fix back if production gets worse.
 4. **Take it.** Move it to `building` one step at a time, as the queue's rules require:
    from `triaged` to `proposed`, then `approved`, then `building`. Each `PATCH` carries the
    whole proposal: keep every key already in it, and add
-   `{"wouldDo": "...", "why": "...", "confidence": "high"}`.
+   `{"wouldDo": "...", "why": "...", "confidence": "high", "takenAt": "<now in UTC>"}`,
+   the time written as `2026-12-14T12:05:00` (`date -u +%Y-%m-%dT%H:%M:%S`).
 5. **Write the failing test first,** in a new file `apps/api/tests/test_loop_<id8>.py`.
    - Test only through names that already exist on `main`: the workflow runs your test
      against `main`'s code, and it must **fail** there (an assertion), not error (an
@@ -99,10 +104,22 @@ production for six hours, and takes the fix back if production gets worse.
    ```
 
    The title is at most 72 characters. No block quotes and no quoted passages.
-8. **Push** `git push origin HEAD:refs/heads/claude/loop-<id8>`, once.
+8. **Push** `git push origin HEAD:refs/heads/claude/loop-<id8>`, once. If the push is
+   refused, do not try again and never force-push: hand the item back (see "Handing an
+   item back"), say so in your summary, and stop.
 9. **Finish** with a short summary in this session only: the item's id and kind, what
    you changed in the app's own terms, and how long the run took. No words or figures of
    Mark's.
+
+## Handing an item back
+
+An item a run moved to `building` but cannot finish goes back, as the workflow hands back
+a refused branch, so the queue never waits on a fix that is not coming. Send one
+`PATCH /items/{id}` carrying the whole proposal, with `failures` one higher than it was
+(none counts as zero) and `lastAttempt` set to
+`{"result": "refused", "reasons": ["push_refused"], "at": "<now in UTC>"}`; the reason is
+`never_pushed` for an item an earlier run left behind. The state is `proposed`, or
+`escalated` once `failures` reaches two: Craig then has it.
 
 ## What happens next (not yours to do)
 
@@ -111,9 +128,11 @@ CI runs on your push. The workflow then either:
 - **merges it** (between 11:30 and 20:00 London, at most three a week, with production
   up and your branch holding `main`'s head): the item becomes `shipped`, Mark is told,
   and after six quiet hours it is `verified`;
-- **sends it back** (`proposed`, one failure counted): a later run may try again;
+- **sends it back** (`proposed`, one failure counted): a later run may try again, and the
+  workflow deletes your branch so that run can push the same name;
 - **holds it** (a brake: the time, the cap, production down, `main` moved on): back to
-  `proposed`, no failure counted;
-- **gives it to Craig** (`escalated`): out of the lane, or a second failure;
+  `proposed`, no failure counted, your branch deleted the same way;
+- **gives it to Craig** (`escalated`): out of the lane, or a second failure; your branch
+  stays for him to look at;
 - **takes it back** after a merge, if production reports a new problem within six hours:
   the item becomes `undone`, Craig is emailed, and Mark is told if he heard of the fix.
