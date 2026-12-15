@@ -75,10 +75,26 @@ claude.ai, under **Code**, open **Scheduled tasks** and create a new one:
    - **Setup script:**
 
      ```bash
-     cd apps/api && grep -E '^[A-Za-z0-9_.-]+==' requirements.lock | sed -E 's/[[:space:]]*\\$//' > /tmp/lock.txt && python3 -m pip install -r requirements-dev.txt -c /tmp/lock.txt
+     set -e
+     cd /home/user/garmin-coach/apps/api
+     command -v python >/dev/null || ln -s "$(command -v python3)" /usr/local/bin/python
+     python -c 'import sys; assert sys.version_info >= (3, 12), sys.version'
+     grep -E '^[A-Za-z0-9_.-]+==' requirements.lock | sed -E 's/[[:space:]]*\\$//' > /tmp/lock.txt
+     PIP_BREAK_SYSTEM_PACKAGES=1 python -m pip install --use-pep517 --ignore-installed -r requirements-dev.txt -c /tmp/lock.txt > /tmp/pip.log 2>&1 || { tail -n 15 /tmp/pip.log; exit 1; }
+     python -c 'import fastapi, pytest, mypy, ruff'
      ```
 
-     The API needs Python 3.12; the first run shows whether the image has it.
+     Each line answers a failed run (14–15 Dec); this script first passed on 15 Dec, in
+     43 seconds. The script runs as root from a temporary folder, not from the repository,
+     which is cloned to `/home/user/garmin-coach`. The image's `python3` is Ubuntu 24.04's
+     own Python 3.12: pip refuses to install into it without `PIP_BREAK_SYSTEM_PACKAGES`,
+     and Ubuntu's own setuptools cannot build `http-ece`, the lock's one package with no
+     wheel, so `--use-pep517` builds it with a fresh setuptools. The lock pins a newer
+     setuptools, and pip cannot remove Ubuntu's, so `--ignore-installed`. The routine runs
+     `python -m …`, so `python` must exist. A run's log cuts a long error short, so pip
+     writes to a file and only its last lines are printed. A setup that passed is reused
+     for about two days; a failed setup ends the run in seconds, before any model turn,
+     and the app sees no request.
    - Leave **unrestricted branch pushes** off, so a run can push only `claude/` branches.
 3. **Connectors:** remove any that are listed.
 4. **Prompt:** `Follow docs/agent-commands/loop-fix.md exactly. Push only your claude/loop- branch; never merge.`
@@ -114,6 +130,20 @@ faults. Each one shows under More → What's changed, and your phone tells you."
   `claude/loop-` branch, or the retry's push is refused and counts as a failure.
 - To send an item Craig was given back to the loop, delete its `claude/loop-` branch
   first, for the same reason.
+
+## Reading a run
+
+- A Claude Code session on the account that owns the routines can list, read and start
+  them with its `RemoteTrigger` tool: `list_runs`, then `get_run_log`; `run` starts one
+  at once. The fix routine is `trig_014FZ6o9aVaLcHJmq76h9K8N`, the reviewer
+  `trig_01KLRAUhRyY8Kq7Dy36XHR3j`. Anywhere else: claude.ai → **Code → Scheduled tasks**
+  → the routine → its runs.
+- The schedule fires a few minutes late (12:02 to 12:09 seen).
+- A run started outside 11:30–20:00 London still proves everything but the merge: the
+  lane holds its fix (no failure counted, the branch deleted) and the next run redoes it.
+- Until a fix merges, do not merge anything else to `main`: a branch behind `main` is
+  held (`behind_main`). During a watch, leave `main` alone too, so that a redeploy cannot
+  look like the fix's fault.
 
 ## What reaches Craig
 
