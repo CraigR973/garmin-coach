@@ -6,6 +6,14 @@
 
 ## Now
 
+**15 Dec — the fix routine's setup works; its first full run looked at three items and sent all three to Craig, pushing nothing (Decision #529).**
+- *Three failed starts:* each ended in the environment's setup script within seconds, before any model turn, so the app saw no request. 14 Dec 12:09: the script ran `cd apps/api`, but setup starts outside the repository, which is cloned to `/home/user/garmin-coach`. 14 Dec 21:50 and 15 Dec 12:03: the image's `python3` is Ubuntu 24.04's own Python 3.12, whose setuptools cannot build `http-ece` (the lock's one package with no wheel). Craig pasted the corrected script; the runbook's step D now holds it, with why each line is there.
+- *First full run (16:13, started from a Claude Code session on Craig's "Run it tonight"):* setup passed in 43 seconds. The run read the queue (23 items it may take), looked at the first three, as its rules allow, and moved each to `escalated` with its reason (`loop-fix.md` step 3): the brief-check alert (the call's first draft overruns; the shortening pass exists, and tightening it is a prompt change), a correction from Mark (a coaching rule and the read's prompt), and a bedroom-temperature comparison in a brief (written by the model: a prompt change, or a check with no repair). It pushed nothing and sent Craig a push notification. Nothing reached the lane, so the lane did not run.
+- *Queue now:* 20 items the routine may take, three looked at a run. Many are faults in text the model writes, which it sends to Craig, so the first fix may take some days; the relay-URL log item is 13th.
+- *Seen:* a Claude Code session on the account that owns the routines can list, read and start them (`RemoteTrigger`); the runbook's new "Reading a run" section names them. The schedule fires a few minutes late (12:02–12:09 seen).
+
+**Next:** the routine's next run, 12:00 London on 16 Dec; 393.7 once its first fix merges (read back under the six-hour watch, What's changed shows it to Mark, then Batch 393 closes); Craig tells Mark in his own words (step F). Then 392.
+
 **13 Dec — the fix routine is switched on, and a stall its first retry would have caused is fixed before it ran (Decision #529).** Its 12:00 run did not happen because the routine had been left off (step F); Craig switched it on that afternoon, so it first runs at 12:00 London on 14 Dec. His "Yes, fix it" (13 Dec) for the fix below.
 - *Found before any run:* the ship lane never deleted a `claude/loop-` branch, and an item it sends back or holds goes to `proposed` for another try. The retry pushes the same name and may never force-push, so GitHub would refuse it, the item would stay in `building`, and every later run would stop at "a fix is in flight". Nothing would reach Mark or production; the loop would simply stop, seen only in the routine's notes on Craig's other account.
 - *Fixed ([PR #479](https://github.com/CraigR973/garmin-coach/pull/479)):* when the lane hands an item back for another try, it deletes the item's branch (only the branch it judged, under the item's own name, and only if it has not moved since); an item sent to Craig keeps its branch. The routine hands back an item it cannot finish, a failure counted: a refused push, or one an earlier run left in `building` over twelve hours with no branch pushed. It stamps `takenAt` when it takes an item, because a repeat of the fault moves `updatedUtc`.
@@ -3085,6 +3093,8 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 ---
 
 ## Log
+
+**15 Dec — the fix routine's setup fixed; its first full run escalated three items and pushed nothing (Decision #529).** Three starts failed in setup before any model turn (a relative path; Ubuntu's own setuptools could not build `http-ece`). The script that passed is in the runbook's step D. The first full run sent its three items to Craig, each needing a prompt change.
 
 **13 Dec — a stall the loop's first retry would have caused, fixed before the fix routine's first run ([PR #479](https://github.com/CraigR973/garmin-coach/pull/479), Decision #529).** The lane deletes the branch of an item it hands back for another try, and the routine hands back an item it cannot finish instead of stopping. The routine is switched on and first runs at 12:00 London on 14 Dec.
 
