@@ -3,6 +3,20 @@ import sys
 
 import structlog
 
+# The alert relay is an Apps Script web app, and the HTTP client's own request line
+# would write its address (and the redirect's) into the log.
+_RELAY_HOSTS = ("script.google.com", "script.googleusercontent.com")
+
+
+class _DropRelayRequests(logging.Filter):
+    """Drop the HTTP client's request lines that name the alert relay."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if record.name != "httpx":
+            return True
+        message = record.getMessage()
+        return not any(host in message for host in _RELAY_HOSTS)
+
 
 def configure_logging(log_level: str = "INFO") -> None:
     shared_processors: list[structlog.types.Processor] = [
@@ -36,6 +50,7 @@ def configure_logging(log_level: str = "INFO") -> None:
 
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(formatter)
+    handler.addFilter(_DropRelayRequests())
 
     root_logger = logging.getLogger()
     root_logger.handlers = [handler]
