@@ -17,10 +17,14 @@ loop-ship.yml (main's copy; every job checks its tools out from main)
   ship    item ready, 11:30–20:00 London, under 3 a week, branch holds main,
           production up → pull request → squash-merge → deploy seen
           → item shipped → Mark told            ── a brake → item back, no failure
-  watch   six hours of production → verified
+  watch   production checks finish clear → verified
           a new problem, seen twice → revert → item undone → Craig emailed,
           Mark told if he had heard of the fix
 ```
+
+The workflow polls until six hours after the merge or 345 minutes of polling, whichever
+comes first. For Batch 393's first live proof, read-only watchdog and serving-commit checks
+overlapped the workflow and continued through six hours after deployment.
 
 An item that goes back for another try loses its branch: the retry pushes the same name
 and may never force-push, so a branch left behind would refuse it. An item sent to Craig

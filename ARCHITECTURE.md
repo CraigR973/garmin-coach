@@ -104,7 +104,7 @@ carries a figure, and the digest leaves such a line out (Batch 396, Decision #51
 `weekly-ops-digest` job (Sundays 19:00 London) emails Craig the week: findings by lane, alerts, Mark's points,
 unhealthy jobs, backups, the database against its limits and the intervals.icu countdown, or "all clear".
 
-**The ship lane and What's changed (Batch 393, Decision #529; app side live 11 Dec, the lane switched on 12 Dec).** Safe fixes reach production without Craig, and
+**The ship lane and What's changed (Batch 393, Decision #529; first automatic fix verified 19 Dec and notification confirmed 20 Dec).** Safe fixes reach production without Craig, and
 no Claude run can merge. A second scheduled task (`docs/agent-commands/loop-fix.md`, 12:00 London) takes one
 `fix_alone` item, moves it to `building`, and pushes `claude/loop-<item>` holding one commit: a test that fails
 on `main` and the fix. `.github/workflows/loop-ship.yml` runs `main`'s own copy after CI on that push: its gate
@@ -112,8 +112,9 @@ on `main` and the fix. `.github/workflows/loop-ship.yml` runs `main`'s own copy 
 (`apps/api/src/tools/loop_ship.py`: `apps/api/src` and `tests` only, a deny list, size caps, no prompt version,
 no new words) and the new test fails on `main`; its ship job checks the item and the brakes (11:30–20:00
 London, three loop merges a week, the branch holds `main`, production up), opens the pull request, squash-merges
-it and waits for both hosts to serve it; its watch job reads the watchdog for six hours and reverts through a
-pull request if a new problem shows twice running. A `main` ruleset with no bypass (Craig's step) stops a run
+it and waits for both hosts to serve it. Its watch polls the watchdog until six hours after the merge or
+345 minutes of polling, whichever comes first. It reverts through a pull request if a new problem shows twice
+running. For the first live proof, independent read-only checks covered the rest of the six hours after deployment. A `main` ruleset with no bypass (Craig's step) stops a run
 pushing to `main`. Each outcome moves the item (`shipped`, `verified`, `undone`; a refusal or a brake sends it
 back and deletes its branch so the retry can push the same name, two refusals to Craig, who keeps the branch);
 the routine hands back an item it cannot finish (a refused push, or one an earlier run left in `building`), so
@@ -128,7 +129,7 @@ fix routine ─► claude/loop-<item> ─► CI ─► loop-ship: gate ─► sh
                                                 │ refused            │ held          │
                                                 ▼                    ▼               ▼
                                      item back / to Craig     item back      shipped ─► Mark told
-                                     (back: branch deleted for the retry)    watch 6 h ─► verified
+                                     (back: branch deleted for the retry)    watch ───► verified
                                                                                       └► revert ─► undone ─► Craig emailed
 ```
 
