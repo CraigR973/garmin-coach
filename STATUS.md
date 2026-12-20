@@ -6,6 +6,14 @@
 
 ## Now
 
+**20 Dec — Batch 393 is complete (Decision #529).** On 19 Dec the scheduled fix wrote a failing test and the log filter. The ship lane passed its gate and merged [PR #483](https://github.com/CraigR973/garmin-coach/pull/483) at 12:16 London. Railway and Vercel served `59b855ad` at 12:17 and main CI passed.
+- **Watch:** [The workflow](https://github.com/CraigR973/garmin-coach/actions/runs/50486148020) marked the item verified at 18:04. Read-only checks every five minutes overlapped that watch and extended coverage through 18:17:45, more than six hours from deploy verification. Both hosts kept the same commit, the watchdog stayed clear and no loop alert was filed.
+- **Notification:** What's changed lists the fix. At 19:00 on 20 Dec the push service accepted the weekly notification for Mark's active profile. The weekly ops digest succeeded and included the fix.
+- **CI recovery:** The 18 Dec scheduled fix was returned to the queue after the type checker rejected unrelated code. [PR #482](https://github.com/CraigR973/garmin-coach/pull/482) pinned CI to mypy 2.3.0, passed both CI waves and passed production smoke checks. The next scheduled attempt shipped.
+- **16 Dec handoff:** That day's scheduled run hit the plan limit before it started. The queue was narrowed to four items for the scheduled fix and Batch 407 grew to 26 items. A duplicate about the holiday line is due to close once that fix ships. The related pass-on waits for both the holiday fix and its Batch 407 counterpart.
+
+**Next:** Batch 392 is the next planned stage. Batch 407 remains on hold.
+
 **15 Dec — the fix routine's setup works; its first full run sent its three items to Craig, pushing nothing; and its queue is sorted: five faults for the routine, the rest in Batch 407 (Decision #529).**
 - *Three failed starts:* each ended in the environment's setup script within seconds, before any model turn, so the app saw no request. 14 Dec 12:09: the script ran `cd apps/api`, but setup starts outside the repository, which is cloned to `/home/user/garmin-coach`. 14 Dec 21:50 and 15 Dec 12:03: the image's `python3` is Ubuntu 24.04's own Python 3.12, whose setuptools cannot build `http-ece` (the lock's one package with no wheel). Craig pasted the corrected script; the runbook's step D now holds it, with why each line is there.
 - *First full run (16:13, started from a Claude Code session on Craig's "Run it tonight"):* setup passed in 43 seconds. The run read the queue (23 items it may take), looked at the first three, as its rules allow, and moved each to `escalated` with its reason (`loop-fix.md` step 3): the brief-check alert (the call's first draft overruns; the shortening pass exists, and tightening it is a prompt change), a correction from Mark (a coaching rule and the read's prompt), and a bedroom-temperature comparison in a brief (written by the model: a prompt change, or a check with no repair). It pushed nothing and sent Craig a push notification. Nothing reached the lane, so the lane did not run.
@@ -3093,6 +3101,10 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 ---
 
 ## Log
+
+**20 Dec — Batch 393 closed after its first automatic production fix.** [PR #483](https://github.com/CraigR973/garmin-coach/pull/483) shipped on 19 Dec and passed six hours of production checks. The push service accepted Mark's weekly notification on 20 Dec, and the ops digest included the fix.
+
+**18 Dec — the first attempted automatic fix was refused by CI.** [PR #482](https://github.com/CraigR973/garmin-coach/pull/482) pinned mypy to 2.3.0. Both CI waves and the production smoke checks passed.
 
 **15 Dec, evening — the fix routine's queue sorted (Decision #529).** Of its 20 items (14 faults), five app-code faults stay with the routine; fifteen went to `escalated` through the ops feed: thirteen for Batch 407 (prompt changes or coaching files; planned, needs Craig's go), one repeat, and Mark's 11 Dec pass-on, which closes once both its faults have shipped.
 
