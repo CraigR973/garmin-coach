@@ -104,7 +104,7 @@ carries a figure, and the digest leaves such a line out (Batch 396, Decision #51
 `weekly-ops-digest` job (Sundays 19:00 London) emails Craig the week: findings by lane, alerts, Mark's points,
 unhealthy jobs, backups, the database against its limits and the intervals.icu countdown, or "all clear".
 
-**Suggestion rounds (Batch 392, Decision #530, local only pending release).** The device owner can
+**Suggestion rounds (Batch 392, Decision #530, shipped 21 Dec in PR #485).** The device owner can
 read and answer the current proposal at More → For you → Suggestions. A separate API worker reserves
 up to three rounds per London day in Postgres. It calls Sonnet privately for the interpretation, then
 sends just the item ID to the API-only Pro task. The task can claim codes and submit a proposal once.
@@ -135,7 +135,7 @@ no Claude run can merge. A second scheduled task (`docs/agent-commands/loop-fix.
 on `main` and the fix. `.github/workflows/loop-ship.yml` runs `main`'s own copy after CI on that push: its gate
 (no secrets) checks the commit is a proper loop pull request, the diff stays in the lane
 (`apps/api/src/tools/loop_ship.py`: `apps/api/src` and `tests` only, a deny list, size caps, no prompt version,
-no new words) and the new test fails on `main`; its ship job checks the item and the brakes (11:30–20:00
+no new words except the two approved display choices above) and the new test fails on `main`; its ship job checks the item and the brakes (11:30–20:00
 London, three loop merges a week, the branch holds `main`, production up), opens the pull request, squash-merges
 it and waits for both hosts to serve it. Its watch polls the watchdog until six hours after the merge or
 345 minutes of polling, whichever comes first. It reverts through a pull request if a new problem shows twice
@@ -1103,7 +1103,7 @@ query, index, or migration work.
   private `words` wiped 90 days after closing (`improvement-items-retention`, 03:55 UTC). Read and filed through the
   token-gated `/api/v1/ops` routes (14-day event and packet reach; 404 until the tokens are set; `docs/runbooks/ops-feed.md`). Migration `047` (Batch 393) adds `shipped_utc` (the first move to `shipped`, which puts it on Mark's What's
   changed page) and `notified_utc` (when he was told); a new proposal never lowers its `failures` count.
-- `suggestion_rounds` (migration `048`, Batch 392, Decision #530, awaiting release). One version
+- `suggestion_rounds` (migration `048`, Batch 392, Decision #530, live 21 Dec). One version
   per item with owner, unique request key per owner, status, start and decision times, intent and
   private JSON. RLS with no client policy. The existing retention job clears the private JSON of all
   versions ninety days after closure. Only reference IDs, dates, classification and public settings
