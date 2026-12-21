@@ -6,11 +6,11 @@
 
 ## Now
 
-**21 Dec — Batch 392 is at the design stop after re-verification.** The 9 Dec go covers starting after 393, which closed in PR #484. Work only in the isolated `feat/batch-392-suggestions` worktree. [Findings, options, wording and task setup](docs/drafts/2026-12-21-batch-392-suggestions.md). No implementation, live writes, task runs or releases yet.
+**21 Dec — Batch 392 is built and tested locally, awaiting separate approvals (Decision #530).** The 9 Dec go covered starting after 393, closed in PR #484. Craig approved the four design choices. Isolated branch `feat/batch-392-suggestions` from `83adb474`. [Exact wording, task, cost and test boundary](docs/drafts/2026-12-21-batch-392-suggestions.md).
 
-- Both production paths served `83adb474`. The queue and two existing entry points are live. Direct entry, versioned approvals and the proposal task are missing. The coach pass-on passes private fields to the logger. Do not open logs or copy private content.
-- Claude starts a session on every accepted fire. The current ship gate refuses web and prose changes. Keep coaching and health with Craig until 394 is live.
-- **Next** — Craig decides on the private rounds migration, interpretation and cost, ship rules and user flow. Then synthetic tests first. Obtain separate approval of the final wording, setup, credential changes, real test and release. First real suggestion pending. Keep 338 private, 407 on hold and 394 for later.
+- All 4,425 API tests on clean Postgres, 65 shared and 735 web tests passed. Ruff including formatting, mypy, web build and lint passed (nine existing lint warnings). Migration 048 round trip and row security checked. Synthetic phone run submitted, revised and approved. No production write, paid run, push or credential change.
+- The real task and production path are unverified. Craig must approve wording and task setup, one isolated test including its temporary callback access, and the live credentials, migration and release. Recheck Pro allowance. No blind retries. Existing review and fix tasks stay on their schedules. The web entry needs the API enabled at cutover.
+- Recheck both hosts, access, migration and deployment after both CI waves. First genuine suggestion pending, read back metadata only once it happens. Coaching and health stay with Craig until 394 goes live. Keep 338 private, 407 held and 394 for later.
 
 **15 Dec — the fix routine's setup works; its first full run sent its three items to Craig, pushing nothing; and its queue is sorted: five faults for the routine, the rest in Batch 407 (Decision #529).**
 - *Three failed starts:* each ended in the environment's setup script within seconds, before any model turn, so the app saw no request. 14 Dec 12:09: the script ran `cd apps/api`, but setup starts outside the repository, which is cloned to `/home/user/garmin-coach`. 14 Dec 21:50 and 15 Dec 12:03: the image's `python3` is Ubuntu 24.04's own Python 3.12, whose setuptools cannot build `http-ece` (the lock's one package with no wheel). Craig pasted the corrected script; the runbook's step D now holds it, with why each line is there.
@@ -3099,6 +3099,8 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 ---
 
 ## Log
+
+- **21 Dec — Suggestions (392) local gate passed.** Three sources, one versioned private decision, separate task and device access. Synthetic tests confirmed single starts under concurrency and retries, UUID-only fire, eight routing categories and retention. The first repeat of the full suite found rows left by the previous run. A new scratch database passed all 4,425 without changing those tests. No cloud test or release. Await Craig’s separate approvals and keep natural acceptance open.
 
 **21 Dec — Batch 392 started on the 9 Dec go.** Rechecked main, production, queue, Claude task inventory and trigger contract. Corrected the ledger before code. Local planning only, awaiting Craig's decisions.
 
