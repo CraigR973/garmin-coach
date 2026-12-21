@@ -6,10 +6,10 @@
 
 ## Now
 
-**21 Dec — Batch 392 has passed its synthetic cloud test (Decision #530).** Craig approved the wording, setup, test and conditional release. [Wording, permissions and evidence](docs/drafts/2026-12-21-batch-392-suggestions.md). No production data in the test. Keep Mark’s first real suggestion pending.
+**21 Dec — Suggestions shipped in [PR #485](https://github.com/CraigR973/garmin-coach/pull/485) at 23:42 London (`49d928d4`, Decision #530). Mark’s first real suggestion is still pending.** More → For you → Suggestions. Direct entry, coach pass-ons and saved written corrections now lead to a private proposal. Craig approved the words, separate task, test and conditional release. [Scope and proof](docs/drafts/2026-12-21-batch-392-suggestions.md).
 
-- 4,426 API and 800 shared and web tests passed. Formatting, lint, types, build, synthetic phone and migration checks passed. The first interpretation failed before dispatch. After Craig’s approval a fresh round with structured output delivered the expected proposal in one Pro run. No duplicate start. Both temporary tunnels are closed.
-- Release through a PR with both CI waves, enable the single-host task with separate production credentials, verify both hosts, role checks and migration 048. Keep coaching and health with Craig, 338 private, 407 held and 394 for later.
+- Both CI waves passed. Railway and Vercel served the merge with healthy database checks and the suggestion controls. Migration 048 has RLS, no client policy and two uniqueness guards. The worker polled an empty queue. The proposal credential was refused by both general queue and device routes. The separate API-only task is enabled with no connector, repository or clock.
+- **Next** — Only after a genuine suggestion, read back its ID, version, timestamps, status and destination privately. Confirm one round and the correct decision route. Never manufacture it, log text or figures, or fire the task manually. Three rounds per London day. Reconcile an uncertain start before any further action. Coaching and health stay with Craig until 394 goes live. Keep 338 private, 407 on hold and 394 for later.
 
 **15 Dec — the fix routine's setup works; its first full run sent its three items to Craig, pushing nothing; and its queue is sorted: five faults for the routine, the rest in Batch 407 (Decision #529).**
 - *Three failed starts:* each ended in the environment's setup script within seconds, before any model turn, so the app saw no request. 14 Dec 12:09: the script ran `cd apps/api`, but setup starts outside the repository, which is cloned to `/home/user/garmin-coach`. 14 Dec 21:50 and 15 Dec 12:03: the image's `python3` is Ubuntu 24.04's own Python 3.12, whose setuptools cannot build `http-ece` (the lock's one package with no wheel). Craig pasted the corrected script; the runbook's step D now holds it, with why each line is there.
@@ -3098,6 +3098,8 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 ---
 
 ## Log
+
+- **21 Dec — Suggestions shipped (392, PR #485, `49d928d4`).** 5,226 local tests and both CI waves passed. One real synthetic Pro session returned the correct proposal. Both hosts, migration, polling and access checked. No live test item. First genuine acceptance is still open.
 
 - **21 Dec — Synthetic cloud proof passed (392).** One real task start, one claim and one correct proposal. Versioned owner consent remains mandatory. No production suggestion submitted.
 

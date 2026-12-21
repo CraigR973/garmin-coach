@@ -140,3 +140,7 @@ The existing **What's changed** page and push use “What you pointed out about 
 ## Cloud evidence · 21 Dec
 
 The first interpretation failed validation before any trigger. Craig approved a fresh synthetic round subject to the same combined cap. The first item stayed with Craig. The corrected round used constrained JSON, started exactly one Pro session with only the UUID, received its authenticated claim and proposal, and matched the expected example, wording and route on the owner’s screen data. No second start was available. Two interpretations totalled 1,234 input and 241 output tokens, about $0.004878 at standard rates. Both tunnels are closed. The final local gate passed with 4,426 API and 800 shared and web tests. First natural acceptance remains outstanding.
+
+## Production · 21 Dec
+
+[PR #485](https://github.com/CraigR973/garmin-coach/pull/485) shipped after both CI runs passed at `06a4c87c`. The deployed web and API commit was `49d928d4`. Both hosts reported a healthy database and refused unauthorised reads of daily loop, coach messages, suggestions, changes and queue. The web app served the decision controls. Migration 048 has row security, no client policies and two uniqueness constraints. The queue read key worked and the task key could read neither queue nor device suggestions. The production worker’s poll count advanced with no items picked. The task was rechecked enabled using separate production credentials. End-to-end production acceptance awaits the first real suggestion.
