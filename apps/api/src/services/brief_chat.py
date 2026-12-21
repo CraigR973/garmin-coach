@@ -59,9 +59,10 @@ from sqlalchemy import String, and_, case, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
+from src.database import AsyncSessionLocal
 from src.models.coaching import Analysis, BriefMessage
 from src.models.profile import Profile
-from src.services import improvement_items, operator_email
+from src.services import improvement_items, operator_email, suggestions
 from src.services.admin_alerts import KIND_COACH_FEEDBACK, admin_alert
 from src.services.anthropic_text import (
     AnthropicApiError,
@@ -726,6 +727,8 @@ class CoachChatToolbox(CoachToolbox):
         super().__init__(session, player)
         self.question = question
         self.passed_to_craig = False
+        self.message_id = uuid.uuid4()
+        self.answer_id = uuid.uuid4()
 
     async def execute(self, *, tool_use_id: str, name: str, payload: Any) -> ToolResult:
         if name != "pass_to_craig":
@@ -748,26 +751,36 @@ class CoachChatToolbox(CoachToolbox):
             return ToolResult(
                 tool_use_id, "Craig's alert route is unavailable. Do not claim it was sent.", True
             )
-        await improvement_items.record_item(
-            source="pass_on",
-            kind="coach_feedback",
-            summary="Mark asked the coach to pass something on",
-            fingerprint=f"pass_on:{uuid.uuid4()}",
-            user_id=self.player.id,
-            words={"mark": self.question, "coach": summary},
-        )
+        if settings.suggestions_enabled:
+            async with AsyncSessionLocal.begin() as db:
+                await suggestions.intake(
+                    db,
+                    self.player.id,
+                    "pass_on",
+                    self.message_id,
+                    self.question,
+                    ref=self.answer_id,
+                    summary=summary,
+                )
+        else:
+            await improvement_items.record_item(
+                source="pass_on",
+                kind="coach_feedback",
+                summary="Mark asked the coach to pass something on",
+                fingerprint=f"pass_on:{self.message_id}",
+                user_id=self.player.id,
+                words={"mark": self.question, "coach": summary},
+            )
         try:
             admin_alert(
                 log,
                 "coach_feedback_from_mark",
                 kind=KIND_COACH_FEEDBACK,
                 profile_id=str(self.player.id),
-                mark_words=self.question,
-                coach_summary=summary,
             )
             sent = await operator_email.send_pass_on(summary)
         except Exception:
-            log.exception("coach_feedback_alert_failed", profile_id=str(self.player.id))
+            log.warning("coach_feedback_alert_failed", profile_id=str(self.player.id))
             sent = False
         if not sent:
             return ToolResult(
@@ -1486,7 +1499,6 @@ class BriefChatService:
                 "coach offered a plan change the app cannot carry",
                 profile_id=str(player.id),
                 reason=plan_change["reason"],
-                payload=plan_payload,
             )
 
         # Batch 264 retires the keyword gate on Mark's own words. It was a proxy
@@ -1517,10 +1529,10 @@ class BriefChatService:
                 "coach offered a change the app cannot carry",
                 profile_id=str(player.id),
                 reason=proposed_change["reason"],
-                payload=payload,
             )
 
         user_message = BriefMessage(
+            id=toolbox.message_id,
             user_id=player.id,
             analysis_id=analysis_id,
             origin_kind=resolved_origin_kind,
@@ -1530,6 +1542,7 @@ class BriefChatService:
             created_utc=now,
         )
         assistant_message = BriefMessage(
+            id=toolbox.answer_id,
             user_id=player.id,
             analysis_id=analysis_id,
             origin_kind=resolved_origin_kind,

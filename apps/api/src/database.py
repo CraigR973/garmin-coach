@@ -16,6 +16,7 @@ engine = create_async_engine(
     pool_pre_ping=True,
     pool_recycle=1800,
     echo=False,
+    hide_parameters=True,
     # All connections land in the coach schema; public is the fallback for
     # Supabase system functions (gen_random_uuid etc).
     # prepared_statement_cache_size=0: asyncpg's per-connection prepared-statement

@@ -337,9 +337,7 @@ async def test_ask_passes_an_explicitly_acknowledged_error_before_storing_answer
 
     assert turn.assistant_message.content == (answer + " I've passed that correction to Craig.")
     alert.assert_called_once()
-    assert alert.call_args.kwargs["mark_words"] == (
-        "Surely an earlier bedtime lengthens the night?"
-    )
+    assert "mark_words" not in alert.call_args.kwargs
 
 
 @pytest.mark.asyncio
@@ -2156,7 +2154,7 @@ async def test_cut_questions_use_normal_provider_tools_guards_and_storage(
         context.assert_awaited_once()
         if outcome in ("pass_success", "pass_failed", "correction_success", "correction_failed"):
             alert.assert_called_once()
-            assert alert.call_args.kwargs["mark_words"] == _CUT_QUESTIONS[kind]
+            assert "mark_words" not in alert.call_args.kwargs
             assert alert.call_args.kwargs["profile_id"] == str(user.id)
         else:
             alert.assert_not_called()

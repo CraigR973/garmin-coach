@@ -64,6 +64,20 @@ async def collect(session: AsyncSession, *, now: datetime | None = None) -> Dige
         select(ImprovementItem).where(ImprovementItem.last_seen_utc >= start)
     )
     for item in items:
+        if item.fingerprint.startswith("point:") and item.state == "escalated":
+            data.findings.append(
+                {
+                    "summary": "Suggestion waiting for Craig",
+                    "kind": item.kind,
+                    "detail": {},
+                    "lane": "craig",
+                    "state": item.state,
+                }
+            )
+        if item.fingerprint.startswith("point:"):
+            if item.first_seen_utc >= start:
+                data.mark_points[item.source] += 1
+            continue
         if item.source in ("review", "suggestion") and item.first_seen_utc >= start:
             data.findings.append(
                 {
@@ -227,6 +241,7 @@ def compose(data: DigestData) -> tuple[str, str]:
         "MARK'S POINTS",
         f"- Written corrections: {points['correction']}; pass-ons: {points['pass_on']}; "
         f"disputes: {points['dispute']}",
+        f"- Direct suggestions: {points['suggestion']}",
     ]
 
     lines += ["", "JOBS", f"- {sum(data.runs.values())} runs across {len(data.runs)} jobs."]

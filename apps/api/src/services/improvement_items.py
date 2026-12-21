@@ -34,7 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database import AsyncSessionLocal
 from src.models.coaching import Analysis, BriefMessage, Feedback, ManualEntry
-from src.models.operations import ImprovementItem, JobRun
+from src.models.operations import ImprovementItem, JobRun, SuggestionRound
 
 log: structlog.stdlib.BoundLogger = structlog.get_logger(__name__)
 
@@ -240,7 +240,7 @@ async def record_item(**kwargs: Any) -> uuid.UUID | None:
             "improvement item not recorded",
             source=kwargs.get("source"),
             kind=kwargs.get("kind"),
-            exc_info=True,
+            exc_info=False,
         )
         return None
 
@@ -285,6 +285,21 @@ async def update_item(
     if item is None:
         raise LookupError("no such item")
     moment = now or _now()
+    if item.fingerprint.startswith("point:"):
+        # Owner decisions live outside the replaceable ops proposal. No self-approval,
+        # reclassification, or return to the automatic lane after escalation.
+        allowed = {
+            "approved": {"building", "escalated"},
+            "building": {"proposed", "escalated", "shipped"},
+            "proposed": {"approved", "escalated"},
+            "shipped": {"verified", "undone"},
+        }
+        if (
+            not item.source_refs.get("ownerApproval")
+            or lane is not None
+            or state not in allowed.get(item.state, set())
+        ):
+            raise TransitionError("Owner decision required")
     if state is not None and state != item.state:
         check_transition(item.state, state)
         item.state = state
@@ -326,7 +341,17 @@ async def wipe_old_words(session: AsyncSession, *, now: datetime | None = None) 
         .values(words=None, updated_utc=moment)
     )
     wiped: int = result.rowcount if isinstance(result, CursorResult) else 0
-    return wiped
+    rounds = await session.execute(
+        update(SuggestionRound)
+        .where(
+            SuggestionRound.private.is_not(None),
+            SuggestionRound.item_id.in_(
+                select(ImprovementItem.id).where(ImprovementItem.closed_utc < cutoff)
+            ),
+        )
+        .values(private=None)
+    )
+    return wiped + (rounds.rowcount if isinstance(rounds, CursorResult) else 0)
 
 
 def _iso(moment: datetime | None) -> str | None:
@@ -416,9 +441,22 @@ async def build_feed(
             return
         events.append((key, _event(event_type, at, event_id, **fields)))
 
+    # The review session retains tool output. Hide the originating turn and note.
+    private_ids: set[str] = set()
+    # Include retries which made another chat turn but no extra proposal.
+    for refs in await session.scalars(
+        select(ImprovementItem.source_refs).where(ImprovementItem.fingerprint.startswith("point:"))
+    ):
+        private_ids.update(
+            str(refs[key]) for key in ("messageId", "answerId", "analysisId") if key in refs
+        )
+        private_ids.update(refs.get("repeatTurns", []))
     chats = await session.scalars(
         select(BriefMessage)
-        .where(BriefMessage.created_utc >= start)
+        .where(
+            BriefMessage.created_utc >= start,
+            BriefMessage.id.not_in([uuid.UUID(value) for value in private_ids if value != "None"]),
+        )
         .order_by(BriefMessage.created_utc, BriefMessage.id)
         .limit(per_source)
     )
@@ -471,7 +509,9 @@ async def build_feed(
             analysisId=str(rating.analysis_id),
             kind=rating.kind,
             rating=rating.rating,
-            correctionText=rating.correction_text,
+            correctionText=None
+            if str(rating.analysis_id) in private_ids
+            else rating.correction_text,
             reasonTags=list(rating.reason_tags or []),
         )
 
@@ -532,6 +572,18 @@ async def build_feed(
     }
 
 
+def _hide_corrections(value: Any) -> Any:
+    if isinstance(value, list):
+        return [_hide_corrections(v) for v in value]
+    if isinstance(value, dict):
+        return {
+            k: _hide_corrections(v)
+            for k, v in value.items()
+            if k not in {"correction", "correctionText", "correction_text"}
+        }
+    return value
+
+
 async def packet_for(
     session: AsyncSession, analysis_id: uuid.UUID, *, now: datetime | None = None
 ) -> dict[str, Any] | None:
@@ -544,7 +596,7 @@ async def packet_for(
         "analysisId": str(analysis.id),
         "analysisType": analysis.analysis_type,
         "subjectDate": analysis.subject_date.isoformat() if analysis.subject_date else None,
-        "contextPacket": analysis.context_packet,
+        "contextPacket": _hide_corrections(analysis.context_packet),
     }
 
 

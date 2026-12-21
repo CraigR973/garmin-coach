@@ -67,6 +67,9 @@ TEST_LINES_MAX: Final = 400
 OUT_OF_LANE: Final[tuple[tuple[str, str], ...]] = (
     # The loop itself and what Craig and Mark are told: the lane never changes its own rules.
     ("apps/api/src/tools/loop_*", "loop"),
+    ("apps/api/src/*suggestion*", "loop"),
+    ("apps/api/src/routers/feedback.py", "loop"),
+    ("apps/api/src/services/brief_chat.py", "loop"),
     ("apps/api/src/routers/ops.py", "loop"),
     ("apps/api/src/routers/changes.py", "loop"),
     ("apps/api/src/services/improvement_items.py", "loop"),
@@ -161,6 +164,58 @@ def _out_of_lane(path: str) -> str | None:
     return None
 
 
+PRESENTATION = "apps/api/src/presentation.json"
+
+
+def presentation_operation(change: FileChange) -> str | None:
+    """Only one canonical data edit, never executable web code or arbitrary copy."""
+    if (
+        change.path != PRESENTATION
+        or change.status != "M"
+        or change.added != 1
+        or change.deleted != 1
+    ):
+        return None
+    for label in ("Sleep score", "Garmin sleep score"):
+        for bold in ("true", "false"):
+            base = '{"sleepLabel":"' + label + '","emphasis":' + bold + "}\n"
+            if change.old != base:
+                continue
+            if label == "Sleep score" and change.new == base.replace(
+                "Sleep score", "Garmin sleep score"
+            ):
+                return "sleep_label"
+            if bold == "false" and change.new == base.replace("false", "true"):
+                return "sleep_emphasis"
+    return None
+
+
+def approval_problems(item: Mapping[str, Any], files: Sequence[FileChange]) -> list[str]:
+    """Re-read the protected owner receipt from the app in the trusted preflight job."""
+    presentation = [f for f in files if f.path == PRESENTATION]
+    if not str(item.get("fingerprint", "")).startswith("point:"):
+        return ["owner_required"] if presentation else []
+    refs = item.get("sourceRefs") or {}
+    if not refs.get("ownerApproval") or refs.get("route") != "fix_alone":
+        return ["owner_required"]
+    op = refs.get("operation")
+    if (
+        op in {"figure", "caution"}
+        and not presentation
+        and refs.get("area") in {"sleep", "morning", "activity", "weekly", "chat"}
+    ):
+        return []
+    if (
+        len(presentation) != 1
+        or op not in {"sleep_label", "sleep_emphasis"}
+        or presentation_operation(presentation[0]) != op
+        or (presentation[0].old or "").strip() != refs.get("presentation")
+        or any(f.path != PRESENTATION and not f.path.startswith(TESTS_ROOT) for f in files)
+    ):
+        return ["approval_mismatch"]
+    return []
+
+
 def lane_problems(files: Sequence[FileChange]) -> list[str]:
     """Every way the branch leaves the lane (empty means it stays inside)."""
 
@@ -168,6 +223,10 @@ def lane_problems(files: Sequence[FileChange]) -> list[str]:
     sources = [f for f in files if f.path.startswith(SOURCE_ROOT)]
     tests = [f for f in files if f.path.startswith(TESTS_ROOT)]
     for change in files:
+        if presentation_operation(change):
+            if len(sources) != 1:
+                found.append("mixed_presentation")
+            continue
         in_roots = change.path.startswith((SOURCE_ROOT, TESTS_ROOT))
         if not in_roots or not change.path.endswith(".py"):
             found.append(f"outside_lane:{change.path}")
@@ -190,7 +249,7 @@ def lane_problems(files: Sequence[FileChange]) -> list[str]:
     if sum((f.added or 0) + (f.deleted or 0) for f in tests) > TEST_LINES_MAX:
         found.append("tests_too_large")
     for change in sources:
-        if change.new is None:
+        if change.new is None or presentation_operation(change):
             continue
         if _prompt_version_lines(change.old) != _prompt_version_lines(change.new):
             found.append(f"prompt_version:{change.path}")
@@ -394,7 +453,7 @@ def brake_problems(
 
 # -- The item -------------------------------------------------------------------------------
 
-#: Wording waits for Mark's yes (392); until then the lane never ships it.
+#: Weekly findings are not owner approvals. Only exact catalogue changes may add words.
 WORDING_KINDS: Final = frozenset({"app_words"})
 #: Two failed attempts on one item go to Craig (393.3).
 FAILURES_MAX: Final = 2
@@ -434,7 +493,10 @@ def item_problems(item_id: str, items: Sequence[Mapping[str, Any]], now: datetim
         found.append(f"lane:{item.get('lane')}")
     if item.get("state") != "building":
         found.append(f"state:{item.get('state')}")
-    if item.get("kind") in WORDING_KINDS or item.get("source") == "suggestion":
+    owner = str(item.get("fingerprint", "")).startswith("point:")
+    if owner and not (item.get("sourceRefs") or {}).get("ownerApproval"):
+        found.append("owner_required")
+    if item.get("kind") in WORDING_KINDS or (item.get("source") == "suggestion" and not owner):
         found.append("wording_waits_for_mark")
     if str(item.get("kind") or "").startswith("loop_"):
         # The lane's own alerts (a revert, a failed deploy) are Craig's, never its own work.
@@ -446,7 +508,13 @@ def item_problems(item_id: str, items: Sequence[Mapping[str, Any]], now: datetim
         if other is item or other.get("state") != "undone":
             continue
         closed = _utc(other.get("closedUtc"))
-        if other.get("fingerprint") == fingerprint and closed and now - closed < UNDONE_LOOKBACK:
+        same = other.get("fingerprint") == fingerprint
+        if owner and str(other.get("fingerprint", "")).startswith("point:"):
+            op = (item.get("sourceRefs") or {}).get("operation")
+            same = same or (
+                op is not None and op == (other.get("sourceRefs") or {}).get("operation")
+            )
+        if same and closed and now - closed < UNDONE_LOOKBACK:
             found.append("undone_before")
     return list(dict.fromkeys(found))
 
@@ -743,6 +811,9 @@ def cmd_preflight(args: argparse.Namespace) -> int:
     baseline = list(load_watchdog(repo).problems(args.base_url))
     log = git(repo, "log", args.base, "--since=8 days ago", "--format=%cI%x00%B%x1e")
     reasons = item_problems(args.item_id, items, now)
+    item = find_item(items, args.item_id)
+    if item is not None:
+        reasons.extend(approval_problems(item, read_changes(repo, args.base, args.head)))
     reasons.extend(
         brake_problems(
             now,

@@ -9,11 +9,15 @@ from fastapi.routing import APIRoute
 
 from src.auth import get_current_user, require_admin
 from src.main import app
-from src.routers import ops
+from src.routers import ops, suggestions
 
 #: Batch 390 (Decision #512): the loop's private feed is not a user route. Each of its
 #: routes is gated by its own machine token (read or write), and answers 404 while unset.
-MACHINE_TOKEN_GATES: set[Callable[..., Any]] = {ops.read_gate, ops.write_gate}
+MACHINE_TOKEN_GATES: set[Callable[..., Any]] = {
+    ops.read_gate,
+    ops.write_gate,
+    suggestions.task_gate,
+}
 
 PUBLIC_ROUTES = {
     ("GET", "/api/v1/health"),

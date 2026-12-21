@@ -121,8 +121,8 @@ async def test_pass_to_craig_uses_server_held_words_and_sends_once(
     assert "overnight reading at the floor is not below it" in first.content
     assert again.content == "Already passed to Craig this turn."
     alert.assert_called_once()
-    assert alert.call_args.kwargs["mark_words"] == "Why does one HRV night count so much?"
-    assert alert.call_args.kwargs["coach_summary"] == "Mark questions the weight of one HRV night."
+    assert "mark_words" not in alert.call_args.kwargs
+    assert "coach_summary" not in alert.call_args.kwargs
     assert alert.call_args.kwargs["kind"] == "coach_feedback"
     send.assert_awaited_once_with("Mark questions the weight of one HRV night.")
 
@@ -365,7 +365,7 @@ async def test_explicit_earlier_error_gets_one_server_pass_on(
     assert delivered.endswith("I've passed that correction to Craig.")
     assert again == delivered
     alert.assert_called_once()
-    assert alert.call_args.kwargs["mark_words"] == "Surely that lengthens the night?"
+    assert "mark_words" not in alert.call_args.kwargs
 
 
 @pytest.mark.asyncio

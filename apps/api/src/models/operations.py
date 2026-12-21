@@ -2,7 +2,16 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, String, text
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -134,3 +143,26 @@ class ImprovementItem(Base, UUIDPrimaryKeyMixin):
     #: Batch 393 (Decision #529): when its change went live, and when Mark was told of it.
     shipped_utc: Mapped[datetime | None] = mapped_column(DateTime(timezone=False), nullable=True)
     notified_utc: Mapped[datetime | None] = mapped_column(DateTime(timezone=False), nullable=True)
+
+
+class SuggestionRound(Base, UUIDPrimaryKeyMixin):
+    """Only the owner can answer. The general queue never owns this decision."""
+
+    __tablename__ = "suggestion_rounds"
+    __table_args__ = (
+        UniqueConstraint("user_id", "request_id", name="uq_suggestion_request"),
+        UniqueConstraint("item_id", "version", name="uq_suggestion_version"),
+        Index("ix_suggestion_dispatch", "status", "created_utc"),
+    )
+    item_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("improvement_items.id", ondelete="CASCADE")
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"))
+    request_id: Mapped[uuid.UUID] = mapped_column()
+    version: Mapped[int] = mapped_column()
+    status: Mapped[str] = mapped_column(String(24))
+    private: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    intent: Mapped[str | None] = mapped_column(String(40))
+    created_utc: Mapped[datetime] = mapped_column()
+    started_utc: Mapped[datetime | None] = mapped_column()
+    answered_utc: Mapped[datetime | None] = mapped_column()

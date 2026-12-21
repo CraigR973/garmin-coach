@@ -57,6 +57,7 @@ RLS_MIGRATION_FILES: tuple[str, ...] = (
     "036_symptom_follow_ups.py",
     "043_provider_tokens.py",
     "046_improvement_items.py",
+    "048_suggestion_rounds.py",
 )
 
 
