@@ -254,6 +254,10 @@ class Settings(BaseSettings):
     # so the feed stays off until Craig sets them with Batch 391.
     ops_feed_read_token: str = ""
     ops_feed_write_token: str = ""
+    suggestions_enabled: bool = False
+    suggestion_task_id: str = ""
+    suggestion_trigger_token: str = ""
+    suggestion_callback_token: str = ""
 
     # App
     frontend_origin: str = "http://localhost:5173"

@@ -24,6 +24,9 @@ production for six hours, and takes the fix back if production gets worse.
    cap.
 3. **Stay in the lane.** The workflow refuses anything else, and a refusal counts against
    the item (two and it goes to Craig):
+   - for a private request (a `point:` fingerprint), require `sourceRefs.ownerApproval`,
+     `sourceRefs.route` equal to `fix_alone`, and an approved operation as described below.
+     Never infer consent from the editable proposal or state. Never request the private text.
    - change only files under `apps/api/src/` and `apps/api/tests/`, and delete none;
    - at least one test file and one source file; at most four source files and 120
      changed source lines; at most 400 changed test lines;
@@ -34,7 +37,7 @@ production for six hours, and takes the fix back if production gets worse.
    - no change to a prompt or its version;
    - **no new words.** Add no string of two words or more outside a docstring: not a
      sentence Mark reads, not an error message, not a log message (use an existing one,
-     or a one-word code). Wording waits for Mark's yes (Batch 392).
+     or a one-word code). The only exception is the approved catalogue below.
 4. **Mark's words stay private.** The repository is public. His words, his figures and
    the coach's answers never go into code, a test, a commit or a branch name. Tests use
    invented values. The commit message names the fault in the app's own terms, and holds
@@ -56,14 +59,30 @@ production for six hours, and takes the fix back if production gets worse.
    `git log origin/main --since="7 days ago" --grep="^Loop-Item:" --format=%H`).
 2. **Choose one item.** It must be:
    - `lane: "fix_alone"`, in state `triaged`, `proposed` or `approved`;
-   - not kind `app_words`, not source `suggestion`, and not a kind starting `loop_`;
+   - exclude kind `app_words`, any `loop_` kind and all weekly suggestions. An owner request
+     may have source `suggestion` only with a `point:` fingerprint and the receipt in rule 3.
+     Take an owner request only from `approved` or a retry in `proposed`;
    - `proposal.failures` under 2;
    - not the same `fingerprint` as an item `undone` in the last 30 days.
+
+   For a private request use only its codes. Never include the receipt or a sample in Git.
+   `figure` and `caution` are a display calculation or visibility of an existing warning in
+   the named area. Reproduce the precise problem using synthetic inputs or escalate. Never
+   change advice, a coaching or health rule, a symptom floor or a prompt.
+
+   For `sleep_label` and `sleep_emphasis`, the only permitted source edit is the single
+   line of `apps/api/src/presentation.json`, shared with the web. Compare it with the
+   approved `sourceRefs.presentation` first. For `sleep_label`, replace only “Sleep score”
+   with “Garmin sleep score”. For `sleep_emphasis`, turn only emphasis from false to true.
+   Keep the final newline and formatting. Write a failing Python test for that exact
+   configuration value first. If it is already changed, does not fit or is uncertain,
+   escalate. No arbitrary wording or executable web changes. Skip the same operation
+   if undone within thirty days.
 
    Take the one seen most often (`occurrences`), then the oldest (`firstSeenUtc`).
 3. **Check it is real and fits the lane.** Read its `summary`, `detail`, `words` and
    `proposal`, then the code it names. If the fault is not real, or the fix needs a file
-   outside the lane, a migration, a prompt change or new words, move it to `escalated`
+   outside the lane, a migration, a prompt change or words outside the catalogue, move it to `escalated`
    (`PATCH /items/{id}` with `state` and a `proposal` saying why, in the app's own terms)
    and go back to step 2.
 4. **Take it.** Move it to `building` one step at a time, as the queue's rules require:

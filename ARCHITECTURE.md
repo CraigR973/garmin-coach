@@ -104,6 +104,31 @@ carries a figure, and the digest leaves such a line out (Batch 396, Decision #51
 `weekly-ops-digest` job (Sundays 19:00 London) emails Craig the week: findings by lane, alerts, Mark's points,
 unhealthy jobs, backups, the database against its limits and the intervals.icu countdown, or "all clear".
 
+**Suggestion rounds (Batch 392, Decision #530, local only pending release).** The device owner can
+read and answer the current proposal at More → For you → Suggestions. A separate API worker reserves
+up to three rounds per London day in Postgres. It calls Sonnet privately for the interpretation, then
+sends just the item ID to the API-only Pro task. The task can claim codes and submit a proposal once.
+An uncertain start waits for the callback and goes to Craig after twenty minutes. No automatic replay.
+
+```text
+New suggestion / coach pass-on / saved correction
+                         ↓
+                 Owner's private round
+                ↓                    ↑
+      Private draft + task           │ revision
+                ↓                    │
+      Proposal on phone ─────────────┘
+         ├─ Leave it → closed
+         └─ Yes to this version
+              ├─ Health, coaching, protected, unclear → Craig
+              └─ Eligible fix or exact display choice → ship lane
+```
+
+Only two comparison-table changes can add wording or change layout automatically. The trusted job
+checks the receipt and exact original display settings against one canonical edit to the shared
+presentation data, with tests. No executable web code. Technical corrections still face the normal
+gate. General ops writes cannot give consent. The weekly reviewer’s suggestions remain separate.
+
 **The ship lane and What's changed (Batch 393, Decision #529; first automatic fix verified 19 Dec and notification confirmed 20 Dec).** Safe fixes reach production without Craig, and
 no Claude run can merge. A second scheduled task (`docs/agent-commands/loop-fix.md`, 12:00 London) takes one
 `fix_alone` item, moves it to `building`, and pushes `claude/loop-<item>` holding one commit: a test that fails
@@ -1076,8 +1101,13 @@ query, index, or migration work.
   per finding from any source (alert, unhealthy job, written correction, pass-on, dispute; later the reviewer and
   Mark's suggestions), repeats folded by a fingerprint unique among open rows; codes-only `summary` and `detail`,
   private `words` wiped 90 days after closing (`improvement-items-retention`, 03:55 UTC). Read and filed through the
-  token-gated `/api/v1/ops` routes (14-day reach; 404 until the tokens are set; `docs/runbooks/ops-feed.md`). Migration `047` (Batch 393) adds `shipped_utc` (the first move to `shipped`, which puts it on Mark's What's
+  token-gated `/api/v1/ops` routes (14-day event and packet reach; 404 until the tokens are set; `docs/runbooks/ops-feed.md`). Migration `047` (Batch 393) adds `shipped_utc` (the first move to `shipped`, which puts it on Mark's What's
   changed page) and `notified_utc` (when he was told); a new proposal never lowers its `failures` count.
+- `suggestion_rounds` (migration `048`, Batch 392, Decision #530, awaiting release). One version
+  per item with owner, unique request key per owner, status, start and decision times, intent and
+  private JSON. RLS with no client policy. The existing retention job clears the private JSON of all
+  versions ninety days after closure. Only reference IDs, dates, classification and public settings
+  reach the ordinary queue. The 14-day limit applies to review events and packets, not queue listing.
 - `job_runs` (migration `027`, Batch 195): operator-only invocation evidence
   carrying the cadence window, start/finish, succeeded/skipped/degraded/failed
   status, stable reason and integer counters. It has RLS but no authenticated

@@ -180,7 +180,7 @@ def noticeable(item: ImprovementItem) -> bool:
 def what(item: ImprovementItem) -> str:
     if item.kind in WHAT_BY_KIND:
         return WHAT_BY_KIND[item.kind].format(surface=surface(item))
-    if item.source in ASKED:
+    if item.source in ASKED or item.fingerprint.startswith("point:"):
         return WHAT_YOU_RAISED.format(surface=surface(item))
     if item.source == SUGGESTED:
         return WHAT_SUGGESTED.format(surface=surface(item))
@@ -190,6 +190,8 @@ def what(item: ImprovementItem) -> str:
 
 def why(item: ImprovementItem, zone: ZoneInfo) -> str:
     template = WHY_BY_SOURCE.get(item.source, WHY_DEFAULT)
+    if item.source == SUGGESTED and item.fingerprint.startswith("point:"):
+        template = WHY_BY_SOURCE["correction"]
     return template.format(date=day_label(item.first_seen_utc, zone))
 
 

@@ -1,5 +1,6 @@
+import asyncio
 from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 import structlog
 from fastapi import FastAPI, Request, status
@@ -45,12 +46,14 @@ from src.routers import (
     reviews,
     sleep,
     strength_brief,
+    suggestions,
     trends,
     tts,
     walking_brief,
     workout_delivery,
 )
 from src.scheduler import create_scheduler
+from src.services import suggestion_dispatch
 from src.services.generation_requests import (
     GENERATION_IN_PROGRESS_DETAIL,
     GenerationRequestInProgress,
@@ -84,9 +87,16 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     if settings.scheduler_enabled:
         scheduler.start()
         log.info("scheduler started")
+    dispatcher = None
+    if settings.scheduler_enabled and suggestion_dispatch.configured():
+        dispatcher = asyncio.create_task(suggestion_dispatch.worker())
     try:
         yield
     finally:
+        if dispatcher:
+            dispatcher.cancel()
+            with suppress(asyncio.CancelledError):
+                await dispatcher
         if scheduler.running:
             scheduler.shutdown(wait=False)
             log.info("scheduler stopped")
@@ -163,6 +173,7 @@ app.include_router(disputes.router)
 app.include_router(trends.router)
 app.include_router(handover.router)
 app.include_router(changes.router)
+app.include_router(suggestions.router)
 app.include_router(tts.router)
 app.include_router(sleep.router)
 app.include_router(ftp_test.router)

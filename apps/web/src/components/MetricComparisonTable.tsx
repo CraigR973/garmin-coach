@@ -1,3 +1,4 @@
+import presentation from '../../../api/src/presentation.json';
 import { Check, Minus, TriangleAlert } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -391,7 +392,9 @@ export function MetricComparisonTable({
               return (
                 <tr key={row.key} className="border-t border-border">
                   <td className="px-2 py-2 text-text-primary sm:px-3">
-                    <div>{row.label}</div>
+                    <div className={row.key === 'sleep_score' && presentation.emphasis ? 'font-bold' : undefined}>
+                      {row.key === 'sleep_score' && row.label === 'Sleep score' ? presentation.sleepLabel : row.label}
+                    </div>
                     {row.baseline?.basis && (
                       <div className="mt-0.5 text-xs leading-snug text-text-muted">
                         {row.baseline.basis}

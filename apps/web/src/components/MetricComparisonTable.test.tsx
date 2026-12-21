@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import presentation from '../../../api/src/presentation.json';
 import {
   MetricComparisonTable,
   type AgeComparison,
@@ -83,6 +84,14 @@ function rowFor(label: string): HTMLElement {
 }
 
 describe('MetricComparisonTable', () => {
+  it('presents the selected sleep label without changing its score', () => {
+    render(<MetricComparisonTable rows={baselineRows} ageComparison={ageComparison} />);
+    const label = screen.getByText(presentation.sleepLabel);
+    expect(['Sleep score', 'Garmin sleep score']).toContain(presentation.sleepLabel);
+    expect(label.classList.contains('font-bold')).toBe(presentation.emphasis);
+    expect(within(rowFor(presentation.sleepLabel)).getByText('60')).toBeTruthy();
+  });
+
   it('renders an explicit status column beside metric and last-night (Batch 122)', () => {
     render(<MetricComparisonTable rows={baselineRows} ageComparison={ageComparison} />);
 
@@ -119,7 +128,7 @@ describe('MetricComparisonTable', () => {
   it('tints an out-of-band number amber and shows no age descriptor when there is no age frame', () => {
     render(<MetricComparisonTable rows={baselineRows} ageComparison={ageComparison} />);
 
-    const row = rowFor('Sleep score');
+    const row = rowFor(presentation.sleepLabel);
     const value = within(row).getByText('60');
     expect(value.className).toContain('text-warning-text'); // 60 sits below the 70–82 band
     expect(within(row).getByText('70–82')).toBeTruthy();
@@ -320,7 +329,7 @@ describe('MetricComparisonTable', () => {
     ];
     render(<MetricComparisonTable rows={stored} ageComparison={{ rows: [] }} />);
 
-    const sleep = rowFor('Sleep score');
+    const sleep = rowFor(presentation.sleepLabel);
     expect(within(sleep).getByText('69–82')).toBeTruthy();
     expect(within(sleep).queryByText(/68\.8|82\.3/)).toBeNull();
     // Measured from the printed edge, so he can check it: 69 − 66.
@@ -343,10 +352,10 @@ describe('MetricComparisonTable', () => {
       },
     ];
     const { unmount } = render(<MetricComparisonTable rows={at(69)} ageComparison={{ rows: [] }} />);
-    expect(within(rowFor('Sleep score')).getByText('in range')).toBeTruthy();
+    expect(within(rowFor(presentation.sleepLabel)).getByText('in range')).toBeTruthy();
     unmount();
     render(<MetricComparisonTable rows={at(68)} ageComparison={{ rows: [] }} />);
-    expect(within(rowFor('Sleep score')).getByText(/just below, still typical/)).toBeTruthy();
+    expect(within(rowFor(presentation.sleepLabel)).getByText(/just below, still typical/)).toBeTruthy();
   });
 
   it('judges a percentage share on the figures it prints (Batch 396)', () => {

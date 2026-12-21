@@ -78,7 +78,10 @@ mode: you change nothing.** Craig reads what you would have done in his Sunday d
    ```
 
    The same fingerprint again only adds an occurrence, so a re-run never duplicates.
-6. **Triage, shadow-style.** `GET /items?state=open` lists the open items (`state=all` adds
+6. **Triage, shadow-style.** Skip every item whose fingerprint begins with `point:`.
+   These are private owner threads. The app handles triage and approval. Their originating
+   turns and corrections may be absent from the feed. Never try to recover them.
+   `GET /items?state=open` lists the open items (`state=all` adds
    the closed ones; no other value is accepted). For each item you filed, and each open item
    in state `new` from any source, `PATCH /items/{id}` with `state: "triaged"`, a `lane` and a
    `proposal`:

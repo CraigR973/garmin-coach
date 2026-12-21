@@ -113,6 +113,7 @@ export function FeedbackControl({ analysisId, kind, feedback, className }: Feedb
     mutationFn: async (next: {
       rating: FeedbackRating;
       correctionText: string | null;
+      suggestionRequestId?: string;
       reasonTags: FeedbackReasonTag[];
     }) => {
       const payload = feedbackInputSchema.parse({
@@ -123,6 +124,9 @@ export function FeedbackControl({ analysisId, kind, feedback, className }: Feedb
       });
       await apiFetch(`/api/v1/analyses/${analysisId}/feedback`, {
         method: 'PUT',
+        headers: next.suggestionRequestId
+          ? { 'X-Suggestion-Request': next.suggestionRequestId }
+          : { 'X-Rating-Only': 'true' },
         body: JSON.stringify(payload),
       });
     },
@@ -170,7 +174,8 @@ export function FeedbackControl({ analysisId, kind, feedback, className }: Feedb
 
   function handleSaveCorrection() {
     if (rating === null) return;
-    mutation.mutate({ rating, correctionText: correction.trim() || null, reasonTags });
+    mutation.mutate({ rating, correctionText: correction.trim() || null, reasonTags,
+      suggestionRequestId: crypto.randomUUID() });
   }
 
   return (
