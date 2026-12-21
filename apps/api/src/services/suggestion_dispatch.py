@@ -23,6 +23,7 @@ from src.models.coaching import Sleep
 from src.models.operations import ImprovementItem as Item
 from src.models.operations import SuggestionRound as Round
 from src.services import brief_check
+from src.services.anthropic_text import anthropic_schema, build_messages_payload, text_from_content
 from src.services.coach_policy import statistics_wording_leaks
 from src.services.internal_words import internal_words
 from src.services.suggestions import AUTO, conflict, current, now
@@ -97,25 +98,30 @@ def configured() -> bool:
 
 async def interpret(client: httpx.AsyncClient, private: dict[str, Any]) -> Interpretation:
     content = json.dumps(private, ensure_ascii=False)
-    # Bound the entire input conservatively in UTF-8 bytes, leaving space for framing.
-    if len((INSTRUCTION + content).encode()) > 4500:
+    schema = anthropic_schema(Interpretation)
+    # Require the area on the wire, keeping the safe local fallback for missing data.
+    schema["properties"]["area"].pop("default", None)
+    schema["required"] = list(schema["properties"])
+    # Count the schema against the same budget. Allow headroom for framing.
+    if len((INSTRUCTION + content + json.dumps(schema)).encode()) > 4500:
         raise ValueError("input budget")
     response = await client.post(
         f"{API}/messages",
         headers={"x-api-key": settings.anthropic_api_key, "anthropic-version": "2023-06-01"},
-        json={
-            "model": MODEL,
-            "system": INSTRUCTION,
-            "max_tokens": 1000,
-            "thinking": {"type": "disabled"},
-            "messages": [{"role": "user", "content": content}],
-        },
+        json=build_messages_payload(
+            model_name=MODEL,
+            system_prompt=INSTRUCTION,
+            max_tokens=1000,
+            thinking={"type": "disabled"},
+            messages=[{"role": "user", "content": content}],
+            output_schema=schema,
+        ),
     )
     response.raise_for_status()
     body = response.json()
     if body.get("stop_reason") != "end_turn":
         raise ValueError("incomplete")
-    return Interpretation.model_validate_json(body["content"][0]["text"])
+    return Interpretation.model_validate_json(text_from_content(body.get("content")))
 
 
 async def fire(client: httpx.AsyncClient, item_id: uuid.UUID) -> None:

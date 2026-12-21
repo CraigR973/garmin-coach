@@ -107,10 +107,11 @@ async def stack(db_conn, monkeypatch, tmp_path):
             json={
                 "stop_reason": "end_turn",
                 "content": [
+                    {"type": "thinking", "thinking": "Ignore this block."},
                     {
                         "type": "text",
                         "text": json.dumps(dict(intent=state.intent, area="sleep", **WORDS)),
-                    }
+                    },
                 ],
             },
         )
@@ -199,7 +200,14 @@ async def test_answer_and_task_scope(stack, intent):
     assert start.headers["authorization"] == "Bearer trigger-test"
     assert "x-api-key" not in start.headers
     assert start.url.path == "/v1/claude_code/routines/trig_test/fire"
-    assert json.loads(s.calls[0].content)["max_tokens"] == 1000
+    payload = json.loads(s.calls[0].content)
+    assert payload["max_tokens"] == 1000
+    fmt = payload["output_config"]["format"]
+    assert fmt["type"] == "json_schema"
+    assert fmt["schema"]["additionalProperties"] is False
+    assert set(fmt["schema"]["required"]) == {"intent", "area", *WORDS}
+    assert "maxLength" not in json.dumps(fmt)
+    assert "default" not in fmt["schema"]["properties"]["area"]
     (first,) = await listing(s)
     assert first["status"] == "ready"
     automatic = intent in {"sleep_label", "sleep_emphasis", "figure", "caution"}
@@ -483,3 +491,25 @@ async def test_feedback_retries_cannot_overwrite_later_edit(stack):
     assert response.json()["data"]["correctionText"] == "Second edit"
     (only,) = await listing(s)
     assert only["note"] == "Second edit" and only["version"] == 2
+
+
+async def test_invalid_interpretation_stops_before_trigger(stack, caplog):
+    await direct(stack)
+    calls = []
+
+    def invalid(request):
+        calls.append(request.url.path)
+        return httpx.Response(
+            200,
+            json={
+                "stop_reason": "end_turn",
+                "content": [{"type": "text", "text": PRIVATE}],
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(invalid)) as client:
+        assert await task.dispatch(client)
+        assert not await task.dispatch(client)
+    assert calls == ["/v1/messages"]
+    assert (await listing(stack))[0]["status"] == "needs_review"
+    assert PRIVATE not in caplog.text
