@@ -20,9 +20,9 @@ Use the setup below only as a configuration reference. Never start a test or rer
 - Compare the scheduled task history, session tool calls and HTTP results against
   stored events. A scheduler success can conceal denied writes. Do not copy private
   tool output or session text into a report. Check for notifications separately.
-- Decision 531 is local pending release. After release, check the one daily-review
-  row in job_runs for the London date. Inspect expected and actual counts, pending
-  triage and skips. Before release, no receipt is expected. Degraded means at least
+- From 22 Dec 2026 (Decision 531), check the one daily-review row in job_runs
+  for the London date. Inspect expected and actual counts, pending
+  triage and skips. Ignore missing reports before 22 Dec. Degraded means at least
   one check failed. Missing means no accepted report, including a possible permission
   block. Never manufacture a receipt to fill a gap.
 - On Sunday check the digest job's sent and parts counts against the actual emails.

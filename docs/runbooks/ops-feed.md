@@ -6,8 +6,8 @@ configured separately. Decision 513 uses the same value for both because Claude
 injects one secret for this host. There is no role separation between those gates
 in production. The proposal task has a different credential.
 
-Decision 531 below is local pending release. Deploy the instructions and API together,
-away from a scheduled review. The old free-text filing contract will return 422.
+Decision 531 shipped on 22 Dec in PR #487. Keep the instructions and API together
+when deploying or reverting. The old free-text filing contract returns 422.
 
 | Route | Token | Returns |
 |---|---|---|
