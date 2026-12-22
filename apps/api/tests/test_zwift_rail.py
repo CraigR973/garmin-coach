@@ -440,6 +440,9 @@ def job(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     def alert(_logger: Any, event: str, *, kind: str, **fields: Any) -> None:
         state["alerts"].append((event, kind, fields))
 
+    # The active fixture is healthy on 7 Oct. A live clock puts it inside the
+    # 14-day reminder window from 22 Dec and changes the meaning of the test.
+    monkeypatch.setattr(scheduler, "datetime", MagicMock(now=MagicMock(return_value=NOW)))
     monkeypatch.setattr(settings, "intervals_api_key", "test-key")
     monkeypatch.setattr(settings, "intervals_athlete_id", "i0")
     monkeypatch.setattr(scheduler, "AsyncSessionLocal", session_local)

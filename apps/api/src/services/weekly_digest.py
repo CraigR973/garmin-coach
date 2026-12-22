@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.operations import ImprovementItem, JobRun
 from src.services import daily_review, deployed_ci, operator_email
+from src.services.backup_proof import REPOSITORY
 from src.services.improvement_items import STATES
 from src.services.job_ledger_freshness import MAX_AGE
 
@@ -409,7 +410,7 @@ def compose(data: DigestData) -> tuple[str, str]:
     for incident in data.ci.incidents:
         lines.append(
             f"- {incident.sha[:12]} reached {', '.join(incident.hosts)}. Failed CI: "
-            f"https://github.com/{deployed_ci.REPOSITORY}/actions/runs/{incident.run}/attempts/{incident.attempt}"
+            f"https://github.com/{REPOSITORY}/actions/runs/{incident.run}/attempts/{incident.attempt}"
         )
     if data.ci.incomplete:
         lines.append(
