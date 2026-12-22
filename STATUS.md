@@ -6,6 +6,10 @@
 
 ## Now
 
+**22 Dec — Daily self-review assessed, Batch 391 remains open.** [Evidence and outstanding checks](docs/reviews/daily-review-2026-12-22.md). All 23 nights ran. Seven could not file (1–7 Dec), including the two faults previously recorded as missed. From 8–21 Dec all 14 filed. Of 24 sampled faults, 20 held, two were false positives and two remain unclear. Both sampled suggestion premises held. Craig confirmed all three Sunday receipts and that he told Mark. Keep the 9 Dec go for 393 and 392 settled.
+
+**Next** — Address reviewer privacy and incomplete reporting first. Reconcile blocked findings, verify coverage and digest scope, and isolate both Pro meters around natural runs. Stay on Pro recommended. No forced runs or paid probes. Leave the existing first-suggestion monitor alone, 338 private, 407 on hold and 394 for later.
+
 **21 Dec — Suggestions shipped in [PR #485](https://github.com/CraigR973/garmin-coach/pull/485) at 23:42 London (`49d928d4`, Decision #530). Mark’s first real suggestion is still pending.** More → For you → Suggestions. Direct entry, coach pass-ons and saved written corrections now lead to a private proposal. Craig approved the words, separate task, test and conditional release. [Scope and proof](docs/drafts/2026-12-21-batch-392-suggestions.md).
 
 - Both CI waves passed. Railway and Vercel served the merge with healthy database checks and the suggestion controls. Migration 048 has RLS, no client policy and two uniqueness guards. The worker polled an empty queue. The proposal credential was refused by both general queue and device routes. The separate API-only task is enabled with no connector, repository or clock.
@@ -3098,6 +3102,8 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 ---
 
 ## Log
+
+- **22 Dec — Daily review assessment (391).** Matched scheduled sessions, production records and current code. 72 nightly entries and three confirmed digests. Privacy, coverage, digest completeness and per-run allowance evidence remain open. 92 focused tests passed. No release. [Assessment](docs/reviews/daily-review-2026-12-22.md).
 
 - **21 Dec — Suggestions shipped (392, PR #485, `49d928d4`).** 5,226 local tests and both CI waves passed. One real synthetic Pro session returned the correct proposal. Both hosts, migration, polling and access checked. No live test item. First genuine acceptance is still open.
 
