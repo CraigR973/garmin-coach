@@ -10,7 +10,7 @@
 
 **Safeguards live in [PR #487](https://github.com/CraigR973/garmin-coach/pull/487)** (`212f9a08`, 22 Dec). Both CI waves passed. Railway and Vercel served the merge. Read-only checks verified feed validation and the report route. The instructions prohibit notifications. No task was started or rerun. The shared token cannot enforce per-task privileges.
 
-**22 Dec follow-up** — The first natural report matched the feed. The session narrated progress and reported 1,500 seconds against 150 seconds of HTTP activity. The observer missed the start. Decision 532 adds a silent completion format, server timing and a Sunday check that recovered the 12 Dec CI failure on both hosts.
+**22 Dec follow-up live in [PR #489](https://github.com/CraigR973/garmin-coach/pull/489)** (`d0a686fc`) — The first natural report matched the feed. The session narrated progress and reported 1,500 seconds against 150 seconds of HTTP activity. The observer missed the start. Decision 532 adds a silent completion format, server timing and a Sunday check that recovered the 12 Dec CI failure on both hosts.
 
 **Next** — Observe the 23 Dec review from 21:10 London. Compare both Pro meters, HTTP timings, session output and report. Verify the 27 Dec digest and later pattern pass separately. Pre-release dates on 20 and 21 Dec will have no report. Isolate both Pro meters around natural runs. No task starts, forced runs or paid probes. Leave the existing first-suggestion monitor alone. Keep 338 private, 407 on hold and 394 for later.
 
@@ -3106,6 +3106,8 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 ---
 
 ## Log
+
+- **22 Dec — Released the CI evidence check and reviewer timing changes (391, [PR #489](https://github.com/CraigR973/garmin-coach/pull/489)).** Craig approved both dependency updates. All 5,279 local tests and both CI waves passed. Both production routes served the merge. Railway rendered the 12 Dec failure against both hosts and a clean comparison week from real GitHub histories. Natural acceptance remains open.
 
 - **22 Dec — Daily review follow-up (391, Decision 532).** Craig approved the exact-commit CI check, tighter session output and another natural allowance measurement. The first receipt matched. Timing, privacy and allowance still need independent observation. No task starts.
 

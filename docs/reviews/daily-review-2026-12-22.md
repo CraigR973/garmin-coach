@@ -94,3 +94,30 @@ failed after Railway and Vercel recorded success for the same full commit.
 The seven days to 22 Dec at 22:30 UTC had eight attempts and no matching failures.
 These were historical lookups. No email was sent. Verify the real 27 Dec digest
 and its receipt separately from the later Sunday pattern review.
+
+## Release of the follow-up
+
+[PR #489](https://github.com/CraigR973/garmin-coach/pull/489) shipped at `d0a686fc`.
+Craig approved updating es-toolkit to 1.53.1 and postcss-selector-parser to 6.1.6
+after the dependency audit blocked both CI waves. No advisory exception was added.
+The delivery test now uses the date of its fixture. The real reminder threshold
+is unchanged. The HTTP test resolves its route before replacing the clock.
+
+All 4,479 API tests passed against disposable Postgres. All 735 web tests and
+65 shared tests passed. A local check-in test initially timed out while other
+suites were running. The full repeat used the original timeout and assertions.
+The frozen install, audit, API checks, web build and lint passed. There were nine
+web lint warnings. The overnight chart rendered with synthetic data at 360 px.
+[Push CI](https://github.com/CraigR973/garmin-coach/actions/runs/51194075072) and
+[PR CI](https://github.com/CraigR973/garmin-coach/actions/runs/51194086585)
+each passed all seven applicable checks at `a1d86553`.
+
+Railway and the Vercel proxy served the merged commit with healthy database
+checks. Private routes rejected unauthenticated reads. The web entry and login
+routes loaded. Railway rendered the 12 Dec failure against both hosts and a clean comparison week from real GitHub histories. No digest was sent by this verification.
+
+Keep 391.3–391.6 open. Check the 23 Dec session, silent output and actual
+coverage against the feed. Compare the account meters before and after the
+review, separating other usage and promotion effects. On 27 Dec check the
+digest's CI counters, content and receipt of every part. Verify the subsequent
+Sunday pattern review separately. The reviewer was neither started nor rerun.
