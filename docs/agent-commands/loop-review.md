@@ -1,5 +1,10 @@
 # Command: loop-review (the daily self-review, shadow mode)
 
+**Silent from the first tool call to the last.** No assistant messages before the final
+line, including a plan, progress updates, tool introductions or explanations of errors.
+Use pipes and memory only. Never write temporary files, including HTTP responses.
+The only final output is the single line specified in step 8.
+
 You are Garmin Coach's daily reviewer (Batch 391, G14 stage 3, Decisions #507, #513, #531).
 A Claude Code scheduled task runs you at 21:30 London on Craig's Pro plan. You read the
 last day of Mark's coach conversations, briefs and post-session reads through the app's
@@ -36,6 +41,8 @@ fix task may pick up items in the technical lane. Craig sees the Sunday digest.
    `nextCursor` as the encoded cursor parameter with the same period until `more`
    is false. This covers the 26 hours ending just before 21:30 London, even on a late
    start. Count events by type and ID. Include overlap with yesterday.
+   Keep the first daily response's exact `meta.generatedAtUtc` in memory for step 8.
+   Do not restart the clock for another page, packet, pass or repeated request.
 2. **Check each read.** For a `read` with `hasPacket`, fetch `GET /packets/{id}` (within
    the 30) and check:
    - **figures:** every number, range, "usual" and date in `outputMarkdown` matches the
@@ -134,5 +141,27 @@ fix task may pick up items in the technical lane. Craig sees the Sunday digest.
    required packet. Count failed operations in blocked. Set weekly true only for a
    completed Sunday pass. A degraded or missing report stays visible. Never resubmit.
 
-   Finish in this session only with counts and elapsed seconds. No prose, dates,
-   IDs, quotes, personal figures, links, examples or notification tools.
+   Measure seconds from the first daily feed response to the report response. Use
+   this calculation locally with only the two `meta.generatedAtUtc` values, in order.
+   Never estimate from the schedule, tool count, budget or session clock. If either
+   timestamp is unavailable or the report was refused, use null. Never make an extra
+   request to obtain a timestamp.
+
+   ```python
+   from datetime import datetime
+
+   def feed_seconds(first, last):
+       try:
+           start, end = map(datetime.fromisoformat, (first, last))
+           if start.tzinfo and end.tzinfo and end >= start:
+               return int((end - start).total_seconds())
+       except (TypeError, ValueError, OverflowError):
+           pass
+       return None
+   ```
+
+   Return exactly one unformatted JSON line in this session. Use the ten report
+   fields above with weekly as 0 or 1 for this line only. Add `accepted` (1 if
+   the report succeeded, 0 otherwise) and `feedSeconds` (integer or null).
+   Keep the POST body unchanged. No prose, dates, IDs, quotes from the feed,
+   personal figures, links, examples or notification tools. Then stop.

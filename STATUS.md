@@ -6,11 +6,13 @@
 
 ## Now
 
-**22 Dec — Daily self-review remains open (391, Decision 531).** [Evidence and remaining checks](docs/reviews/daily-review-2026-12-22.md). Craig confirmed the three Sunday receipts and personal notice. He chose Pro and authorised the privacy opt-out, verified after reload. The 9 Dec go stands. The reviewer ran 23 nights, with seven blocked from filing. Of 24 sampled faults, 20 held, two were false positives and two remain unclear.
+**22 Dec — Daily self-review remains open (391, Decisions 531 and 532).** [Evidence and remaining checks](docs/reviews/daily-review-2026-12-22.md). Craig confirmed the three Sunday receipts and personal notice. He chose Pro and authorised the privacy opt-out, verified after reload. The 9 Dec go stands. Through 21 Dec the reviewer ran 23 nights, with seven blocked from filing. Of 24 sampled faults, 20 held, two were false positives and two remain unclear.
 
-**Safeguards live in [PR #487](https://github.com/CraigR973/garmin-coach/pull/487)** (`212f9a08`, 22 Dec). Both CI waves passed. Railway and Vercel served the merge. Read-only checks verified feed validation and the report route. The instructions prohibit notifications. No task was started or rerun. Deployed red CI is explicitly unverified. The shared token cannot enforce per-task privileges.
+**Safeguards live in [PR #487](https://github.com/CraigR973/garmin-coach/pull/487)** (`212f9a08`, 22 Dec). Both CI waves passed. Railway and Vercel served the merge. Read-only checks verified feed validation and the report route. The instructions prohibit notifications. No task was started or rerun. The shared token cannot enforce per-task privileges.
 
-**Next** — Check the next natural review after 21:30 London against the feed and count report. Verify the 27 Dec digest and later pattern pass separately. Pre-release dates on 20 and 21 Dec will have no report. Isolate both Pro meters around natural runs. No task starts, forced runs or paid probes. Leave the existing first-suggestion monitor alone. Keep 338 private, 407 on hold and 394 for later.
+**22 Dec follow-up** — The first natural report matched the feed. The session narrated progress and reported 1,500 seconds against 150 seconds of HTTP activity. The observer missed the start. Decision 532 adds a silent completion format, server timing and a Sunday check that recovered the 12 Dec CI failure on both hosts.
+
+**Next** — Observe the 23 Dec review from 21:10 London. Compare both Pro meters, HTTP timings, session output and report. Verify the 27 Dec digest and later pattern pass separately. Pre-release dates on 20 and 21 Dec will have no report. Isolate both Pro meters around natural runs. No task starts, forced runs or paid probes. Leave the existing first-suggestion monitor alone. Keep 338 private, 407 on hold and 394 for later.
 
 **21 Dec — Suggestions shipped in [PR #485](https://github.com/CraigR973/garmin-coach/pull/485) at 23:42 London (`49d928d4`, Decision #530). Mark’s first real suggestion is still pending.** More → For you → Suggestions. Direct entry, coach pass-ons and saved written corrections now lead to a private proposal. Craig approved the words, separate task, test and conditional release. [Scope and proof](docs/drafts/2026-12-21-batch-392-suggestions.md).
 
@@ -3104,6 +3106,8 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 ---
 
 ## Log
+
+- **22 Dec — Daily review follow-up (391, Decision 532).** Craig approved the exact-commit CI check, tighter session output and another natural allowance measurement. The first receipt matched. Timing, privacy and allowance still need independent observation. No task starts.
 
 - **22 Dec — Released the daily review safeguards (391, [PR #487](https://github.com/CraigR973/garmin-coach/pull/487)).** All 5,255 local tests and both CI waves passed. Both production paths served the merge. Read-only replay included all 8, 16 and 34 findings from three historical Sundays. The next natural run, revised Sunday delivery, evidence of failed CI reaching production and separate allowance readings remain open.
 

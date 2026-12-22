@@ -68,6 +68,7 @@ from src.models.notification import ActionType, ActorType, AuditLog
 from src.models.operations import JobRun
 from src.models.profile import Profile
 from src.services import (
+    deployed_ci,
     garmin_tokens,
     improvement_items,
     operator_email,
@@ -651,6 +652,7 @@ async def run_weekly_ops_digest() -> JobResult:
         return JobResult.skipped("email_route_unset")
     async with AsyncSessionLocal() as session:
         data = await weekly_digest.collect(session)
+    data.ci = await deployed_ci.check(data.week_start, data.week_end)
     parts = weekly_digest.messages(data)
     for sent, (subject, body) in enumerate(parts):
         if not await operator_email.send(subject, body):
@@ -658,6 +660,9 @@ async def run_weekly_ops_digest() -> JobResult:
     return JobResult.succeeded(
         sent=len(parts),
         parts=len(parts),
+        ci_checked=data.ci.checked,
+        ci_failed_deployments=len(data.ci.incidents),
+        ci_incomplete=int(data.ci.incomplete),
         findings=len(data.findings),
         unhealthy_jobs=len(data.unhealthy),
         changes=len(data.changes),

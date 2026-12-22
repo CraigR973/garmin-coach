@@ -24,7 +24,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.operations import ImprovementItem, JobRun
-from src.services import daily_review, operator_email
+from src.services import daily_review, deployed_ci, operator_email
+from src.services.backup_proof import REPOSITORY
 from src.services.improvement_items import STATES
 from src.services.job_ledger_freshness import MAX_AGE
 
@@ -58,6 +59,7 @@ class DigestData:
     #: Batch 393: the week's shipped changes (What's changed), loop-made or by hand.
     changes: list[dict[str, Any]] = field(default_factory=list)
     latest: dict[str, JobRun] = field(default_factory=dict)
+    ci: deployed_ci.Evidence = field(default_factory=deployed_ci.Evidence)
 
 
 async def collect(session: AsyncSession, *, now: datetime | None = None) -> DigestData:
@@ -402,9 +404,23 @@ def compose(data: DigestData) -> tuple[str, str]:
 
     lines += [
         "",
-        "Not covered yet: red CI runs that deployed.",
-        f"Job report: {JOB_REPORT_URL}",
+        "FAILED CI IN PRODUCTION",
+        f"- Main CI attempts checked this week: {data.ci.checked}.",
     ]
+    for incident in data.ci.incidents:
+        lines.append(
+            f"- {incident.sha[:12]} reached {', '.join(incident.hosts)}. Failed CI: "
+            f"https://github.com/{REPOSITORY}/actions/runs/{incident.run}/attempts/{incident.attempt}"
+        )
+    if data.ci.incomplete:
+        lines.append(
+            "- Incomplete GitHub evidence. Check main CI and production deployment histories."
+        )
+    elif not data.ci.incidents:
+        lines.append("- No failed main CI deployments found.")
+    if data.ci.incomplete or data.ci.incidents:
+        attention.append("production CI")
+    lines += ["", f"Job report: {JOB_REPORT_URL}"]
     if attention:
         subject = f"[Garmin Coach] Weekly digest: {len(attention)} things to look at"
     else:

@@ -20,6 +20,10 @@ Use the setup below only as a configuration reference. Never start a test or rer
 - Compare the scheduled task history, session tool calls and HTTP results against
   stored events. A scheduler success can conceal denied writes. Do not copy private
   tool output or session text into a report. Check for notifications separately.
+  Under Decision 532 also check for any progress message, temporary file or final
+  prose. Compare feedSeconds in the single final line with the first daily feed
+  response through report acceptance. HTTP logs approximate these server times.
+  Record total task duration separately when available. A null duration is unknown.
 - From 22 Dec 2026 (Decision 531), check the one daily-review row in job_runs
   for the London date. Inspect expected and actual counts, pending
   triage and skips. Ignore missing reports before 22 Dec. Degraded means at least
@@ -27,8 +31,30 @@ Use the setup below only as a configuration reference. Never start a test or rer
   block. Never manufacture a receipt to fill a gap.
 - On Sunday check the digest job's sent and parts counts against the actual emails.
   Verify the numbered parts, safe action labels, jobs, nightly backup, daily proof
-  check and age of the weekly restore proof. The deployed red CI check remains open.
+  check and age of the weekly restore proof. Verify ci_checked, ci_failed_deployments
+  (failed attempts with a proven host) and ci_incomplete against the CI section.
   An accepted send cannot prove receipt.
+
+## Verifying failed CI in production
+
+Use the same seven London days as the digest. Read the repository's main CI pushes
+and dispatches, including earlier attempts. The check searches runs created from
+31 days before the week to its end to cover reruns and boundary crossings. It
+reports a failed attempt when the later of its completion and a successful
+production deployment of that exact commit falls in the week. A fresh deployment
+can bring an earlier failure back into scope. A rollback to a commit whose runs
+predate that search needs a separate manual history check.
+
+For [12 Dec](https://github.com/CraigR973/garmin-coach/actions/runs/48969461468),
+inspect both GitHub deployment histories on `3c14310024ac`. Railway succeeded at
+11:35:54 UTC and became inactive at 11:40:44. Vercel succeeded at 11:36:39.
+CI failed at 11:41:53. A green retry or a newer live commit cannot erase that.
+These records establish deployment, not the duration of service or impact on Mark.
+
+An incomplete check needs inspection of the failed runs and the missing host or
+status history. Include both providers even if one succeeded. Check bot IDs and
+environments after a provider rename. A timeout, inaccessible history or cancelled
+run must not produce an all-clear. Never send a test digest to verify the check.
 
 ## Setting it up (Craig's steps)
 
