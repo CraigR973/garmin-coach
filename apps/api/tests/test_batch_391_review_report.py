@@ -266,12 +266,13 @@ async def test_long_digest_keeps_all_findings_and_reports_partial_delivery(
     assert len(parts) > 2 and all(len(part) <= 5000 for _, part in parts)
     assert all(title.endswith(f"({i}/{len(parts)})") for i, (title, _) in enumerate(parts, 1))
     assert "hive-poll: 600 runs" in body and "Daily proof check" in body
-    assert "Not covered yet: red CI runs that deployed" in body
+    assert "No failed main CI deployments found." in body
     monkeypatch.setattr(_FakeSession, "commit", AsyncMock(), raising=False)
     monkeypatch.setattr(scheduler, "AsyncSessionLocal", _FakeSession)
     monkeypatch.setattr(scheduler.whats_changed, "weekly_push", AsyncMock(return_value=0))
     monkeypatch.setattr(weekly_digest, "collect", AsyncMock(return_value=data))
     monkeypatch.setattr(scheduler.operator_email, "route_ready", lambda: True)
+    monkeypatch.setattr(scheduler.deployed_ci, "check", AsyncMock(return_value=data.ci))
     send = AsyncMock(side_effect=[True, False])
     monkeypatch.setattr(scheduler.operator_email, "send", send)
     result = await scheduler.run_weekly_ops_digest()
@@ -307,7 +308,6 @@ async def test_scheduled_feed_and_report_over_http(
             yield session
 
     monkeypatch.setitem(app.dependency_overrides, get_db, override)
-    monkeypatch.setattr(ops, "datetime", Clock)
     monkeypatch.setattr(items, "_now", lambda: Clock.now().replace(tzinfo=None))
     monkeypatch.setattr(settings, "ops_feed_read_token", READ)
     monkeypatch.setattr(settings, "ops_feed_write_token", WRITE)
@@ -327,6 +327,10 @@ async def test_scheduled_feed_and_report_over_http(
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test/api/v1/ops/"
     ) as http:
+        # FastAPI resolves the postponed since: datetime annotation lazily. Build the
+        # route with the real type even when this is the first HTTP test in the suite.
+        assert (await http.get("review-feed")).status_code == 401
+        monkeypatch.setattr(ops, "datetime", Clock)
         for period in ("daily", "weekly"):
             response = await http.get("review-feed", headers=read, params={"period": period})
             assert response.status_code == 200

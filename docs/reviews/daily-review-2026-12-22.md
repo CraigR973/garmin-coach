@@ -63,3 +63,34 @@ The current task, provider checks, personal notice and plan choice are evidenced
 ## Local verification
 
 All 5,255 local tests passed. The API suite passed 4,455 tests against a disposable Postgres 17 cluster, including both restore tests after adding the missing PostgreSQL client tools to the test path. The web and shared suites passed 735 and 65 tests respectively on Node 24. The production web build, lint, formatting and typing passed. There were 92 API warnings, including two unawaited mocks in notification tests, and nine web lint warnings. No web interface changed. The feed uses selected columns and a database-side packet check for bulk reads. No paid tests or live sends.
+
+## First natural report after PR #487
+
+The 22 Dec session started in the 21:32 minute and finished at 21:35:01 London.
+The 19 HTTP calls covered two feed reads, nine packet reads for three distinct
+packets, one queue listing, three filings, three triages and one successful report.
+The feed and job counts matched for three reads, three packets, 14 chat turns
+including seven answers, three check-ins and zero ratings. No pending triage,
+skips or blocks. These counts cannot establish the quality of each check.
+
+No notification or external change was seen. Three progress messages, explanatory
+final prose and a temporary response file breached the session rules. The reported
+1,500 seconds was inconsistent with 150 seconds between the first feed and report
+HTTP records. Decision 532 now specifies the server timestamps and a single line.
+Actual compliance needs another natural session.
+
+The observer woke at 21:32:12. The first reading at 21:33:45 was already during
+the review, with 5% session and 17% weekly usage. At 21:38:34 the readings were
+6% and 17%. Concurrent interactive sessions and the temporary promotion prevent
+attribution. The noon fix and previous evening's proposal were outside that
+interval. No manual run was used. Repeat with an earlier observer on 23 Dec.
+
+## Failed deployments
+
+A read-only replay using the existing GitHub access for the seven days to
+13 Dec at 19:00 UTC found 15 main CI attempts and one failure deployed to both
+hosts. [The 12 Dec dispatch](https://github.com/CraigR973/garmin-coach/actions/runs/48969461468)
+failed after Railway and Vercel recorded success for the same full commit.
+The seven days to 22 Dec at 22:30 UTC had eight attempts and no matching failures.
+These were historical lookups. No email was sent. Verify the real 27 Dec digest
+and its receipt separately from the later Sunday pattern review.

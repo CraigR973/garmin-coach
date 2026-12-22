@@ -40,6 +40,7 @@ def _run(job: str, status: str = "succeeded", **counters: int) -> JobRun:
 
 def _healthy() -> DigestData:
     data = DigestData(week_start=NOW - timedelta(days=7), week_end=NOW)
+    data.ci = weekly_digest.deployed_ci.Evidence(checked=3, incomplete=False)
     data.runs = Counter(dict.fromkeys(weekly_digest.EXPECTED_JOBS, 1))
     data.runs.update({"hive-poll": 599, "backup": 6})
     data.latest = {
@@ -72,7 +73,7 @@ def test_a_quiet_week_is_all_clear() -> None:
         "- Storage: 215 MB of 500 MB.",
         "- Egress this month: 1.64 GB of 5 GB.",
         "- Mark last signed in to intervals.icu 30 days ago; its free account pauses in 60 days",
-        "Not covered yet: red CI runs that deployed.",
+        "No failed main CI deployments found.",
     ):
         assert line in body, line
 
@@ -159,9 +160,14 @@ async def test_the_job_sends_the_composed_digest(
     monkeypatch.setattr(settings, "alert_email_relay_secret", "s")
     monkeypatch.setattr(scheduler, "AsyncSessionLocal", _FakeSession)
     monkeypatch.setattr(weekly_digest, "collect", AsyncMock(return_value=_healthy()))
+    check = AsyncMock(return_value=_healthy().ci)
+    monkeypatch.setattr(scheduler.deployed_ci, "check", check)
     send = AsyncMock(return_value=sent)
     monkeypatch.setattr(scheduler.operator_email, "send", send)
     result = await scheduler.run_weekly_ops_digest()
+    check.assert_awaited_once_with(NOW - timedelta(days=7), NOW)
+    if sent:
+        assert result.counters["ci_checked"] == 3 and result.counters["ci_incomplete"] == 0
     assert result.status.value == status
     subject, body = send.await_args.args
     assert subject == "[Garmin Coach] Weekly digest: all clear" and "BACKUPS" in body

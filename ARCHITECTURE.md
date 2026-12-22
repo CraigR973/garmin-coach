@@ -95,7 +95,7 @@ pass_to_craig ─► operator_email.send_pass_on (awaited) ─► sent? ─► c
 UptimeRobot (every 5 min) ─► /api/v1/health/jobs ─► "status":"ok" missing ─► Craig
 ```
 
-**The daily self-review (Batch 391, Decisions #513, #516 and #531).** At 21:30 London
+**The daily self-review (Batch 391, Decisions #513, #516, #531 and #532).** At 21:30 London
 a Claude Code task on Craig's Pro plan follows `docs/agent-commands/loop-review.md`.
 It reads 26 hours of eligible events through the shared ops host secret and checks
 seven days of patterns on Sundays. Only the separate fix lane can take a technical
@@ -107,12 +107,17 @@ Decision #531 shipped on 22 Dec in PR #487 using the existing tables.
 private feed → reviewer → fixed labels + private evidence → improvement_items
                      └─→ counts compared with feed and filings → job_runs
 Sunday 19:00 London ← safe findings and actions, coverage and job checks
+                    ← main CI attempts + production statuses for the same SHA
 ```
 
 The API validates event references. Only words.loop accepts new review prose.
 A daily report can fail, or be absent. Matching counts cannot demonstrate the quality
 of the review. The Sunday digest includes backup and restore checks, database limits
-and the intervals.icu countdown. It explicitly leaves deployed red CI unverified.
+and the intervals.icu countdown. After the database session closes it checks failed
+main CI attempts against Railway and Vercel deployment histories on GitHub using
+the existing backup proof access. Incomplete evidence suppresses an all-clear.
+The reviewer measures first feed to report using server timestamps. The scheduled
+session history remains the independent check on its output and elapsed time.
 
 **Suggestion rounds (Batch 392, Decision #530, shipped 21 Dec in PR #485).** The device owner can
 read and answer the current proposal at More → For you → Suggestions. A separate API worker reserves
