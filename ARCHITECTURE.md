@@ -99,9 +99,9 @@ UptimeRobot (every 5 min) ─► /api/v1/health/jobs ─► "status":"ok" missin
 a Claude Code task on Craig's Pro plan follows `docs/agent-commands/loop-review.md`.
 It reads 26 hours of eligible events through the shared ops host secret and checks
 seven days of patterns on Sundays. Only the separate fix lane can take a technical
-finding on to a release. The original numeric guard still allows quoted prose.
+finding on to a release. The original numeric guard allowed quoted prose.
 
-Decision #531 is local pending release. The planned flow uses the current tables.
+Decision #531 shipped on 22 Dec in PR #487 using the existing tables.
 
 ```text
 private feed → reviewer → fixed labels + private evidence → improvement_items

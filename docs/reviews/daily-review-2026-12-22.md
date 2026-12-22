@@ -38,9 +38,13 @@ Checked 24 filed fault claims across dates, surfaces and confidence levels again
 
 That is 20 of 24 fault claims supported, or 22 of 26 with suggestions. This judgement sample cannot establish recall or a population accuracy rate.
 
-## Local implementation, pending release
+## Safeguards released on 22 Dec
 
-Craig approved Decision 531 for local work. Production still has the previous contract. The reviewer instructions and API must be released together, away from the nightly task. No prompt version, migration, credential, scheduler or fix-lane change is needed.
+Craig separately approved release in [PR #487](https://github.com/CraigR973/garmin-coach/pull/487). The [push](https://github.com/CraigR973/garmin-coach/actions/runs/51113300895) and [PR](https://github.com/CraigR973/garmin-coach/actions/runs/51113400357) each passed all seven applicable jobs on `06ec9092`. The loop-only check was inapplicable. The preview passed. The squash merge `212f9a08` contained the same tree. No coaching prompt version, migration, credential, scheduler or fix-lane change.
+
+Railway and the Vercel proxy served the merged SHA with ready database checks, healthy jobs and 401 on the protected daily loop, coach messages and feed. The new report endpoint changed from 404 to 405 on GET, allowing only POST. No report was submitted. Authenticated read-only calls to Railway returned 200 for the feed and 422 for conflicting or invalid periods. The error omitted the invalid parameter. The web root and login returned 200.
+
+A local read-only replay against production records matched all six input counts on 21 Dec. Reconstructing the 6, 13 and 20 Dec digests included all 8, 16 and 34 findings, respectively. Each fit one relay message and covered all 26 scheduled jobs and the backup checks. This verifies composition only. Expect 20 and 21 Dec to show missing in the first revised digest because reports began after those dates.
 
 - The server builds the summary, fingerprint, reference and action from codes and a recent feed event. Only private evidence accepts prose. Validation and filing responses omit supplied text. Legacy summaries and proposals are never quoted in the digest. Old rows and sessions remain unchanged.
 - Daily counts cover the 26 hours to 21:30 London. The feed now includes flexibility reads. It pages across tied timestamps and selects typed columns with a packet-presence flag instead of transferring full packets in bulk. The instructions cover all 14 floors, automatic answers, overlapping windows and the alternative cooling rule.
@@ -49,12 +53,12 @@ Craig approved Decision 531 for local work. Production still has the previous co
 
 ## Remaining live evidence
 
-1. Release only on separate authority with both CI waves green. Check production without making a test filing. Observe a natural reviewer and a natural Sunday pattern pass. Compare actual packet requests, messages, triage, count receipts and session outputs with the feed. Totals cannot prove judgement, the identity of every checked answer or every policy check. The shared host credential cannot distinguish the writer or prevent other Claude tools from notifying. Review actual sessions.
+1. Observe the next natural review and the Sunday pattern pass after the 27 Dec digest. Compare actual packet requests, messages, triage, count receipts and session outputs with the feed. Totals cannot prove judgement, the identity of every checked answer or every policy check. The shared host credential cannot distinguish the writer or prevent other Claude tools from notifying. Review actual sessions.
 2. All 27 blocked fault candidates and two suggestions are accounted for by night privately. The two previously described as misses have supporting evidence. A repeated walk, related subsequent fixes and one unsupported source complaint make bulk replay inappropriate. No queue changes were made. Unresolved cases need individual corroboration before any action.
 3. Check actual sends and receipt of the revised digest including any numbered parts. Link deployed versions to trusted CI outcomes before marking 391.5 complete. Do not infer this from a healthy API or a green current branch.
 4. Isolate both [allowance meters](https://claude.ai/settings/usage) around natural reviews, fixes and proposals, separating interactive activity, resets and promotions. Historical per-run attribution remains unavailable. [Monthly API credit](https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans) offsets only eligible costs actually incurred.
 
-The current task, provider checks, personal notice and plan choice are evidenced (391.1, 391.2, 391.7 and 391.8). Daily coverage, shadow compliance, digest scope and allowance share remain open (391.3–391.6). No close-out, push, CI wave, PR, deployment, scheduled-task change or backfill.
+The current task, provider checks, personal notice and plan choice are evidenced (391.1, 391.2, 391.7 and 391.8). Daily coverage, shadow compliance, digest scope and allowance share remain open (391.3–391.6). No close-out, forced run, scheduled-task change or backfill.
 
 ## Local verification
 
