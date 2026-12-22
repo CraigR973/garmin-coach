@@ -71,6 +71,7 @@ _WINDOW_MINUTES: dict[str, int] = {
 }
 
 _LOCAL_DAILY_JOBS = {
+    "daily-review",
     "morning-sync",
     "post-workout-backstop",
     "state-change",

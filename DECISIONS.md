@@ -3294,3 +3294,12 @@ Merge and deploy follow the close-out gate; no paid call, nothing regenerated (C
 - The first synthetic interpretation returned HTTP 200 but failed validation in the test harness before the Pro trigger. No reply content was logged. Require the provider’s structured output format, extract only text blocks, then validate locally. Include the schema in the same byte budget. Never retry automatically on malformed output.
 - Craig approved one new synthetic round within the same spend and Pro limits. The corrected interpretation and the single ID-only task start returned the expected proposal. The live environment must use separate credentials and only the production API host.
 - Shipped in [PR #485](https://github.com/CraigR973/garmin-coach/pull/485) on 21 Dec. The proposal task uses a separate limited production environment with no connector or repository, an API trigger only and a host-specific bearer. Test access was retired. The worker was observed polling after deployment. No synthetic production record. The first genuine round remains open.
+
+### 22 Dec 2026 — Daily review evidence and privacy
+
+531. **Craig chose to stay on Pro and approved a local build and test of safer reviewer filing and complete Sunday reporting.** The [assessment](docs/reviews/daily-review-2026-12-22.md) found a week of denied writes under successful scheduler badges. The numeric guard in Decision 516 still let quotations through. Instructions alone did not contain private output.
+
+- Use fixed finding, topic and action labels. Check references against actual events and keep private review evidence in words.loop. Suppress free text in responses and emails, including historical summaries. Require session-only counts and no notification tools. The shared credential from Decision 513 cannot enforce a per-task role.
+- Compare completion counts with the scheduled feed and persisted filings, once per London day in the existing job ledger. Missing and degraded days must be visible. No migration, new scheduler or automatic retry. Totals are a cross-check, never proof of a correct review.
+- List every finding, action if recorded, job and backup check. Split a long Sunday digest before the relay truncates it. Deployed red CI stays explicitly unverified until a trusted deployment record exists.
+- Keep the 9 Dec authority intact. Implementation is local only. No live test, release, change to the fix lane or expansion of access.

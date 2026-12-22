@@ -635,7 +635,7 @@ async def run_improvement_items_retention() -> JobResult:
 async def run_weekly_ops_digest() -> JobResult:
     """Email Craig the week's ops digest (Batch 391.5, takes 337.10; Decision #513).
 
-    Sundays 19:00 London, after the weekly review. Skipped while the email route is unset.
+    Sundays 19:00 London, before the evening reviewer. Skipped while the email route is unset.
     """
 
     # Batch 393 (Decision #529): Mark's one push for the week's changes he was not yet
@@ -651,12 +651,13 @@ async def run_weekly_ops_digest() -> JobResult:
         return JobResult.skipped("email_route_unset")
     async with AsyncSessionLocal() as session:
         data = await weekly_digest.collect(session)
-    subject, body = weekly_digest.compose(data)
-    sent = await operator_email.send(subject, body)
-    if not sent:
-        return JobResult.failed("digest_not_sent")
+    parts = weekly_digest.messages(data)
+    for sent, (subject, body) in enumerate(parts):
+        if not await operator_email.send(subject, body):
+            return JobResult.failed("digest_not_sent", sent=sent, parts=len(parts))
     return JobResult.succeeded(
-        sent=1,
+        sent=len(parts),
+        parts=len(parts),
         findings=len(data.findings),
         unhealthy_jobs=len(data.unhealthy),
         changes=len(data.changes),
@@ -2841,7 +2842,7 @@ def create_scheduler() -> AsyncIOScheduler:
         replace_existing=True,
         misfire_grace_time=3600,
     )
-    # Batch 391.5: the weekly ops digest, Sundays 19:00 London, after the weekly review.
+    # Batch 391.5: the weekly ops digest, Sundays 19:00 London, before the evening reviewer.
     scheduler.add_job(
         partial(run_tracked_job, "weekly-ops-digest", run_weekly_ops_digest),
         trigger="cron",

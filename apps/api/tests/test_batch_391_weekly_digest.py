@@ -40,7 +40,8 @@ def _run(job: str, status: str = "succeeded", **counters: int) -> JobRun:
 
 def _healthy() -> DigestData:
     data = DigestData(week_start=NOW - timedelta(days=7), week_end=NOW)
-    data.runs = Counter({"hive-poll": 600, "backup": 7})
+    data.runs = Counter(dict.fromkeys(weekly_digest.EXPECTED_JOBS, 1))
+    data.runs.update({"hive-poll": 599, "backup": 6})
     data.latest = {
         "backup": _run("backup"),
         "backup-drill": _run("backup-drill", proof_age_seconds=2 * 86400),
@@ -81,6 +82,8 @@ def test_findings_failures_and_a_near_pause_are_things_to_look_at() -> None:
     data.findings = [
         {
             "summary": "Two screens named different sleep scores",
+            "kind": "surface_disagreement",
+            "action": "align",
             "lane": "fix_alone",
             "state": "triaged",
         },
@@ -98,7 +101,8 @@ def test_findings_failures_and_a_near_pause_are_things_to_look_at() -> None:
     subject, body = compose(data)
     assert subject == "[Garmin Coach] Weekly digest: 5 things to look at"
     assert "- 3 findings: 2 fix alone, 1 Mark's yes" in body
-    assert "  • Two screens named different sleep scores (fix alone, triaged)" in body
+    assert "Conflicting displays — Align displays (fix alone, triaged)" in body
+    assert "Two screens named" not in body
     assert "- job_outcome: 2" in body
     assert "- morning-sync: 1 degraded of 7" in body
     assert "pauses in 10 days" in body
@@ -214,7 +218,8 @@ async def test_collect_counts_the_week_from_the_queue_and_the_job_log(
         session.add_all([_run("morning-sync", status="degraded"), _run("backup")])
         await session.flush()
         data = await weekly_digest.collect(session, now=NOW)
-    assert [f["summary"] for f in data.findings] == ["figure_mismatch summary"]
+    assert [f["kind"] for f in data.findings] == ["figure_mismatch"]
+    assert all("summary" not in f for f in data.findings)
     assert data.alerts["morning-sync"] == 2
     assert data.mark_points["correction"] == 1
     assert data.unhealthy["morning-sync"]["degraded"] >= 1

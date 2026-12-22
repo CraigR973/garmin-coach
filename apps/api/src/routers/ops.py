@@ -1,11 +1,9 @@
 """The loop's private, token-gated feed and item endpoints (Batch 390, Decision #512).
 
 The daily reviewer (Batch 391) reads Mark's recent conversations, reads, ratings and
-check-ins here, with the stored packet behind any read, and files findings. Two
-secrets gate it: a read token for the ``GET`` routes and a separate write token for
-filing and moving items, compared in constant time. With a token unset its routes
-answer 404, so until Craig sets them with 391 nothing of Mark's is exposed. Nothing
-reaches back further than 14 days (Craig's choice).
+check-ins here, with the stored packet behind any read, and files findings. The read and write
+gates use the same host secret in production (Decision #513). The 14-day limit
+applies to feed events and packets, not the separate queue listing.
 """
 
 from __future__ import annotations
@@ -13,13 +11,15 @@ from __future__ import annotations
 import hmac
 import json
 import uuid
-from collections.abc import Awaitable, Callable
-from datetime import UTC, datetime
+from collections.abc import Awaitable, Callable, Coroutine
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel, Field, ValidationInfo, field_validator
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.routing import APIRoute
+from pydantic import BaseModel, ConfigDict, ValidationError, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,15 +27,33 @@ from src.config import settings
 from src.database import get_db
 from src.models.operations import ImprovementItem
 from src.rate_limit import limiter
+from src.services import daily_review as review
 from src.services import improvement_items as items
 from src.services import whats_changed
 from src.services.admin_alerts import LOOP_ALERT_KINDS, admin_alert
 
-router = APIRouter(prefix="/api/v1/ops", tags=["ops"])
+
+class PrivateRoute(APIRoute):
+    """FastAPI's normal validation response includes the supplied field values."""
+
+    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
+        handler = super().get_route_handler()
+
+        async def private(request: Request) -> Response:
+            try:
+                return await handler(request)
+            except RequestValidationError:
+                raise HTTPException(
+                    422, "Invalid ops request. Private evidence belongs in words only."
+                ) from None
+
+        return private
+
+
+router = APIRouter(prefix="/api/v1/ops", tags=["ops"], route_class=PrivateRoute)
 log: structlog.stdlib.BoundLogger = structlog.get_logger(__name__)
 
 PROPOSAL_MAX_BYTES = 16_000
-DETAIL_MAX_KEYS = 30
 
 
 def _token_gate(setting: str) -> Callable[[Request], Awaitable[None]]:
@@ -71,48 +89,8 @@ def _envelope(data: Any) -> dict[str, Any]:
     }
 
 
-def _refuse_figures(where: str, text: str) -> None:
-    """Batch 396: two of the reviewer's first eight summaries carried health figures."""
-
-    found = items.figures_in(text)
-    if found:
-        raise ValueError(
-            f"{where} carries a figure ({', '.join(found)}). Figures and quotes belong in "
-            "words only; name the field, the surface and the date here instead, and write a "
-            "small count as a word."
-        )
-
-
-class ItemIn(BaseModel):
-    source: Literal["review", "suggestion"]
-    kind: str = Field(min_length=1, max_length=items.KIND_MAX)
-    summary: str = Field(min_length=1, max_length=items.SUMMARY_MAX)
-    fingerprint: str = Field(min_length=1, max_length=items.FINGERPRINT_MAX)
-    detail: dict[str, str | int | float | bool | None] = Field(default_factory=dict)
-    words: dict[str, str] | None = None
-    sourceRefs: dict[str, str] = Field(default_factory=dict)
-
-    @field_validator("kind", "summary")
-    @classmethod
-    def _no_figures(cls, value: str, info: ValidationInfo) -> str:
-        _refuse_figures(str(info.field_name), value)
-        return value
-
-    @field_validator("detail")
-    @classmethod
-    def _bounded_detail(
-        cls, value: dict[str, str | int | float | bool | None]
-    ) -> dict[str, str | int | float | bool | None]:
-        if len(value) > DETAIL_MAX_KEYS:
-            raise ValueError("too many detail fields")
-        for name in items.DETAIL_FIELDS:
-            item = value.get(name)
-            if item is not None and not isinstance(item, bool):
-                _refuse_figures(f"detail.{name}", str(item))
-        return value
-
-
 class ItemPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     state: (
         Literal[
             "new",
@@ -145,6 +123,7 @@ class ItemPatch(BaseModel):
 async def review_feed(
     request: Request,
     since: datetime | None = None,
+    period: Literal["daily", "weekly"] | None = None,
     cursor: str | None = None,
     limit: int = items.FEED_LIMIT_DEFAULT,
     db: AsyncSession = Depends(get_db),
@@ -155,7 +134,14 @@ async def review_feed(
             parsed = items.FeedCursor.decode(cursor)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail="Bad cursor") from exc
-    feed = await items.build_feed(db, since=since, cursor=parsed, limit=limit)
+    until = None
+    if period:
+        now = datetime.now(UTC).replace(tzinfo=None)
+        until = review.cutoff(review.review_day(now))
+        if since is not None or now < until:
+            raise HTTPException(422, "Invalid scheduled window")
+        since = until - (timedelta(hours=26) if period == "daily" else timedelta(days=7))
+    feed = await items.build_feed(db, since=since, until=until, cursor=parsed, limit=limit)
     return _envelope(feed)
 
 
@@ -185,23 +171,39 @@ async def read_items(
 @router.post("/items", dependencies=[require_write], status_code=status.HTTP_201_CREATED)
 @limiter.limit("30/minute")
 async def file_item(
-    request: Request, payload: ItemIn, db: AsyncSession = Depends(get_db)
+    request: Request, payload: review.ItemIn, db: AsyncSession = Depends(get_db)
 ) -> dict[str, Any]:
+    try:
+        detail = await review.event_detail(db, payload)
+    except LookupError:
+        raise HTTPException(404, "Not Found") from None
     item_id = await items.record(
         db,
         source=payload.source,
         kind=payload.kind,
-        summary=payload.summary,
-        fingerprint=f"{payload.source}:{payload.fingerprint}",
-        detail=payload.detail,
-        words=payload.words,
-        source_refs=payload.sourceRefs,
+        summary=f"{review.KINDS[payload.kind]} ({payload.topic})",
+        fingerprint=payload.fingerprint,
+        detail=detail,
+        words=payload.words.model_dump(),
+        source_refs={review.EVENT_KEYS[payload.eventType]: str(payload.eventId)},
     )
     await db.commit()
     row = await db.get(ImprovementItem, item_id)
     assert row is not None
-    await db.refresh(row)
-    return _envelope({"item": items.serialize_item(row)})
+    return _envelope({"item": {"id": str(row.id), "source": row.source, "state": row.state}})
+
+
+@router.post("/review-report", dependencies=[require_write])
+@limiter.limit("5/minute")
+async def complete_review(
+    request: Request, payload: review.Report, db: AsyncSession = Depends(get_db)
+) -> dict[str, Any]:
+    try:
+        outcome = await review.record_report(db, payload, datetime.now(UTC).replace(tzinfo=None))
+    except ValueError as exc:
+        raise HTTPException(409, "Review not due or already reported") from exc
+    await db.commit()
+    return _envelope({"status": outcome})
 
 
 @router.patch("/items/{item_id}", dependencies=[require_write])
@@ -209,10 +211,24 @@ async def file_item(
 async def move_item(
     request: Request, item_id: uuid.UUID, payload: ItemPatch, db: AsyncSession = Depends(get_db)
 ) -> dict[str, Any]:
-    before = await db.scalar(select(ImprovementItem.state).where(ImprovementItem.id == item_id))
+    before = await db.scalar(
+        select(ImprovementItem.state).where(ImprovementItem.id == item_id).with_for_update()
+    )
+    proposal = payload.proposal
+    if payload.state in {"new", "triaged"} or (
+        before in {"new", "triaged"} and payload.state is None
+    ):
+        if payload.state == "triaged" and before not in {None, "new"}:
+            raise HTTPException(409, "Only a new item can be triaged here")
+        if payload.state != "triaged" or payload.lane is None:
+            raise HTTPException(422, "Triage requires a lane and a fixed action")
+        try:
+            proposal = review.Triage.model_validate(proposal).proposal()
+        except ValidationError:
+            raise HTTPException(422, "Invalid triage codes") from None
     try:
         row = await items.update_item(
-            db, item_id, state=payload.state, lane=payload.lane, proposal=payload.proposal
+            db, item_id, state=payload.state, lane=payload.lane, proposal=proposal
         )
     except LookupError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found") from exc
@@ -229,6 +245,8 @@ async def move_item(
             await db.rollback()
             log.warning("whats changed notice failed", item_id=str(item_id), exc_info=True)
     await db.refresh(row)
+    if payload.state == "triaged":
+        return _envelope({"item": {"id": str(row.id), "state": row.state, "lane": row.lane}})
     return _envelope({"item": items.serialize_item(row)})
 
 

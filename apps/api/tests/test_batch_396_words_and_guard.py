@@ -20,8 +20,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, async_sessionm
 from src.config import settings
 from src.database import get_db
 from src.main import app
-from src.routers.ops import ItemIn
-from src.services import morning_analysis, weekly_digest
+from src.services import improvement_items, morning_analysis, weekly_digest
+from src.services.daily_review import ItemIn
 from src.services.improvement_items import figures_in
 from src.services.morning_verdict import WIND_DOWN_DETAIL, _breathwork_recommendation
 from src.services.tonight_advice import (
@@ -158,16 +158,16 @@ def _item(**over: Any) -> dict[str, Any]:
     return {
         "source": "review",
         "kind": "figure_mismatch",
-        "summary": "Morning brief's Body Battery usual is not the packet's",
-        "fingerprint": "figure_mismatch:1a2b3c4d-0000-4000-8000-00000000abcd:usual",
-        "detail": {"subject_date": "2026-11-29", "analysis_type": "morning"},
+        "topic": "baseline",
+        "eventType": "item",
+        "eventId": "1a2b3c4d-0000-4000-8000-00000000abcd",
         "words": {"loop": "The brief said 71; the packet holds 70."},
         **over,
     }
 
 
 def test_an_item_with_figures_in_its_words_only_is_accepted() -> None:
-    assert ItemIn(**_item()).summary.startswith("Morning brief")
+    assert ItemIn(**_item()).words.loop.startswith("The brief said")
 
 
 @pytest.mark.parametrize(
@@ -186,11 +186,12 @@ def test_a_figure_anywhere_else_is_refused_and_told_where_it_belongs(
     with pytest.raises(ValidationError) as refused:
         ItemIn(**_item(**over))
     message = str(refused.value)
-    assert where in message and "words" in message
+    assert where.split(".")[0] in message
 
 
-def test_a_detail_the_queue_never_keeps_does_not_refuse_the_item() -> None:
-    ItemIn(**_item(detail={"hrv_ms": 61, "subject_date": "2026-11-29", "rating": "spot_on"}))
+def test_unrecognised_detail_is_refused_before_storage() -> None:
+    with pytest.raises(ValidationError):
+        ItemIn(**_item(detail={"hrv_ms": 61, "subject_date": "2026-11-29", "rating": "spot_on"}))
 
 
 @pytest.mark.asyncio
@@ -219,9 +220,21 @@ async def test_the_route_refuses_it_and_files_nothing(
             assert (await http.post("/api/v1/ops/items", json=bad)).status_code == 401
             listed = await http.get("/api/v1/ops/items?state=all", headers=read)
             assert listed.json()["data"]["items"] == []
-            assert (
-                await http.post("/api/v1/ops/items", headers=write, json=_item())
-            ).status_code == 201
+            assert "61" not in refused.text
+            async with factory() as session:
+                event_id = await improvement_items.record(
+                    session,
+                    source="alert",
+                    kind="backup",
+                    summary="Backup",
+                    fingerprint="synthetic-alert",
+                )
+                await session.commit()
+            accepted = await http.post(
+                "/api/v1/ops/items", headers=write, json=_item(eventId=str(event_id))
+            )
+            assert accepted.status_code == 201
+            assert "The brief said" not in accepted.text
     finally:
         app.dependency_overrides.pop(get_db, None)
 
@@ -256,15 +269,9 @@ def test_the_digest_never_emails_a_stored_summary_that_carries_a_figure() -> Non
     ]
     _subject, body = weekly_digest.compose(data)
     assert "61" not in body and "71" not in body
-    assert (
-        "  • surface disagreement in the post walk read of 29 Nov; its line carried a figure, so "
-        "it is left out (fix alone, triaged)" in body
-    )
-    assert (
-        "  • figure mismatch; its line carried a figure, so it is left out (fix alone, triaged)"
-        in body
-    )
-    assert "  • A post-ride read used a field name (fix alone, triaged)" in body
+    assert "Conflicting displays" in body and "Figure mismatch" in body
+    assert "Internal wording" in body
+    assert "A post-ride read used a field name" not in body
 
 
 # -- the reviewer's instructions ---------------------------------------------------------------
@@ -272,16 +279,22 @@ def test_the_digest_never_emails_a_stored_summary_that_carries_a_figure() -> Non
 
 def test_the_instructions_say_what_the_app_refuses_and_how_to_list_items() -> None:
     text = " ".join(LOOP.read_text(encoding="utf-8").split())
-    assert "the app refuses an item (422) whose `kind`, `summary` or `detail` holds" in text
-    assert "`GET /items?state=open`" in text and "`state=all`" in text
+    assert "refuses an item (422) with a free-text summary" in text
+    assert "`GET /items?state=open&limit=300`" in text
+    assert "No notifications to anyone" in text
 
 
-def test_every_example_summary_in_the_instructions_would_be_accepted() -> None:
-    good = re.findall(r"^\s*- Yes: `([^`]+)`$", LOOP.read_text(encoding="utf-8"), re.MULTILINE)
-    bad = re.findall(r"^\s*- No: `([^`]+)`$", LOOP.read_text(encoding="utf-8"), re.MULTILINE)
-    assert len(good) >= 2 and len(bad) >= 2
-    assert all(not figures_in(line) for line in good)
-    assert all(figures_in(line) for line in bad)
+def test_examples_use_only_the_permitted_fields() -> None:
+    import json
+
+    from src.services.daily_review import Report, Triage
+
+    examples = re.findall(r"```json\s+(.*?)\s+```", LOOP.read_text(), re.DOTALL)
+    finding, patch, report = [json.loads(example) for example in examples]
+    finding["eventId"] = "11111111-1111-4111-8111-111111111111"
+    assert ItemIn.model_validate(finding).topic == "time"
+    assert Triage.model_validate(patch["proposal"]).action == "correct"
+    assert Report.model_validate(report).blocked == 0
 
 
 def test_the_instructions_check_what_the_first_two_runs_missed() -> None:

@@ -95,14 +95,24 @@ pass_to_craig ─► operator_email.send_pass_on (awaited) ─► sent? ─► c
 UptimeRobot (every 5 min) ─► /api/v1/health/jobs ─► "status":"ok" missing ─► Craig
 ```
 
-**The daily self-review (Batch 391, Decision #513).** A Claude Code scheduled task on Craig's Pro plan follows
-`docs/agent-commands/loop-review.md` at 21:30 London: it reads the last 26 hours through `/api/v1/ops` (one
-network secret holds the shared feed token), checks each read and chat answer, files findings in
-`improvement_items` and triages them with a lane and a proposal, in shadow mode (it changes nothing). An
-item's figures and quotes live in its `words` only: the app refuses one whose `kind`, `summary` or `detail`
-carries a figure, and the digest leaves such a line out (Batch 396, Decision #516). The
-`weekly-ops-digest` job (Sundays 19:00 London) emails Craig the week: findings by lane, alerts, Mark's points,
-unhealthy jobs, backups, the database against its limits and the intervals.icu countdown, or "all clear".
+**The daily self-review (Batch 391, Decisions #513, #516 and #531).** At 21:30 London
+a Claude Code task on Craig's Pro plan follows `docs/agent-commands/loop-review.md`.
+It reads 26 hours of eligible events through the shared ops host secret and checks
+seven days of patterns on Sundays. Only the separate fix lane can take a technical
+finding on to a release. The original numeric guard still allows quoted prose.
+
+Decision #531 is local pending release. The planned flow uses the current tables.
+
+```text
+private feed → reviewer → fixed labels + private evidence → improvement_items
+                     └─→ counts compared with feed and filings → job_runs
+Sunday 19:00 London ← safe findings and actions, coverage and job checks
+```
+
+The API validates event references. Only words.loop accepts new review prose.
+A daily report can fail, or be absent. Matching counts cannot demonstrate the quality
+of the review. The Sunday digest includes backup and restore checks, database limits
+and the intervals.icu countdown. It explicitly leaves deployed red CI unverified.
 
 **Suggestion rounds (Batch 392, Decision #530, shipped 21 Dec in PR #485).** The device owner can
 read and answer the current proposal at More → For you → Suggestions. A separate API worker reserves
