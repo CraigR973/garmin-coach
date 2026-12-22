@@ -6,6 +6,12 @@
 
 ## Now
 
+**22 Dec — Daily self-review remains open (391, Decision 531).** [Evidence and remaining checks](docs/reviews/daily-review-2026-12-22.md). Craig confirmed the three Sunday receipts and personal notice. He chose Pro and authorised the privacy opt-out, verified after reload. The 9 Dec go stands. The reviewer ran 23 nights, with seven blocked from filing. Of 24 sampled faults, 20 held, two were false positives and two remain unclear.
+
+**Local only.** Fixed review labels, private evidence, counts checked against the feed, full Sunday reporting and instructions prohibiting notifications are built. Production and the main-branch instructions are unchanged. Deployed red CI is explicitly unverified. The shared token cannot enforce per-task privileges.
+
+**Next** — Seek separate release authority before pushing. Then use the full gate and both CI waves, verify production, observe natural reviews and the revised Sunday digest and isolate Pro usage. No task starts, forced runs or paid probes. Leave the existing first-suggestion monitor alone. Keep 338 private, 407 on hold and 394 for later.
+
 **21 Dec — Suggestions shipped in [PR #485](https://github.com/CraigR973/garmin-coach/pull/485) at 23:42 London (`49d928d4`, Decision #530). Mark’s first real suggestion is still pending.** More → For you → Suggestions. Direct entry, coach pass-ons and saved written corrections now lead to a private proposal. Craig approved the words, separate task, test and conditional release. [Scope and proof](docs/drafts/2026-12-21-batch-392-suggestions.md).
 
 - Both CI waves passed. Railway and Vercel served the merge with healthy database checks and the suggestion controls. Migration 048 has RLS, no client policy and two uniqueness guards. The worker polled an empty queue. The proposal credential was refused by both general queue and device routes. The separate API-only task is enabled with no connector, repository or clock.
@@ -3098,6 +3104,10 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 ---
 
 ## Log
+
+- **22 Dec — Daily review safeguards (391, Decision 531).** Local build only. All 5,255 tests, static checks and web build passed. Account opt-out verified. No scheduled run requested or triggered. Production release, live acceptance, deployed CI evidence and clean allowance readings remain open.
+
+- **22 Dec — Daily review assessment (391).** Matched scheduled sessions, production records and current code. 72 nightly entries and three confirmed digests. Privacy, coverage, digest completeness and per-run allowance evidence remain open. 92 focused tests passed. No release. [Assessment](docs/reviews/daily-review-2026-12-22.md).
 
 - **21 Dec — Suggestions shipped (392, PR #485, `49d928d4`).** 5,226 local tests and both CI waves passed. One real synthetic Pro session returned the correct proposal. Both hosts, migration, polling and access checked. No live test item. First genuine acceptance is still open.
 

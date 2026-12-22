@@ -496,7 +496,8 @@ def test_the_digest_lists_each_shipped_change() -> None:
     data.changes = [_change(), _change(by_loop=False, pr=None, state="shipped")]
     subject, body = compose(data)
     assert "CHANGES SHIPPED" in body
-    assert "9 Dec: Morning brief names a usual" in body
+    assert "9 Dec: Figure mismatch" in body
+    assert "Morning brief names a usual" not in body
     assert "(item 1a2b3c4d, loop, PR #480; verified)" in body
     assert "by hand; shipped)" in body
     assert "changes undone" not in subject

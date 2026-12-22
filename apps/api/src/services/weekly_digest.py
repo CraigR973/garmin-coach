@@ -1,16 +1,18 @@
 """The weekly ops digest to Craig (Batch 391.5, takes 337.10; Decision #513).
 
-One email every Sunday evening, through Batch 378's route: what the daily reviewer
+One digest every Sunday evening, through Batch 378's route: what the daily reviewer
 found and would have done, the week's alerts and Mark's points by count, every job's
 runs and failures, the backup and its offsite proof, the database against the free
 plan's limits, and how long until intervals.icu would pause the Zwift rail. It says
 "all clear" when nothing needs looking at, so a missing digest is itself a signal.
 
-Codes, counts and the reviewer's own one-line summaries only: never Mark's words.
+Only trusted codes, counts and app-owned labels reach the relay.
 """
 
 from __future__ import annotations
 
+import re
+import uuid
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -22,9 +24,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.operations import ImprovementItem, JobRun
-from src.services.improvement_items import figures_in
+from src.services import daily_review, operator_email
+from src.services.improvement_items import STATES
+from src.services.job_ledger_freshness import MAX_AGE
 
 _LONDON: Final = ZoneInfo("Europe/London")
+# Proposal expiry has a schedule but no watchdog tolerance. The reviewer runs externally.
+EXPECTED_JOBS: Final = frozenset(MAX_AGE) | {"proposal-expiry", daily_review.JOB}
 STORAGE_BUDGET_MB: Final = 500
 EGRESS_BUDGET_GB: Final = 5
 INTERVALS_DORMANT_AFTER_DAYS: Final = 90
@@ -48,6 +54,7 @@ class DigestData:
     runs: Counter[str] = field(default_factory=Counter)
     unhealthy: dict[str, Counter[str]] = field(default_factory=dict)
     open_items: int = 0
+    reviews: dict[date, str] = field(default_factory=dict)
     #: Batch 393: the week's shipped changes (What's changed), loop-made or by hand.
     changes: list[dict[str, Any]] = field(default_factory=list)
     latest: dict[str, JobRun] = field(default_factory=dict)
@@ -57,18 +64,21 @@ async def collect(session: AsyncSession, *, now: datetime | None = None) -> Dige
     """The seven days to ``now`` (UTC, naive)."""
 
     end = now or datetime.now(UTC).replace(tzinfo=None)
-    start = end - timedelta(days=7)
+    start = (_local(end) - timedelta(days=7)).astimezone(UTC).replace(tzinfo=None)
     data = DigestData(week_start=start, week_end=end)
 
     items = await session.scalars(
-        select(ImprovementItem).where(ImprovementItem.last_seen_utc >= start)
+        select(ImprovementItem)
+        .where(ImprovementItem.last_seen_utc >= start, ImprovementItem.first_seen_utc < end)
+        .order_by(ImprovementItem.first_seen_utc, ImprovementItem.id)
     )
     for item in items:
         if item.fingerprint.startswith("point:") and item.state == "escalated":
             data.findings.append(
                 {
-                    "summary": "Suggestion waiting for Craig",
-                    "kind": item.kind,
+                    "id": str(item.id),
+                    "action": "consult",
+                    "kind": "pattern",
                     "detail": {},
                     "lane": "craig",
                     "state": item.state,
@@ -81,7 +91,8 @@ async def collect(session: AsyncSession, *, now: datetime | None = None) -> Dige
         if item.source in ("review", "suggestion") and item.first_seen_utc >= start:
             data.findings.append(
                 {
-                    "summary": item.summary,
+                    "id": str(item.id),
+                    "action": (item.proposal or {}).get("action"),
                     "kind": item.kind,
                     "detail": item.detail or {},
                     "lane": item.lane,
@@ -94,7 +105,7 @@ async def collect(session: AsyncSession, *, now: datetime | None = None) -> Dige
             data.mark_points[item.source] += 1
     shipped = await session.scalars(
         select(ImprovementItem)
-        .where(ImprovementItem.shipped_utc >= start)
+        .where(ImprovementItem.shipped_utc >= start, ImprovementItem.shipped_utc < end)
         .order_by(ImprovementItem.shipped_utc)
     )
     for item in shipped:
@@ -104,7 +115,7 @@ async def collect(session: AsyncSession, *, now: datetime | None = None) -> Dige
         data.changes.append(
             {
                 "id": str(item.id),
-                "summary": item.summary,
+                "action": proposal.get("action"),
                 "kind": item.kind,
                 "detail": item.detail or {},
                 "state": item.state,
@@ -112,7 +123,9 @@ async def collect(session: AsyncSession, *, now: datetime | None = None) -> Dige
                 "by_loop": proposal.get("shippedBy") == "loop",
                 "pr": proposal.get("pr"),
                 "revert_pr": proposal.get("revertPr"),
-                "problems": list(watch.get("problems") or []),
+                "problems": watch.get("problems")
+                if isinstance(watch.get("problems"), list)
+                else [],
             }
         )
     data.open_items = len(
@@ -123,15 +136,26 @@ async def collect(session: AsyncSession, *, now: datetime | None = None) -> Dige
         )
     )
 
-    runs = await session.scalars(select(JobRun).where(JobRun.started_at_utc >= start))
+    for offset in range(8):
+        day = _local(end).date() - timedelta(days=offset)
+        due = daily_review.cutoff(day) + timedelta(minutes=45)
+        if start <= due < end:
+            data.reviews[day] = "missing"
+    runs = await session.scalars(
+        select(JobRun).where(JobRun.started_at_utc >= start, JobRun.started_at_utc < end)
+    )
     for run in runs:
         data.runs[run.job_name] += 1
+        if run.job_name == daily_review.JOB:
+            day = _local(run.started_at_utc).date()
+            if day in data.reviews:
+                data.reviews[day] = run.status
         if run.status in ("degraded", "failed"):
             data.unhealthy.setdefault(run.job_name, Counter())[run.status] += 1
     for job in ("backup", "backup-drill", "egress-budget", "intervals-rail"):
         latest = await session.scalar(
             select(JobRun)
-            .where(JobRun.job_name == job)
+            .where(JobRun.job_name == job, JobRun.started_at_utc < end)
             .order_by(JobRun.started_at_utc.desc())
             .limit(1)
         )
@@ -157,37 +181,65 @@ def _count(counters: dict[str, Any], key: str) -> int | None:
     return int(value) if isinstance(value, int | float) else None
 
 
-def _change_line(change: Mapping[str, Any]) -> str:
-    """One shipped change: when, what, its item, how it shipped and how it stands."""
+def _item_id(item: Mapping[str, Any]) -> str:
+    try:
+        return str(uuid.UUID(str(item.get("id"))))[:8]
+    except ValueError:
+        return "unknown"
 
-    how = f"loop, PR #{change['pr']}" if change["by_loop"] and change["pr"] else "by hand"
-    line = f"{_day(change['shipped_utc'])}: {_finding_line(change)} (item {change['id'][:8]}, {how}"
+
+def _state(item: Mapping[str, Any]) -> str:
+    value = str(item.get("state"))
+    return value if value in STATES else "unknown"
+
+
+def _pr(value: object) -> str:
+    return f", PR #{value}" if re.fullmatch(r"[1-9][0-9]{0,8}", str(value)) else ""
+
+
+def _change_line(change: Mapping[str, Any]) -> str:
+    how = "loop" + _pr(change.get("pr")) if change["by_loop"] else "by hand"
+    line = f"{_day(change['shipped_utc'])}: {_finding_line(change)} (item {_item_id(change)}, {how}"
     if change["state"] == "undone":
-        problems = ", ".join(change["problems"]) or "a new problem"
-        revert = f", revert PR #{change['revert_pr']}" if change["revert_pr"] else ""
-        return f"{line}; UNDONE after {problems}{revert})"
-    return f"{line}; {change['state']})"
+        problems = [
+            str(v)
+            for v in change["problems"]
+            if re.fullmatch(r"(?:stale|failing|degraded):[a-z-]+", str(v))
+            and str(v).split(":")[1] in MAX_AGE
+        ]
+        reason = ", ".join(problems[:5]) or "a new problem"
+        revert = _pr(change.get("revert_pr")).replace(", PR", ", revert PR")
+        return f"{line}; UNDONE after {reason}{revert})"
+    return f"{line}; {_state(change)})"
 
 
 def _finding_line(finding: Mapping[str, Any]) -> str:
-    """The reviewer's one line, unless it carries a figure (Batch 396).
+    # Legacy summaries, proposals and detail values can contain quotes. Never interpolate them.
+    kind = daily_review.KINDS.get(str(finding.get("kind")), "Queue item")
+    action = daily_review.ACTIONS.get(str(finding.get("action")), "Action unrecorded")
+    topic = str((finding.get("detail") or {}).get("reason"))
+    suffix = f" ({topic})" if topic in daily_review.TOPICS else ""
+    return f"{kind}{suffix} — {action}"
 
-    Items are refused with one now; two filed before that (29 Nov 2026) are still stored.
-    """
 
-    summary = str(finding["summary"])
-    if not figures_in(summary):
-        return summary
-    detail = finding.get("detail") or {}
-    said = str(finding.get("kind") or "finding").replace("_", " ")
-    read = str(detail.get("analysis_type") or "").replace("_", " ")
-    try:
-        day = date.fromisoformat(str(detail.get("subject_date")))
-    except ValueError:
-        day = None
-    where = f" in the {read} read" if read else ""
-    when = f" of {day.day} {day:%b}" if day is not None and read else ""
-    return f"{said}{where}{when}; its line carried a figure, so it is left out"
+def messages(data: DigestData) -> list[tuple[str, str]]:
+    """The relay also slices at 5000 JS code units. All generated labels are BMP."""
+    subject, body = compose(data)
+    parts: list[str] = []
+    current = ""
+    for line in body.splitlines(keepends=True):
+        if len(current) + len(line) > operator_email.BODY_MAX and current:
+            parts.append(current)
+            current = ""
+        while len(line) > operator_email.BODY_MAX:
+            parts.append(line[: operator_email.BODY_MAX])
+            line = line[operator_email.BODY_MAX :]
+        current += line
+    if current:
+        parts.append(current)
+    if len(parts) == 1:
+        return [(subject, body)]
+    return [(f"{subject} ({i}/{len(parts)})", part) for i, part in enumerate(parts, 1)]
 
 
 def compose(data: DigestData) -> tuple[str, str]:
@@ -199,8 +251,17 @@ def compose(data: DigestData) -> tuple[str, str]:
         "",
         "THE DAILY REVIEW (shadow mode: it changes nothing)",
     ]
+    if data.reviews:
+        lines.append(
+            "- Review reports: "
+            + ", ".join(
+                f"{day.day} {day:%b} {status}" for day, status in sorted(data.reviews.items())
+            )
+        )
+        if any(status != "succeeded" for status in data.reviews.values()):
+            attention.append("review coverage")
     if data.findings:
-        lanes = Counter(LANE_WORDS.get(f["lane"], str(f["lane"])) for f in data.findings)
+        lanes = Counter(LANE_WORDS.get(f["lane"], "unknown") for f in data.findings)
         lines.append(
             f"- {len(data.findings)} findings: "
             + ", ".join(
@@ -208,11 +269,11 @@ def compose(data: DigestData) -> tuple[str, str]:
                 for lane, count in sorted(lanes.items(), key=lambda kv: (-kv[1], kv[0].lower()))
             )
         )
-        for finding in data.findings[:12]:
-            lane = LANE_WORDS.get(finding["lane"], finding["lane"])
-            lines.append(f"  • {_finding_line(finding)} ({lane}, {finding['state']})")
-        if len(data.findings) > 12:
-            lines.append(f"  • and {len(data.findings) - 12} more")
+        for finding in data.findings:
+            lane = LANE_WORDS.get(finding["lane"], "unknown")
+            lines.append(
+                f"  • {_item_id(finding)} {_finding_line(finding)} ({lane}, {_state(finding)})"
+            )
         attention.append("findings")
     else:
         lines.append("- No findings this week.")
@@ -245,6 +306,13 @@ def compose(data: DigestData) -> tuple[str, str]:
     ]
 
     lines += ["", "JOBS", f"- {sum(data.runs.values())} runs across {len(data.runs)} jobs."]
+    for name in sorted(set(data.runs) | EXPECTED_JOBS):
+        if name not in data.unhealthy:
+            lines.append(f"- {name}: {data.runs[name]} runs")
+    missing = sorted(name for name in EXPECTED_JOBS if not data.runs[name])
+    if missing:
+        lines.append("- No runs recorded: " + ", ".join(missing))
+        attention.append("missing jobs")
     if data.unhealthy:
         for job, statuses in sorted(data.unhealthy.items()):
             detail = ", ".join(f"{count} {status}" for status, count in sorted(statuses.items()))
@@ -260,11 +328,34 @@ def compose(data: DigestData) -> tuple[str, str]:
         attention.append("backup")
     else:
         lines.append(f"- Nightly backup: {backup.status} at {_when(backup.started_at_utc)}.")
-        if backup.status != "succeeded":
+        if data.week_end - backup.started_at_utc > MAX_AGE["backup"]:
+            lines.append("- Nightly backup overdue.")
+            attention.append("backup")
+        elif backup.status != "succeeded":
             attention.append("backup")
     drill = data.latest.get("backup-drill")
+    if drill is not None:
+        lines.append(f"- Daily proof check: {drill.status} at {_when(drill.started_at_utc)}.")
+    else:
+        lines.append("- Daily proof check: no run recorded.")
+    if drill is not None and data.week_end - drill.started_at_utc > MAX_AGE["backup-drill"]:
+        lines.append("- Daily proof check overdue.")
+        attention.append("overdue proof check")
     proof_age = _count(drill.counters, "proof_age_seconds") if drill else None
-    if drill is None or drill.status != "succeeded" or proof_age is None:
+    if (
+        drill is not None
+        and (proof_time := _count(drill.counters, "proof_started_epoch")) is not None
+    ):
+        proof_age = int(data.week_end.replace(tzinfo=UTC).timestamp()) - proof_time
+    elif proof_age is not None and drill is not None:
+        proof_age += max(0, int((data.week_end - drill.started_at_utc).total_seconds()))
+    if (
+        drill is None
+        or drill.status != "succeeded"
+        or proof_age is None
+        or proof_age > 8 * 86400
+        or proof_age < 0
+    ):
         lines.append("- Offsite restore proof: not confirmed this week.")
         attention.append("restore proof")
     else:
@@ -289,6 +380,7 @@ def compose(data: DigestData) -> tuple[str, str]:
             attention.append("database limits")
     else:
         lines.append("- No measurement recorded.")
+        attention.append("database limits")
 
     rail = data.latest.get("intervals-rail")
     login = _count(rail.counters, "last_login_epoch") if rail else None
@@ -306,6 +398,7 @@ def compose(data: DigestData) -> tuple[str, str]:
             attention.append("intervals.icu")
     else:
         lines.append("- No intervals.icu reading this week.")
+        attention.append("intervals.icu")
 
     lines += [
         "",

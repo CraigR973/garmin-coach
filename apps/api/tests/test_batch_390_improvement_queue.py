@@ -236,6 +236,7 @@ ROUTES = (
     ("GET", f"/api/v1/ops/packets/{uuid.uuid4()}", "read"),
     ("GET", "/api/v1/ops/items", "read"),
     ("POST", "/api/v1/ops/items", "write"),
+    ("POST", "/api/v1/ops/review-report", "write"),
     ("PATCH", f"/api/v1/ops/items/{uuid.uuid4()}", "write"),
 )
 
@@ -520,24 +521,48 @@ async def test_the_routes_read_file_and_move_items_with_their_own_tokens(
             write = {"Authorization": f"Bearer {WRITE}"}
             feed = await http.get("/api/v1/ops/review-feed", headers=read)
             assert feed.status_code == 200 and set(feed.json()) == {"data", "meta", "errors"}
+            async with factory() as session:
+                event_id = await improvement_items.record(
+                    session,
+                    source="alert",
+                    kind="backup",
+                    summary="Backup",
+                    fingerprint=str(uuid.uuid4()),
+                )
+                await session.commit()
             created = await http.post(
                 "/api/v1/ops/items",
                 headers=write,
                 json={
                     "source": "review",
                     "kind": "figure_mismatch",
-                    "summary": "Two screens named different sleep scores on one morning",
-                    "fingerprint": "sleep-score-22-nov",
-                    "detail": {"subject_date": "2026-11-22"},
+                    "topic": "sleep",
+                    "eventType": "item",
+                    "eventId": str(event_id),
+                    "words": {"loop": "Two screens named different sleep scores on one morning"},
                 },
             )
             assert created.status_code == 201, created.text
             item = created.json()["data"]["item"]
             assert item["state"] == "new" and item["source"] == "review"
+            unsafe = await http.patch(
+                f"/api/v1/ops/items/{item['id']}",
+                headers=write,
+                json={
+                    "state": "triaged",
+                    "lane": "fix_alone",
+                    "proposal": {"action": "align", "confidence": "high", "why": "private"},
+                },
+            )
+            assert unsafe.status_code == 422 and "private" not in unsafe.text
             moved = await http.patch(
                 f"/api/v1/ops/items/{item['id']}",
                 headers=write,
-                json={"state": "triaged", "lane": "fix_alone", "proposal": {"plan": "x"}},
+                json={
+                    "state": "triaged",
+                    "lane": "fix_alone",
+                    "proposal": {"action": "align", "confidence": "high"},
+                },
             )
             assert moved.status_code == 200 and moved.json()["data"]["item"]["lane"] == "fix_alone"
             refused = await http.patch(

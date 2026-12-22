@@ -7,7 +7,7 @@ findings (391) and Mark's suggestions (392). A stable fingerprint folds repeats 
 one open row; a closed row's fingerprint opens a new one.
 
 Craig's choices at batch-start (24 Nov 2026): the feed reaches back ``FEED_WINDOW_DAYS``
-(14), so a leaked read token exposes two weeks at most; a closed row keeps its ``words``
+(14), separate from the queue listing; a closed row keeps its ``words``
 (the only free text: Mark's words, the coach's summary) for ``WORDS_RETENTION_DAYS``
 (90), then a daily job wipes them and the codes and dates stay.
 
@@ -111,6 +111,7 @@ REVIEWED_ANALYSIS_TYPES: Final = (
     "post_workout",
     "post_strength",
     "post_walk",
+    "post_flexibility",
     "weekly_review",
     "monthly_review",
 )
@@ -400,7 +401,11 @@ class FeedCursor:
         parts = raw.split("|")
         if len(parts) != 3 or not parts[1] or not parts[2]:
             raise ValueError("bad cursor")
-        return cls(datetime.fromisoformat(parts[0]).replace(tzinfo=None), parts[1], parts[2])
+        return cls(
+            datetime.fromisoformat(parts[0]).replace(tzinfo=None),
+            parts[1],
+            str(uuid.UUID(parts[2])),
+        )
 
 
 def window_start(now: datetime | None = None) -> datetime:
@@ -411,11 +416,26 @@ def _event(event_type: str, at: datetime, event_id: object, **fields: Any) -> di
     return {"type": event_type, "at": at.isoformat(), "id": str(event_id), **fields}
 
 
+async def private_thread_ids(session: AsyncSession) -> set[str]:
+    # The review session retains tool output. Hide the originating turn and note.
+    private_ids: set[str] = set()
+    # Include retries which made another chat turn but no extra proposal.
+    for refs in await session.scalars(
+        select(ImprovementItem.source_refs).where(ImprovementItem.fingerprint.startswith("point:"))
+    ):
+        private_ids.update(
+            str(refs[key]) for key in ("messageId", "answerId", "analysisId") if key in refs
+        )
+        private_ids.update(refs.get("repeatTurns", []))
+    return private_ids
+
+
 async def build_feed(
     session: AsyncSession,
     *,
     since: datetime | None = None,
     cursor: FeedCursor | None = None,
+    until: datetime | None = None,
     limit: int = FEED_LIMIT_DEFAULT,
     now: datetime | None = None,
 ) -> dict[str, Any]:
@@ -436,25 +456,30 @@ async def build_feed(
     events: list[tuple[FeedCursor, dict[str, Any]]] = []
 
     def add(event_type: str, at: datetime, event_id: object, **fields: Any) -> None:
+        if until is not None and at >= until:
+            return
         key = FeedCursor(at, event_type, str(event_id))
         if cursor is not None and key <= cursor:
             return
         events.append((key, _event(event_type, at, event_id, **fields)))
 
-    # The review session retains tool output. Hide the originating turn and note.
-    private_ids: set[str] = set()
-    # Include retries which made another chat turn but no extra proposal.
-    for refs in await session.scalars(
-        select(ImprovementItem.source_refs).where(ImprovementItem.fingerprint.startswith("point:"))
-    ):
-        private_ids.update(
-            str(refs[key]) for key in ("messageId", "answerId", "analysisId") if key in refs
-        )
-        private_ids.update(refs.get("repeatTurns", []))
+    def in_page(at: Any, kind: str, ident: Any) -> Any:
+        # Apply the complete cursor before LIMIT. A burst in one second can span pages.
+        condition = at >= start
+        if until is not None:
+            condition &= at < until
+        if cursor is not None and cursor.at == start:
+            if kind < cursor.type:
+                condition &= at > start
+            elif kind == cursor.type:
+                condition &= (at > start) | (ident > uuid.UUID(cursor.id))
+        return condition
+
+    private_ids = await private_thread_ids(session)
     chats = await session.scalars(
         select(BriefMessage)
         .where(
-            BriefMessage.created_utc >= start,
+            in_page(BriefMessage.created_utc, "chat", BriefMessage.id),
             BriefMessage.id.not_in([uuid.UUID(value) for value in private_ids if value != "None"]),
         )
         .order_by(BriefMessage.created_utc, BriefMessage.id)
@@ -472,10 +497,20 @@ async def build_feed(
             originDate=message.origin_date.isoformat() if message.origin_date else None,
         )
 
-    analyses = await session.scalars(
-        select(Analysis)
+    analyses = await session.execute(
+        select(
+            Analysis.id,
+            Analysis.created_at,
+            Analysis.analysis_type,
+            Analysis.subject_date,
+            Analysis.prompt_version,
+            Analysis.model_name,
+            Analysis.verdict,
+            Analysis.output_markdown,
+            (Analysis.context_packet != {}).label("has_packet"),
+        )
         .where(
-            Analysis.created_at >= start,
+            in_page(Analysis.created_at, "read", Analysis.id),
             Analysis.analysis_type.in_(REVIEWED_ANALYSIS_TYPES),
         )
         .order_by(Analysis.created_at, Analysis.id)
@@ -492,12 +527,12 @@ async def build_feed(
             modelName=analysis.model_name,
             verdict=analysis.verdict,
             outputMarkdown=analysis.output_markdown,
-            hasPacket=bool(analysis.context_packet),
+            hasPacket=bool(analysis.has_packet),
         )
 
     ratings = await session.scalars(
         select(Feedback)
-        .where(Feedback.created_utc >= start)
+        .where(in_page(Feedback.created_utc, "rating", Feedback.id))
         .order_by(Feedback.created_utc, Feedback.id)
         .limit(per_source)
     )
@@ -517,7 +552,7 @@ async def build_feed(
 
     check_ins = await session.scalars(
         select(ManualEntry)
-        .where(ManualEntry.entry_at_utc >= start)
+        .where(in_page(ManualEntry.entry_at_utc, "checkIn", ManualEntry.id))
         .order_by(ManualEntry.entry_at_utc, ManualEntry.id)
         .limit(per_source)
     )
@@ -536,7 +571,10 @@ async def build_feed(
 
     unhealthy = await session.scalars(
         select(JobRun)
-        .where(JobRun.started_at_utc >= start, JobRun.status.in_(("degraded", "failed")))
+        .where(
+            in_page(JobRun.started_at_utc, "jobOutcome", JobRun.id),
+            JobRun.status.in_(("degraded", "failed")),
+        )
         .order_by(JobRun.started_at_utc, JobRun.id)
         .limit(per_source)
     )
@@ -552,7 +590,7 @@ async def build_feed(
 
     items = await session.scalars(
         select(ImprovementItem)
-        .where(ImprovementItem.updated_utc >= start)
+        .where(in_page(ImprovementItem.updated_utc, "item", ImprovementItem.id))
         .order_by(ImprovementItem.updated_utc, ImprovementItem.id)
         .limit(per_source)
     )
