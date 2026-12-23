@@ -554,7 +554,7 @@ words and say any line that has one again without it."""
 # table whose HRV row centred on a third (the median of Garmin's 7-day averages, also 47).
 HRV_USUAL_RULE = """His usual HRV is one number: acutePhysiology.overnightHrv.usualMs, the
 average of his nightly HRV over the 84 nights before this morning, which his 7-day HRV is
-judged against. Give it as a whole number, a half rounding up (45.5 is 46), wherever you
+judged against. Give it as a whole number, a half rounding up (52.5 is 53), wherever you
 set an HRV figure against his usual, and never give last night's reading or any other
 figure as his usual:
 last night's reading, his 7-day average, and the HRV line of Metrics vs baselines, whose

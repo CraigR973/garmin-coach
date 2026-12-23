@@ -256,5 +256,5 @@ def test_the_brief_is_told_each_rule() -> None:
     assert "never work out a weekday yourself" in prompt
     assert "day 1 of 2 is today, his first easy day back, never an earlier day" in prompt
     assert "name that move in Today's call, by the day it moves to, as one tap on Home" in prompt
-    assert "a half rounding up (45.5 is 46)" in prompt
+    assert "a half rounding up (52.5 is 53)" in prompt
     assert "never give last night's reading or any other figure as his usual" in prompt
