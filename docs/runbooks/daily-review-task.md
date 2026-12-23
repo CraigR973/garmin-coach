@@ -103,11 +103,13 @@ but `ok`, so GitHub emails Craig. The ship lane's watch never imports it.
 
 ### The UptimeRobot monitors (Craig's account)
 
-Two keyword monitors beside the existing jobs monitor, each on the Railway URL
+Two keyword monitors beside the existing jobs monitor, `Garmin Coach review` and
+`Garmin Coach digest` (added 23 Dec), each on the Railway URL
 (`https://api-production-e2bc7.up.railway.app/api/v1/health/review` and
-`.../health/digest`): keyword `"status":"ok"`, alert when it is missing, every
-5 minutes, Craig's verified email as the only contact, down and up notices, no
-repeats. A deploy can cause a brief alert.
+`.../health/digest`): keyword `"status":"ok"`, case-insensitive like the jobs
+monitor, an incident when it is missing, every 5 minutes, Craig's verified email
+as the only contact with no delay and no repeats. A deploy can cause a brief
+alert.
 
 ## Setting it up (Craig's steps)
 
