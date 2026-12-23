@@ -37,7 +37,7 @@ import uuid
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
-from typing import Any, Protocol, cast
+from typing import Any, Final, Protocol, cast
 
 import structlog
 from sqlalchemy import desc, func, select
@@ -124,10 +124,18 @@ from src.services.provenance import (
 from src.services.recorded_disruptions import (
     REVIEW_LOOKBACK_DAYS,
     RecordedDisruptions,
+    day_words,
     load_recorded_disruptions,
 )
 from src.services.sleep_scoring import age_adjusted_sleep_score_for_row
 from src.services.strength_brief import StrengthBriefResult, StrengthBriefService
+from src.services.symptom_check import (
+    EASING_CHEST_FOLLOW_UP,
+    EASING_CHEST_QUESTION,
+    EASING_FEVER_FOLLOW_UP,
+    EASING_FEVER_RETURN,
+    plain_floor_reason,
+)
 from src.services.tonight_advice import AdviceNight, review_summary
 from src.services.training_week import TrainingWeekService
 from src.services.verdict_grading import (
@@ -170,7 +178,9 @@ log: structlog.stdlib.BoundLogger = structlog.get_logger(__name__)
 # is not slipping; the drift and the sleep trend carry a noise floor; tonightAdvice
 # reports only the difference between the nights he followed the advice and those he did
 # not. Unfiltered: nothing withdrawn or regenerated; Sunday's job writes the next at v16.
-PROMPT_VERSION = "reviews-v16-2026-11-03"
+# Batch 407.8 (Decision #530): the weekly packet gains symptomHold, a symptom that still
+# held on his latest morning, and the week ahead waits on it (REVIEW_SYMPTOM_HOLD_RULE).
+PROMPT_VERSION = "reviews-v17-2026-12-16"
 PACKET_VERSION = 4
 
 PERIOD_WEEKLY = "weekly"
@@ -238,6 +248,21 @@ happened this week, and say plainly that it is weak evidence: a few nights, his 
 answer, and many other things change night to night. Never say the advice works or does
 not, and never recommend from it alone. When comparable is false, say only how many
 nights were advised and answered."""
+
+#: Batch 407.8: the 13 Dec review walked through the week ahead while a fever's floor and
+#: its follow-up still held, because the packet never carried them. More caution only.
+REVIEW_SYMPTOM_HOLD_RULE = """symptomHold, when present, is a symptom that still held on
+his latest morning (morning), and the week ahead waits on it. Kind floor is the symptom he
+reported that morning (label) and the training it allows (planLine); fever_follow_up and
+chest_follow_up mean Home asks him each morning until he says it has gone (for the chest,
+also that he has spoken to his GP or 111), and riding stays easy until then;
+chest_question means Home is waiting for his answer about a possible chest or heart
+symptom; fever_return is his easy days back after a fever, which run to easyUntil. While
+it holds, open the forward-looking part by saying that every session planned for the week
+ahead waits on it (for fever_return, the sessions up to easyUntil, by its weekday), in the
+app's own words where it gives them (reason, planLine), and present no session it covers
+as going ahead as written. Never say when it will clear, and never decide for him whether
+it has."""
 
 SYSTEM_PROMPT = f"""You are CheckMark, a private endurance and sleep coach \
 writing a periodic training-block review.
@@ -307,6 +332,8 @@ those domains were off.
 
 {PROGRESS_SIGNAL_RULE}
 {TONIGHT_ADVICE_REVIEW_RULE}
+
+{REVIEW_SYMPTOM_HOLD_RULE}
 
 {CROSS_SURFACE_AGREEMENT_RULE}"""
 
@@ -1053,6 +1080,18 @@ class ReviewService:
             packet["tonightAdvice"] = review_summary(
                 await self._tonight_advice_nights(player.id, period_start, period_end)
             )
+            # Batch 407.8: a symptom that still held on his latest morning, which the week
+            # ahead waits on.
+            latest = await self._latest_symptoms(
+                player.id, period_start, min(period_end, end_anchor)
+            )
+            packet["symptomHold"] = (
+                symptom_hold(
+                    latest[1], morning=latest[0], week_start=period_end + timedelta(days=1)
+                )
+                if latest is not None
+                else None
+            )
         latest_review = await self.latest_review(player.id, period, period_start)
         return ReviewPreview(
             period=period,
@@ -1571,6 +1610,32 @@ class ReviewService:
         # change what the period is reported to have contained.
         return delivered_rows(rows, timezone_name=timezone_name)
 
+    async def _latest_symptoms(
+        self, user_id: uuid.UUID, start: date, end: date
+    ) -> tuple[date, Any] | None:
+        """``(morning, its symptoms record)`` for his latest morning in the window (Batch 407.8).
+
+        The freshest run of that morning wins: a later check-in can set or clear a floor.
+        """
+        packet = Analysis.context_packet
+        row = (
+            await self.session.execute(
+                select(
+                    Analysis.subject_date,
+                    packet[("verdict", "acutePhysiology", "symptoms")].label("symptoms"),
+                )
+                .where(
+                    Analysis.user_id == user_id,
+                    Analysis.analysis_type == ANALYSIS_TYPE_MORNING,
+                    Analysis.subject_date >= start,
+                    Analysis.subject_date <= end,
+                )
+                .order_by(Analysis.subject_date.desc(), Analysis.generated_at_utc.desc())
+                .limit(1)
+            )
+        ).first()
+        return (row.subject_date, row.symptoms) if row is not None else None
+
     async def _planned_sessions(
         self, user_id: uuid.UUID, start: date, end: date
     ) -> list[PlannedWorkout]:
@@ -1774,6 +1839,60 @@ class ReviewService:
 # ---------------------------------------------------------------------------
 # Packet serialization
 # ---------------------------------------------------------------------------
+
+
+#: Batch 407.8: what a symptom leaves holding on a morning with no floor of its own. A
+#: very high blood pressure is that morning's reading alone, so the week does not wait on it.
+HOLD_FLOOR: Final = "floor"
+HOLD_FOLLOW_UP: Final = "follow_up"
+_HOLD_EASING_KINDS: Final = frozenset(
+    {EASING_FEVER_FOLLOW_UP, EASING_FEVER_RETURN, EASING_CHEST_FOLLOW_UP, EASING_CHEST_QUESTION}
+)
+
+
+def symptom_hold(symptoms: Any, *, morning: date, week_start: date) -> dict[str, Any] | None:
+    """A symptom that still held on his latest morning, which the week ahead waits on, or
+    ``None`` (Batch 407.8). The app's own words come with it; nothing of his own."""
+
+    if not isinstance(symptoms, Mapping):
+        return None
+    open_follow_ups = [
+        name
+        for name, key in (("fever", "feverFollowUp"), ("chest", "chestFollowUp"))
+        if isinstance(symptoms.get(key), Mapping) and symptoms[key].get("open") is True
+    ]
+    hold: dict[str, Any] = {"morning": morning.isoformat(), "openFollowUps": open_follow_ups}
+    raw_easing = symptoms.get("easing")
+    easing: Mapping[str, Any] = raw_easing if isinstance(raw_easing, Mapping) else {}
+    if symptoms.get("triggered") is True:
+        reason = symptoms.get("reason")
+        return {
+            **hold,
+            "kind": HOLD_FLOOR,
+            "label": symptoms.get("label"),
+            "reason": plain_floor_reason(reason) if isinstance(reason, str) else None,
+            "planLine": symptoms.get("planLine"),
+        }
+    if easing.get("kind") in _HOLD_EASING_KINDS:
+        hold.update(
+            kind=easing["kind"],
+            reason=easing.get("reason"),
+            planLine=easing.get("planLine"),
+            reportedOn=easing.get("reportedOn"),
+        )
+        if easing["kind"] == EASING_FEVER_RETURN:
+            day, of = easing.get("day"), easing.get("of")
+            if not isinstance(day, int) or not isinstance(of, int):
+                return None
+            easy_until = morning + timedelta(days=max(of - day, 0))
+            if easy_until < week_start:
+                return None
+            hold["easyUntil"] = easy_until.isoformat()
+            hold["easyUntilDay"] = day_words(easy_until)
+        return hold
+    if open_follow_ups:
+        return {**hold, "kind": HOLD_FOLLOW_UP, "reason": None, "planLine": None}
+    return None
 
 
 def _build_packet(

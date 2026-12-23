@@ -27,13 +27,19 @@ from collections.abc import Awaitable, Callable, Mapping
 from datetime import date
 from typing import TYPE_CHECKING, Any, Final
 
-from src.services.brief_app_sections import place_app_sections
+from src.services.brief_app_sections import (
+    place_app_sections,
+    place_tonight,
+    strip_written_tonight,
+)
 from src.services.coach_policy import STATISTICS_WORDING_LEAKS, statistics_wording_leaks
 from src.services.disruption_cause import place_cause_line, strip_cause_line
 from src.services.dumbbell_line import place_dumbbell_line, strip_dumbbell_line
 from src.services.holiday_return import place_return_line, strip_return_line
+from src.services.hrv_usual import correct_usual_hrv
 from src.services.internal_words import internal_words
 from src.services.morning_output_contract import place_readiness_line, strip_readiness_line
+from src.services.thermal_lines import place_thermal_lines, strip_thermal_lines
 
 if TYPE_CHECKING:
     from src.services.anthropic_text import AnthropicTextResult
@@ -272,7 +278,10 @@ async def repair_brief(
 
     Kept only if the check then finds none of those misses, the call's first line is
     unchanged, nothing outside the call changes a figure, and the call holds no figure it
-    did not; so a repair that drops one of the call's openings is not kept.
+    did not; so a repair that drops one of the call's openings is not kept. Batch 407: also
+    his check-in word with a word before it that changes it, a reading outside his usual
+    range said to be inside it, and the morning's suggested move left out of the call; and
+    a repair that clears some of the misses and adds none is kept.
     """
 
     from src.services.brief_check import (
@@ -280,11 +289,14 @@ async def repair_brief(
         MISS_CALL_SENTENCE,
         MISS_CALL_SHAPE,
         MISS_CALL_TOO_LONG,
+        MISS_CHECKIN_WORD,
         MISS_COLOUR_WORDS,
         MISS_ENGINE_WORDS,
         MISS_INTERNAL_WORDS,
+        MISS_RANGE_CLAIM,
         MISS_READINESS_IN_CALL,
         MISS_STATISTICS_WORDS,
+        MISS_SWAP_UNNAMED,
         check_brief,
     )
 
@@ -297,6 +309,9 @@ async def repair_brief(
         MISS_READINESS_IN_CALL,
         MISS_CALL_SHAPE,
         MISS_CALL_SENTENCE,
+        MISS_CHECKIN_WORD,
+        MISS_RANGE_CLAIM,
+        MISS_SWAP_UNNAMED,
     }
     before = check_brief(packet, markdown)
     misses = [miss for miss in before.misses if miss in fixable]
@@ -333,6 +348,27 @@ async def repair_brief(
             "what it means for today's session, as the rest of the brief already says it "
             '(for example "the ride stands as planned"). Add no figure.'
         )
+    # Batch 407: the asks below are drafts for Craig's sign-off
+    # (docs/drafts/2026-12-16-batch-407-wording.md).
+    for phrase in before.checkin_words:
+        label = phrase.rsplit(" ", 1)[-1].strip("\"'")
+        asks.append(
+            f'Give his check-in word exactly as he chose it, "you said you felt {label}", never '
+            f'with a word before it that changes it (the brief says "{phrase}"); anything his '
+            "note adds goes in a sentence of its own."
+        )
+    for sentence, measure, position in before.range_claims:
+        asks.append(
+            f'In the sentence "{sentence}", his {measure} is {position} his usual range, not '
+            "inside it: say that in the same sentence, and change no figure."
+        )
+    if MISS_SWAP_UNNAMED in misses and before.unnamed_swap is not None:
+        hard_day, move_to = before.unnamed_swap
+        moved = f"from {hard_day} to {move_to}" if hard_day else f"to {move_to}"
+        asks.append(
+            'In the "Today\'s call" section, say in a few words that Home offers, in one tap, to '
+            f"move the hard session {moved} and bring the easier one forward. Add no figure."
+        )
     words = [
         *_leaked_words(markdown),
         *before.colour_words,
@@ -356,9 +392,13 @@ async def repair_brief(
     first_line = old_call.strip().splitlines()[0] if old_call.strip() else ""
     # Each reason a repair is not kept, named, so a rejection can be read afterwards (the
     # 3 Nov replay rejected one with no miss left and could not say why).
+    # Batch 407: a repair that clears some of the misses it was asked to and adds none is
+    # kept, so a mended length is not thrown away for a miss the draft already had.
+    watched = fixable | {MISS_CALL_OPENING}
+    left = set(after.misses) & watched
     reasons = {
         "empty": not repaired,
-        "missesLeft": bool(set(after.misses) & (fixable | {MISS_CALL_OPENING})),
+        "missesLeft": bool(left) and not left < (set(before.misses) & watched),
         "firstLineChanged": bool(first_line) and not new_call.strip().startswith(first_line),
         "figuresOutsideCallChanged": _figures(new_rest) != _figures(old_rest),
         "newFigureInCall": not _subset(_figures(new_call), _figures(old_call)),
@@ -371,7 +411,10 @@ async def repair_brief(
             "failed": failed,
             "missesAfter": list(after.misses),
         }
-    return repaired, {**record, "outcome": OUTCOME_REPAIRED, "callWordsAfter": after.call_words}
+    kept: dict[str, Any] = {**record, "outcome": OUTCOME_REPAIRED, "callWordsAfter": after.call_words}
+    if left:
+        kept["missesAfter"] = [miss for miss in after.misses if miss in watched]
+    return repaired, kept
 
 
 async def finish_brief(
@@ -387,15 +430,28 @@ async def finish_brief(
     line naming a holiday as the likely cause is the app's too, and is handled as the
     readiness line is: any copy taken out first, the line placed after the repair.
     Batch 405: and so is the line on the day's dumbbell session, placed after it. Batch 406:
-    and the line on his first mornings home after a holiday, between those two.
+    and the line on his first mornings home after a holiday, between those two. Batch 407:
+    and the lines on the bedroom and the wind that open "Thermal / environment", and the
+    call's "Tonight:" sentence on a morning with tonight's advice, placed first after the
+    repair so it ends the call.
     """
 
-    stripped = strip_dumbbell_line(
-        strip_return_line(strip_cause_line(strip_readiness_line(packet, markdown)))
+    stripped = strip_written_tonight(
+        packet,
+        strip_thermal_lines(
+            strip_dumbbell_line(
+                strip_return_line(strip_cause_line(strip_readiness_line(packet, markdown)))
+            )
+        ),
     )
+    # Batch 407.7: his usual HRV said one way, corrected in code (the repair keeps figures).
+    stripped, corrected = correct_usual_hrv(packet, stripped)
     text = place_app_sections(packet, stripped)
     repaired: dict[str, Any] = {"attempted": False}
     if call is not None:
         text, repaired = await repair_brief(packet, text, call=call)
+    if corrected:
+        repaired = {**repaired, "hrvUsualCorrected": corrected}
+    text = place_tonight(packet, text)
     placed = place_return_line(packet, place_cause_line(packet, place_readiness_line(packet, text)))
-    return place_dumbbell_line(packet, placed), repaired
+    return place_thermal_lines(packet, place_dumbbell_line(packet, placed)), repaired

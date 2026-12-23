@@ -55,7 +55,13 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final
 
-from src.services.brief_app_sections import is_app_call
+from src.services.brief_app_sections import (
+    METRICS_HEADING,
+    call_without_tonight,
+    is_app_call,
+    metric_position,
+    section_span,
+)
 from src.services.coach_policy import statistics_wording_leaks
 from src.services.disruption_cause import strip_cause_line
 from src.services.dumbbell_line import strip_dumbbell_line
@@ -76,6 +82,12 @@ MISS_INTERNAL_WORDS: Final = "internal_words"
 MISS_CALL_SENTENCE: Final = "call_sentence"
 MISS_STAGE_AGE_BAND: Final = "stage_age_band"
 MISS_STAGE_TOTAL: Final = "stage_total"
+#: Batch 407: his check-in word with a word before it that changes it ("well below Meh").
+MISS_CHECKIN_WORD: Final = "checkin_word"
+#: Batch 407: a reading outside his usual range said to be inside it.
+MISS_RANGE_CLAIM: Final = "range_claim"
+#: Batch 407: the morning's suggested move, which Home offers in one tap, left out of the call.
+MISS_SWAP_UNNAMED: Final = "swap_unnamed"
 MISSES: Final = (
     MISS_CALL_NOT_FIRST,
     MISS_CALL_OPENING,
@@ -90,6 +102,9 @@ MISSES: Final = (
     MISS_CALL_SENTENCE,
     MISS_STAGE_AGE_BAND,
     MISS_STAGE_TOTAL,
+    MISS_CHECKIN_WORD,
+    MISS_RANGE_CLAIM,
+    MISS_SWAP_UNNAMED,
 )
 
 _HEADING = re.compile(r"^\s{0,3}#{1,6}\s+(?P<heading>.+?)\s*#*\s*$", re.MULTILINE)
@@ -199,12 +214,111 @@ _FINITE_VERB = re.compile(
     r"remains?|fits?|works?|keeps?|lets?|leaves?|turns?|comes?|gets?|gives?|takes?|calls?|"
     r"says?|tells?|shows?|suggests?|points?|moves?|lifts?|drops?|lands?|rates?|reflects?|"
     r"matters?|helps?|allows?|asks?|favours?|supports?|carries|carry|runs?|ride|rides|"
-    r"swap|swaps|ease|eases|skip|skips|drop|move|hold|keep|stay|go|take|do)\b"
+    r"swap|swaps|ease|eases|skip|skips|drop|move|hold|keep|stay|go|take|do|"
+    # Batch 407: "the hard intervals become an easy spin" (15 Dec) is a whole sentence, and
+    # "Because you said you felt flat" ends its clause at "said": the common past tenses
+    # that are not "-ed", less those that are also nouns ("a set", "the fatigue left").
+    r"become|becomes|became|said|felt|told|wrote|slept|kept|got|rode|ran|made|took|gave|"
+    r"came|went|held|sat|stood|fell|rose|woke|meant|found|saw|thought|knew|began|lost|"
+    r"spent|brought)\b"
     r"|\b\w{3,}ed\b"
     r"|\b(?:it|that|there|what|here|who|he|she|this|everything|nothing|one)['’]s\b"
     r"|\b\w+['’](?:re|ve|ll|d)\b",
     re.IGNORECASE,
 )
+
+
+#: Batch 407: a word before his check-in word that changes it: "well below Meh", "around a
+#: Meh", "about Meh" (13 and 14 Dec). His word is quoted as he chose it.
+_CHECKIN_QUALIFIER: Final = (
+    r"(?i:(?:(?:well|just|a bit|a little|a touch|slightly|somewhat|one notch)\s+)?"
+    r"(?:below|above|under|over|around|about|near|beneath|short of|close to|better than|"
+    r"worse than))\s+(?i:an?\s+)?[\"']?"
+)
+#: Batch 407: a sentence saying readings sit inside his usual (15 Dec: "both comfortably
+#: within what your recent nights look like", of a resting heart rate just above its range).
+_RANGE_CLAIM: Final = re.compile(
+    r"\b(?:within|inside)\b[^.!?\n]{0,40}?\b(?:usual|normal|typical|recent nights)\b",
+    re.IGNORECASE,
+)
+#: The measures such a sentence names, as the metrics list holds them. His HRV is left out:
+#: a sentence can mean last night's reading or his 7-day average, which have different usuals.
+_RANGE_MEASURES: Final = (
+    (r"\bresting heart rate\b", "resting_heart_rate_bpm", "resting heart rate"),
+    (r"\bage-adjusted sleep score\b", "age_adjusted_sleep_score", "age-adjusted sleep score"),
+    (r"(?<!adjusted )\bsleep score\b", "sleep_score", "sleep score"),
+    (r"\bbreathing rate\b|\brespiration\b", "average_respiration", "breathing rate"),
+    (r"\bblood oxygen\b|\bSpO2\b", "average_spo2_pct", "blood oxygen"),
+    (r"\breadiness\b", "readiness_score", "readiness"),
+    (r"\bBody Battery\b", "body_battery_charge", "Body Battery"),
+)
+_CONTRAST: Final = re.compile(r"[,;]|\s(?:while|but|whereas|though|although)\s", re.IGNORECASE)
+
+
+def _checkin_labels(packet: Mapping[str, Any]) -> list[str]:
+    verdict = _mapping(packet.get("verdict"))
+    labels = [verdict.get("subjectiveLabel")]
+    entries = packet.get("manualEntries")
+    for entry in entries if isinstance(entries, list) else []:
+        labels.append(_mapping(entry).get("subjectiveLabel"))
+    return sorted({label for label in labels if isinstance(label, str) and label})
+
+
+def qualified_checkin_words(packet: Mapping[str, Any], markdown: str) -> tuple[str, ...]:
+    """Each place his check-in word is given with a word before it that changes it."""
+
+    labels = _checkin_labels(packet)
+    if not labels:
+        return ()
+    pattern = re.compile(
+        _CHECKIN_QUALIFIER + "(?:" + "|".join(re.escape(label) for label in labels) + r")\b"
+    )
+    found = (" ".join(match.group(0).split()) for match in pattern.finditer(_normalise(markdown)))
+    return tuple(dict.fromkeys(found))
+
+
+def _without_metrics_list(markdown: str) -> str:
+    span = section_span(markdown, METRICS_HEADING)
+    return markdown if span is None else markdown[: span[0]] + markdown[span[2] :]
+
+
+def range_claims(packet: Mapping[str, Any], markdown: str) -> tuple[tuple[str, str, str], ...]:
+    """``(sentence, measure, where it sits)`` for each reading said to be inside his usual
+    that the metrics list puts outside his usual range (Batch 407)."""
+
+    found: list[tuple[str, str, str]] = []
+    text = _without_metrics_list(markdown)
+    for sentence in re.split(r"(?<=[.!?])\s+|\n+", text):
+        claim = _RANGE_CLAIM.search(sentence)
+        if claim is None:
+            continue
+        before = sentence[: claim.start()]
+        breaks = [match.end() for match in _CONTRAST.finditer(before)]
+        clause_start = breaks[-1] if breaks else 0
+        clause = sentence[clause_start : claim.end()]
+        # "both"/"all" reach back to the measures named before them in the sentence.
+        if re.search(r"\b(?:both|all|each)\b", clause, re.IGNORECASE):
+            clause = sentence[: claim.end()]
+        for pattern, key, label in _RANGE_MEASURES:
+            if not re.search(pattern, clause, re.IGNORECASE):
+                continue
+            position = metric_position(packet, key)
+            if position is not None and position != "inside":
+                found.append((" ".join(sentence.split()), label, position))
+    return tuple(dict.fromkeys(found))
+
+
+def unnamed_swap(packet: Mapping[str, Any], call: str) -> tuple[str, str] | None:
+    """``(the hard session's day, the day it moves to)`` when the morning suggests a move the
+    call never names, else ``None`` (Batch 407)."""
+
+    swap = _mapping(_mapping(packet.get("verdict")).get("swapSuggestion"))
+    move_to = swap.get("moveToWeekday")
+    if not swap.get("hardWorkoutId") or not isinstance(move_to, str) or not move_to:
+        return None
+    if re.search(rf"\b{re.escape(move_to)}\b", call, re.IGNORECASE):
+        return None
+    return str(swap.get("hardWeekday") or ""), move_to
 
 
 def because_without_main_clause(call: str) -> str | None:
@@ -258,6 +372,9 @@ class BriefCheck:
     incomplete_call_sentence: str | None = None
     stage_age_lines: tuple[str, ...] = ()
     stage_totals: tuple[str, ...] = ()
+    checkin_words: tuple[str, ...] = ()
+    range_claims: tuple[tuple[str, str, str], ...] = ()
+    unnamed_swap: tuple[str, str] | None = None
     details: Mapping[str, Any] = field(default_factory=dict)
 
     @property
@@ -278,6 +395,12 @@ class BriefCheck:
             "incompleteCallSentence": self.incomplete_call_sentence,
             "stageAgeLines": list(self.stage_age_lines),
             "stageTotals": list(self.stage_totals),
+            "checkinWords": list(self.checkin_words),
+            "rangeClaims": [
+                {"sentence": sentence, "measure": measure, "position": position}
+                for sentence, measure, position in self.range_claims
+            ],
+            "unnamedSwap": list(self.unnamed_swap) if self.unnamed_swap else None,
         }
 
 
@@ -450,6 +573,7 @@ def check_brief(packet: Mapping[str, Any], markdown: str) -> BriefCheck:
     readiness_in_call = False
     missing_openings: tuple[str, ...] = ()
     incomplete_sentence: str | None = None
+    swap: tuple[str, str] | None = None
     if call is not None:
         lines = [line.strip() for line in call.strip().splitlines() if line.strip()]
         opening = _normalise(re.sub(r"[*_`>]", "", lines[0])) if lines else ""
@@ -457,12 +581,17 @@ def check_brief(packet: Mapping[str, Any], markdown: str) -> BriefCheck:
             _normalise(headline) not in opening or (reading and _normalise(reading) not in opening)
         ):
             misses.append(MISS_CALL_OPENING)
+        # Batch 396: on a day with no session the app writes the call itself, in words he
+        # already reads on Home: the shape asked of the model's call is not asked of it.
+        app_written = is_app_call(packet, call)
+        # Batch 407: on a morning with tonight's advice the call's "Tonight:" sentence is the
+        # app's too, so the call is checked without it, as the model was asked to write it.
+        if not app_written:
+            call = call_without_tonight(packet, call)
         # Batch 377.1: every word under the call's heading counts, as Mark reads it there.
         call_words = len(re.findall(r"\S+", call))
         readiness_in_call = _restates_readiness_trend(call, packet)
-        # Batch 396: on a day with no session the app writes the call itself, in words he
-        # already reads on Home: the shape asked of the model's call is not asked of it.
-        if not is_app_call(packet, call):
+        if not app_written:
             if call_words > CALL_SECTION_MAX_WORDS:
                 misses.append(MISS_CALL_TOO_LONG)
             plain_call = _normalise(re.sub(r"\*\*|__|`", "", call))
@@ -472,6 +601,7 @@ def check_brief(packet: Mapping[str, Any], markdown: str) -> BriefCheck:
                 if not pattern.search(plain_call)
             )
             incomplete_sentence = because_without_main_clause(call)
+            swap = unnamed_swap(packet, call)
     elif headline:
         misses.append(MISS_CALL_OPENING)
 
@@ -533,6 +663,14 @@ def check_brief(packet: Mapping[str, Any], markdown: str) -> BriefCheck:
     stage_totals = _stage_totals(packet, markdown)
     if stage_totals:
         misses.append(MISS_STAGE_TOTAL)
+    checkin = qualified_checkin_words(packet, markdown)
+    if checkin:
+        misses.append(MISS_CHECKIN_WORD)
+    claims = range_claims(packet, markdown)
+    if claims:
+        misses.append(MISS_RANGE_CLAIM)
+    if swap is not None:
+        misses.append(MISS_SWAP_UNNAMED)
 
     return BriefCheck(
         misses=tuple(misses),
@@ -546,5 +684,8 @@ def check_brief(packet: Mapping[str, Any], markdown: str) -> BriefCheck:
         incomplete_call_sentence=incomplete_sentence,
         stage_age_lines=stage_age,
         stage_totals=stage_totals,
+        checkin_words=checkin,
+        range_claims=claims,
+        unnamed_swap=swap,
         details={"heading": TODAYS_CALL_HEADING},
     )

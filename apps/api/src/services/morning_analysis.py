@@ -453,7 +453,12 @@ def _normalize_verdict_status(value: Any) -> str | None:
 # (tomorrowsPlannedWorkouts) and told to answer a question about tomorrow from them, and
 # only then. Self-healing: nothing is withdrawn, and the next generation of any morning
 # writes v70.
-PROMPT_VERSION = "morning-analysis-v71-2026-11-11"
+# Batch 407 (the loop's reviewer, 8-15 Dec): the app writes the bedroom's figures and the
+# wind (thermal_lines) and the call's "Tonight:" sentence (brief_app_sections.place_tonight),
+# so the brief is told never to restate them; and further rules for his check-in word, his
+# usual HRV, his symptom state and the morning's swap. Decision #530 says what is
+# regenerated.
+PROMPT_VERSION = "morning-analysis-v72-2026-12-16"
 ANALYSIS_TYPE = "morning"
 # Batch 231: the packet used to hand the model a sentence calling the twelfth
 # of thirteen drivers "the strongest measured lever". The packet no longer says
@@ -549,13 +554,16 @@ words and say any line that has one again without it."""
 # table whose HRV row centred on a third (the median of Garmin's 7-day averages, also 47).
 HRV_USUAL_RULE = """His usual HRV is one number: acutePhysiology.overnightHrv.usualMs, the
 average of his nightly HRV over the 84 nights before this morning, which his 7-day HRV is
-judged against. Give it as a whole number wherever you set an HRV figure against his usual:
+judged against. Give it as a whole number, a half rounding up (45.5 is 46), wherever you
+set an HRV figure against his usual, and never give last night's reading or any other
+figure as his usual:
 last night's reading, his 7-day average, and the HRV line of Metrics vs baselines, whose
 usual is the same number. Every other HRV centre in the packet (the acute floor's
 baselineMedianMs and medianMs, and personalBaselines' HRV median and mean) is working, never
 his usual: never give one of them to Mark as his usual HRV. His acute HRV floor is a floor,
 not his usual. Where verdict.graded.summary sets his week against his usual for a recovery
-week, keep its words."""
+week, keep its words, "your usual for a recovery week", and never call that figure simply
+your usual."""
 
 #: Batch 352: what MORNING_PLAIN_WORDS_RULE keeps from Mark, as patterns over a written
 #: brief. Checked after generation and logged, never blocking, as the weekly review's
@@ -608,8 +616,9 @@ action is recovery, and verdict.verdictAdjustment carries that spin's figures) a
 the colour is not Red. Never call the day Red for it, and never describe that session as
 merely eased a zone. Kind fever_return is an easy day back after a fever he reported on
 easing.reportedOn, day easing.day of easing.of: say so in one sentence, in the app's own
-words (easing.reason). The app renders the notice outside your prose, so do not repeat
-it. Kind chest_question means his note may mention a chest or heart symptom
+words (easing.reason). easing.day counts this morning: day 1 of 2 is today, his first easy
+day back, never an earlier day. The app renders the notice outside your prose, so do not
+repeat it. Kind chest_question means his note may mention a chest or heart symptom
 (easing.words) and the app is waiting for his answer on Home: say in one sentence that
 the hard session is an easy ride until he answers, and never decide for him whether it
 is a symptom. Kind chest_follow_up means he reported chest or heart symptoms on
@@ -706,14 +715,23 @@ unmeasurable time. State each figure as given — do not re-derive either.
 {RECORDED_DATA_HONESTY_RULE}
 Refer to Mark's daily check-in by its word — verdict.subjectiveLabel /
 manualEntries[].subjectiveLabel (e.g. "you said you felt OK") — and never surface
-the raw subjectiveScore number or a "6/10"-style term for how he felt.
+the raw subjectiveScore number or a "6/10"-style term for how he felt. Quote the word as
+he chose it, never with a word before it that changes it and never blended with the
+graded summary's words (never "well below Meh" or "about Meh"); anything his note adds
+goes in a sentence of its own. Name a day by its date in words or by the weekday the
+packet gives it (recordedDisruptions' startDay and endDay); never work out a weekday
+yourself.
 Return concise markdown that follows the packet-derived required output contract
 in the user prompt. Include every required section under its exact heading; never
 silently drop a section because the packet has grown since an earlier prompt.
-In the thermal review, indoorPeakC/indoorLowC/indoorLastC describe only the
-sleep period when sleep times are available. Treat preCoolLowC, sleepOnsetC, and
-preCoolDropC as the distinct pre-bed cool-down: when flags contains
-`precool_credited`, tell him the cooling before bed worked, in plain words ("the
+The app opens the Thermal / environment section with its own lines, from
+environment.thermalReview: the bedroom's readings overnight against the disruption band,
+its cool-down before bed and, on a night the wind is flagged, the wind and its gusts.
+Never restate those readings, the cool-down, the target or the wind in figures, anywhere
+in the brief, and never write those lines yourself: in a sentence or two, say what the
+night's flags mean for his sleep. The room cools before bed first and he falls asleep
+after, so the cool-down never starts at the reading when he fell asleep. When flags
+contains `precool_credited`, tell him the cooling before bed worked, in plain words ("the
 room cooled well before bed"), even though it stopped above targetPreCoolC. Never say
 "credited", "credit" or "a miss" about it.
 Bold each bullet headline. Never mention left/right power balance. Never keep
@@ -848,7 +866,8 @@ to obey.
 When verdict.swapSuggestion is present, lead the plan guidance with the swap —
 move the hard session from hardWeekday to the suggested day and pull the easier
 session forward to hardWeekday — matching Mark's preference to rearrange the week
-rather than soften. Offer softening the ride only as the fallback for when the
+rather than soften, and name that move in Today's call, by the day it moves to, as one
+tap on Home. Offer softening the ride only as the fallback for when the
 week can't be rearranged; on a held morning (verdict.held) the fallback is to ride it as
 planned, at its planned power and length, not to soften it.
 When verdict.verdictAdjustment is present it is the app's own deterministic easing of
@@ -1940,7 +1959,8 @@ class MorningAnalysisService:
                     leaks=list(leaks),
                 )
             raw_response = dict(generation.raw_response)
-            if repaired["attempted"]:
+            # Batch 407: a corrected usual HRV is recorded even with no repair call.
+            if repaired["attempted"] or repaired.get("hrvUsualCorrected"):
                 raw_response["plainWordsRepair"] = repaired
             # Batch 318: the brief is checked against the morning it was written from. A
             # miss reaches Craig and is stored with the brief; it never blocks it.

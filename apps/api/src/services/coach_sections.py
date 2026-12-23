@@ -289,10 +289,15 @@ def thermal_review(
         float(row.temperature_c) for row in pre_cool_rows if row.temperature_c is not None
     ]
     if pre_cool_values:
+        # Batch 407: where the evening's readings began, carried for the brief's own line
+        # on the cool-down (``thermal_lines``): the low and the drop, each rounded, can sum
+        # to a tenth off it.
+        pre_cool_start: float | None = pre_cool_values[0]
         pre_cool_low = min(pre_cool_values)
         sleep_onset = pre_cool_values[-1]
         pre_cool_drop = max(0.0, pre_cool_values[0] - pre_cool_low)
     else:
+        pre_cool_start = None
         pre_cool_low = None
         sleep_onset = None
         pre_cool_drop = None
@@ -319,8 +324,9 @@ def thermal_review(
     # reports two, and 29 of the 43 morning briefs since 1 Oct quoted them that way. Rounded
     # here, after the flags above were set from the readings themselves, so no flag moves.
     peak, low, last = (_one_decimal(value) for value in (peak, low, last))
-    pre_cool_low, sleep_onset, pre_cool_drop = (
-        _one_decimal(value) for value in (pre_cool_low, sleep_onset, pre_cool_drop)
+    pre_cool_start, pre_cool_low, sleep_onset, pre_cool_drop = (
+        _one_decimal(value)
+        for value in (pre_cool_start, pre_cool_low, sleep_onset, pre_cool_drop)
     )
     return {
         "sampleCount": len(values),
@@ -377,6 +383,7 @@ def thermal_review(
         "indoorPeakC": peak,
         "indoorLowC": low,
         "indoorLastC": last,
+        "preCoolStartC": pre_cool_start,
         "preCoolLowC": pre_cool_low,
         "sleepOnsetC": sleep_onset,
         "preCoolDropC": pre_cool_drop,

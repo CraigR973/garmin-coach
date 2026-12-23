@@ -320,16 +320,20 @@ def test_a_recovery_weeks_usual_is_named_beside_the_ordinary_one() -> None:
             ],
         }
     ]
-    hrv = next(line for line in metrics_lines(packet) if "7-day average HRV" in line)
+    # Batch 407: only when the call does set it against that usual.
+    call = "Your 7-day HRV is 51 ms against 57, your usual for a recovery week."
+    hrv = next(line for line in metrics_lines(packet, call) if "7-day average HRV" in line)
     assert hrv == (
         "- **7-day average HRV:** 51 ms, against your usual 55 ms and below your usual range "
         "of 54–58 ms. Today's call sets it against 57 ms, your usual for a recovery week."
     )
+    plain = next(line for line in metrics_lines(packet) if "7-day average HRV" in line)
+    assert "recovery week" not in plain
     # An ordinary week's reference adds nothing.
     packet["verdict"]["graded"]["domains"][0]["signals"][0]["reference"] = (
         "his usual 55.3 ms, SD 4.1 ms"
     )
-    hrv = next(line for line in metrics_lines(packet) if "7-day average HRV" in line)
+    hrv = next(line for line in metrics_lines(packet, call) if "7-day average HRV" in line)
     assert "recovery week" not in hrv
 
 

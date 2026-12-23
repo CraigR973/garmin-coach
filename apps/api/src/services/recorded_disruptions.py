@@ -97,8 +97,15 @@ MEANING: Final = (
     "now or last night. firstMorning to lastMorning are the "
     "mornings it covers; settleBy is a week after the last, when his numbers should be "
     "back in his usual range if it was the cause. A disruption not listed here is not "
-    "on record."
+    "on record. startDay and endDay are its first and last dates with their weekday, as "
+    "he reads them: name those days in these words."
 )
+
+
+def day_words(day: date) -> str:
+    """``Sunday 13 Dec`` (Batch 407: on 15 Dec the brief called a Sunday "Saturday")."""
+
+    return f"{day.strftime('%A')} {day.day} {day.strftime('%b')}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -140,6 +147,8 @@ class RecordedDisruption:
             "reason": self.reason,
             "startDate": self.start_date.isoformat(),
             "endDate": self.end_date.isoformat(),
+            "startDay": day_words(self.start_date),
+            "endDay": day_words(self.end_date),
             "firstMorning": self.first_morning.isoformat(),
             "lastMorning": self.last_morning.isoformat(),
             "settleBy": self.settle_by.isoformat(),
