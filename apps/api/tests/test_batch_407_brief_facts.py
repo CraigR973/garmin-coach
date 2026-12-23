@@ -264,3 +264,30 @@ def test_the_brief_is_told_each_rule() -> None:
     assert "name that move in Today's call, by the day it moves to, as one tap on Home" in prompt
     assert "a half rounding up (52.5 is 53)" in prompt
     assert "never give last night's reading or any other figure as his usual" in prompt
+
+
+# -- the call's openings after a quoted note (found by the 23 Dec eval) -----------------------
+
+
+def test_a_because_sentence_after_a_quoted_note_is_found() -> None:
+    """A sentence ending in his quoted note ('… first thing."') still ends there.
+
+    The 23 Dec eval failed two briefs whose "Because" sentence followed one ending in a
+    closing quote: the opening pattern wanted the full stop straight before the space.
+    """
+
+    for close in ('"', "\u201d", "'", "\u2019", ")"):
+        call = (
+            f'You noted feeling "a bit tired first thing.{close} Because your HRV has stayed '
+            "down, the ride eases a little. This would change it: your HRV coming back."
+        )
+        result = check_brief(_morning(), _brief(call))
+        assert "Because" not in result.missing_openings, close
+        assert "call_shape" not in result.misses, close
+
+
+def test_a_because_inside_a_sentence_still_does_not_count() -> None:
+    call = (
+        "Your HRV is down, because of the holiday, and the ride eases. This would change it: rest."
+    )
+    assert "Because" in check_brief(_morning(), _brief(call)).missing_openings
