@@ -21,3 +21,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Read production's health
         run: python scripts/watchdog.py --base-url https://api-production-e2bc7.up.railway.app
+      # Independent of the rollback inputs, even if the jobs check fails.
+      - name: Check review, digest and external polling
+        if: ${{ !cancelled() }}
+        run: python scripts/check_review_monitor.py
