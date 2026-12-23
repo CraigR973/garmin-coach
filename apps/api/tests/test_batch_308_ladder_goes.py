@@ -236,8 +236,10 @@ V72_REWORDS = (
         "in the brief, and never write those lines yourself: in a sentence or two, say what the\n"
         "night's flags mean for his sleep. The room cools before bed first and he falls asleep\n"
         "after, so the cool-down never starts at the reading when he fell asleep. When flags\n"
-        "contains `precool_credited`, the room cooled by a degree or more before bed: tell him the\n"
-        'cooling before bed worked, in plain words ("the room cooled well before bed"), even though\n'
+        "contains `precool_credited`, the room cooled by a degree or more before bed: "
+        "tell him the\n"
+        'cooling before bed worked, in plain words ("the room cooled well before bed"), '
+        "even though\n"
         "it stopped above targetPreCoolC. When it contains `room_cool_before_bed`, the room was\n"
         "already below the band before bed without much cooling: say the room was already cool\n"
         'before bed, never that the cooling worked or that it cooled well. Never say "credited",\n'
@@ -250,7 +252,8 @@ V72_REWORDS = (
         '"credited", "credit" or "a miss" about it.\n',
     ),
     (
-        "words (easing.reason). easing.day counts this morning: day 1 of 2 is today, his first easy\n"
+        "words (easing.reason). easing.day counts this morning: day 1 of 2 is today, "
+        "his first easy\n"
         "day back, never an earlier day. The app renders the notice outside your prose, so do not\n"
         "repeat it. Kind chest_question",
         "words (easing.reason). The app renders the notice outside your prose, so do not repeat\n"

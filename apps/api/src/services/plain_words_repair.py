@@ -411,7 +411,11 @@ async def repair_brief(
             "failed": failed,
             "missesAfter": list(after.misses),
         }
-    kept: dict[str, Any] = {**record, "outcome": OUTCOME_REPAIRED, "callWordsAfter": after.call_words}
+    kept: dict[str, Any] = {
+        **record,
+        "outcome": OUTCOME_REPAIRED,
+        "callWordsAfter": after.call_words,
+    }
     if left:
         kept["missesAfter"] = [miss for miss in after.misses if miss in watched]
     return repaired, kept

@@ -80,10 +80,7 @@ def _recovery_week(packet: dict[str, Any]) -> dict[str, Any]:
 
 
 def _brief(call: str, rest: str = "You slept well.") -> str:
-    return (
-        f"## Today's call\n\nAs planned · Ready\n\n{call}\n\n"
-        f"## Sleep and recovery\n\n{rest}\n"
-    )
+    return f"## Today's call\n\nAs planned · Ready\n\n{call}\n\n## Sleep and recovery\n\n{rest}\n"
 
 
 # -- 407.7: his usual HRV --------------------------------------------------------------------
@@ -93,7 +90,9 @@ def test_his_usual_is_rounded_as_the_list_rounds_it() -> None:
     packet = _morning()
     assert usual_hrv(packet) == 56
 
-    text, corrections = correct_usual_hrv(packet, _brief("Your 7-day HRV is 51 against your usual 55."))
+    text, corrections = correct_usual_hrv(
+        packet, _brief("Your 7-day HRV is 51 against your usual 55.")
+    )
 
     assert "51 against your usual 56." in text
     assert corrections == [{"said": "55", "corrected": "56", "kind": "usual"}]
@@ -139,6 +138,7 @@ def test_the_metrics_list_and_other_measures_are_left_alone() -> None:
 
 def test_the_lists_recovery_week_line_only_when_the_call_gives_that_usual() -> None:
     packet = _recovery_week(_morning())
+
     def hrv(call: str) -> str:
         return next(line for line in metrics_lines(packet, call) if "HRV" in line)
 
@@ -179,11 +179,14 @@ async def test_his_check_in_word_is_quoted_as_he_chose_it() -> None:
         seen.append(user)
         return _brief('You said you felt "Meh".')
 
-    text, record = await finish_brief(packet, _brief('You said you felt well below "Meh".'), call=call)
+    text, record = await finish_brief(
+        packet, _brief('You said you felt well below "Meh".'), call=call
+    )
 
     assert record["outcome"] == OUTCOME_REPAIRED
-    assert 'never with a word before it that changes it (the brief says "well below "Meh")' in (
-        seen[0]
+    assert (
+        'never with a word before it that changes it (the brief says "well below "Meh")'
+        in (seen[0])
     )
     assert "well below" not in text
 
@@ -192,7 +195,10 @@ async def test_his_check_in_word_is_quoted_as_he_chose_it() -> None:
 
 
 def test_a_reading_just_above_its_range_is_never_said_to_be_inside_it() -> None:
-    claim = "Overnight HRV averaged 60 ms and resting heart rate was 52 bpm — both comfortably within what your recent nights look like."
+    claim = (
+        "Overnight HRV averaged 60 ms and resting heart rate was 52 bpm — both comfortably "
+        "within what your recent nights look like."
+    )
     check = check_brief(_morning(), _brief("Fine.", claim))
 
     assert MISS_RANGE_CLAIM in check.misses
@@ -252,7 +258,7 @@ def test_each_disruption_names_its_days_with_their_weekday() -> None:
 def test_the_brief_is_told_each_rule() -> None:
     prompt = " ".join(SYSTEM_PROMPT.split())
 
-    assert 'never with a word before it that changes it and never blended' in prompt
+    assert "never with a word before it that changes it and never blended" in prompt
     assert "never work out a weekday yourself" in prompt
     assert "day 1 of 2 is today, his first easy day back, never an earlier day" in prompt
     assert "name that move in Today's call, by the day it moves to, as one tap on Home" in prompt

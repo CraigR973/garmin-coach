@@ -33,7 +33,9 @@ class _Sleep:
 
 
 def _flags(evening: list[float]) -> list[str]:
-    rows = [_Reading(21 + index // 4, (index % 4) * 15, value) for index, value in enumerate(evening)]
+    rows = [
+        _Reading(21 + index // 4, (index % 4) * 15, value) for index, value in enumerate(evening)
+    ]
     rows += [_Reading(3, 0, 18.4), _Reading(7, 0, 18.1)]
     review: dict[str, Any] = thermal_review(rows, None, {}, sleep=_Sleep())  # type: ignore[arg-type]
     return list(review["flags"])

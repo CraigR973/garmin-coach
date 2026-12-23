@@ -217,4 +217,6 @@ def place_thermal_lines(packet: Mapping[str, Any], markdown: str) -> str:
         return f"{text.rstrip()}\n\n{section}"
     heading_end = span[1]
     rest = text[heading_end:].lstrip("\n")
-    return f"{text[:heading_end]}\n{block}\n\n{rest}" if rest else f"{text[:heading_end]}\n{block}\n"
+    return (
+        f"{text[:heading_end]}\n{block}\n\n{rest}" if rest else f"{text[:heading_end]}\n{block}\n"
+    )

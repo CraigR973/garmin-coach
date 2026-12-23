@@ -804,8 +804,7 @@ RESPIRATION_COLD_ASK: Final = (
 #: asks for nothing he has already told the app (11 Dec: it asked on a day he had reported
 #: a fever). Draft for Craig's sign-off (docs/drafts/2026-12-16-batch-407-wording.md).
 RESPIRATION_ALREADY_REPORTED: Final = (
-    "You've already told me you've been unwell, so there's nothing to add unless "
-    "something changes."
+    "You've already told me you've been unwell, so there's nothing to add unless something changes."
 )
 
 

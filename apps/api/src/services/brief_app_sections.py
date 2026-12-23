@@ -298,9 +298,7 @@ def metrics_lines(packet: Mapping[str, Any], call: str = "") -> list[str]:
     }
     keys: list[str] = [key for key in _ORDER if key in by_key]
     keys += [key for key in by_key if key not in _ORDER]
-    lines = [
-        line for key in keys if (line := _metric_line(packet, by_key[key], call)) is not None
-    ]
+    lines = [line for key in keys if (line := _metric_line(packet, by_key[key], call)) is not None]
     if lines and (cost := _cost_line(packet)) is not None:
         lines.append(cost)
     return lines

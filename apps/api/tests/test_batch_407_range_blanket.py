@@ -78,9 +78,10 @@ def test_a_blanket_claim_covers_his_7_day_hrv_too() -> None:
 def test_sleep_named_in_passing_is_not_a_claim() -> None:
     fine = "Your bedroom stayed inside the band through your usual sleep window."
 
-    assert MISS_RANGE_CLAIM not in check_brief(
-        _morning(INSIDE_RHR, ABOVE_SLEEP), _brief("Fine.", fine)
-    ).misses
+    assert (
+        MISS_RANGE_CLAIM
+        not in check_brief(_morning(INSIDE_RHR, ABOVE_SLEEP), _brief("Fine.", fine)).misses
+    )
 
 
 def test_a_label_that_opens_with_an_acronym_keeps_it() -> None:
@@ -94,6 +95,6 @@ def test_a_label_that_opens_with_an_acronym_keeps_it() -> None:
         "upperQuartile": 21,
     }
 
-    assert [measure for _, measure, _ in check_brief(_morning(rem), _brief("Fine.", claim)).range_claims] == [
-        "REM sleep"
-    ]
+    assert [
+        measure for _, measure, _ in check_brief(_morning(rem), _brief("Fine.", claim)).range_claims
+    ] == ["REM sleep"]

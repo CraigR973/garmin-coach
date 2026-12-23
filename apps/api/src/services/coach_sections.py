@@ -330,8 +330,7 @@ def thermal_review(
     # here, after the flags above were set from the readings themselves, so no flag moves.
     peak, low, last = (_one_decimal(value) for value in (peak, low, last))
     pre_cool_start, pre_cool_low, sleep_onset, pre_cool_drop = (
-        _one_decimal(value)
-        for value in (pre_cool_start, pre_cool_low, sleep_onset, pre_cool_drop)
+        _one_decimal(value) for value in (pre_cool_start, pre_cool_low, sleep_onset, pre_cool_drop)
     )
     return {
         "sampleCount": len(values),

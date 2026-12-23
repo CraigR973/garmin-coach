@@ -126,4 +126,3 @@ def correct_usual_hrv(packet: Mapping[str, Any], markdown: str) -> tuple[str, li
         corrections.append({"said": said, "corrected": str(expected), "kind": kind})
     corrections.reverse()
     return text, corrections
-

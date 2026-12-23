@@ -116,7 +116,9 @@ def test_a_room_that_did_not_cool_and_a_low_at_the_target() -> None:
 
 
 def test_the_gust_is_said_as_a_gust_and_the_wind_as_the_wind() -> None:
-    assert thermal_lines(_morning())[2] == "- **Overnight wind:** up to 14 mph, with gusts to 36 mph."
+    assert (
+        thermal_lines(_morning())[2] == "- **Overnight wind:** up to 14 mph, with gusts to 36 mph."
+    )
     # Only on a night the wind is flagged, as the brief has only ever spoken of it then.
     calm = _morning(flags=["thermal_disruption_likely"], overnightWindGustMph=21.0)
     assert len(thermal_lines(calm)) == 2
