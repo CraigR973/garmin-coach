@@ -6,6 +6,10 @@
 
 ## Now
 
+**23 Dec — Daily self-review remains open (391).** [Cloud monitoring design and evidence](docs/drafts/2026-12-23-batch-391-monitoring.md) approved by Craig for implementation, gated release and two free UptimeRobot keyword monitors. Current main and both production paths agreed on ee800366. The existing rollback watch already reacts to a degraded daily report or failed digest. A synthetic replay confirmed that it misses an absent report and ignores a separate check. No Claude task changes. Confirm deployment, external configuration, traffic and receipt separately.
+
+**Next** — Keep the new deadlines out of the ship lane. Verify UptimeRobot contacts after sign-in. The 23 Dec 21:10 and 27 Dec 19:10 London observers were active and neither had run as of 10:00. Preserve them, verify the later Sunday pattern pass separately and leave the first-suggestion monitor untouched. Keep 338 private, 407 on hold and 394 for later.
+
 **22 Dec — Daily self-review remains open (391, Decisions 531 and 532).** [Evidence and remaining checks](docs/reviews/daily-review-2026-12-22.md). Craig confirmed the three Sunday receipts and personal notice. He chose Pro and authorised the privacy opt-out, verified after reload. The 9 Dec go stands. Through 21 Dec the reviewer ran 23 nights, with seven blocked from filing. Of 24 sampled faults, 20 held, two were false positives and two remain unclear.
 
 **Safeguards live in [PR #487](https://github.com/CraigR973/garmin-coach/pull/487)** (`212f9a08`, 22 Dec). Both CI waves passed. Railway and Vercel served the merge. Read-only checks verified feed validation and the report route. The instructions prohibit notifications. No task was started or rerun. The shared token cannot enforce per-task privileges.
@@ -3106,6 +3110,8 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 ---
 
 ## Log
+
+- **23 Dec — Reviewed cloud monitoring for 391.** Rechecked the job ledger, Claude histories, Pro usage, production, polling and rollback. GitHub created 62 of 1,152 scheduled runs. Railway recorded 157 UptimeRobot polls in about 10h 36m. [Proposal and remaining checks](docs/drafts/2026-12-23-batch-391-monitoring.md). No release or live test.
 
 - **22 Dec — Released the CI evidence check and reviewer timing changes (391, [PR #489](https://github.com/CraigR973/garmin-coach/pull/489)).** Craig approved both dependency updates. All 5,279 local tests and both CI waves passed. Both production routes served the merge. Railway rendered the 12 Dec failure against both hosts and a clean comparison week from real GitHub histories. Natural acceptance remains open.
 

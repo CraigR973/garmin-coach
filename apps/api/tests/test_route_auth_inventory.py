@@ -24,6 +24,11 @@ PUBLIC_ROUTES = {
     ("GET", "/api/v1/health/ready"),
     # Batch 365.1: the watchdog's report, problem codes only, read with no secret.
     ("GET", "/api/v1/health/jobs"),
+    # Batch 391: UptimeRobot and the watchdog read these with no secret. Each answers only
+    # a fixed ok or alert, and none of them feeds the rollback watch.
+    ("GET", "/api/v1/health/review"),
+    ("GET", "/api/v1/health/digest"),
+    ("GET", "/api/v1/health/monitoring"),
     ("POST", "/api/v1/auth/activate"),
     ("GET", "/api/v1/push/vapid-public-key"),
 }

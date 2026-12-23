@@ -1,9 +1,13 @@
+import asyncio
+from datetime import UTC, datetime
+
 import structlog
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Request, Response
 from sqlalchemy import text
 
 from src.config import settings
 from src.database import AsyncSessionLocal
+from src.services import review_monitor
 from src.services.job_ledger_freshness import collect_watchdog_report
 
 router = APIRouter(prefix="/api/v1/health", tags=["health"])
@@ -46,3 +50,39 @@ async def jobs(response: Response) -> dict[str, object]:
         response.status_code = 503
         return {"status": "alert", "problems": ["db_unreachable"]}
     return {"status": report.status, "problems": list(report.problems)}
+
+
+# Separate from /jobs. That route is an input to automatic rollback.
+_polls = review_monitor.PollHistory()
+
+
+def _result(response: Response, healthy: bool) -> dict[str, str]:
+    response.headers["Cache-Control"] = "no-store"
+    return {"status": "ok" if healthy else "alert"}
+
+
+async def _check(request: Request, response: Response, job: str) -> dict[str, str]:
+    _polls.observe(job, request.headers.get("user-agent", ""))
+    try:
+        async with asyncio.timeout(10), AsyncSessionLocal() as session:
+            ok = await review_monitor.healthy(session, job, datetime.now(UTC).replace(tzinfo=None))
+    except Exception:
+        log.warning("review monitor unavailable")
+        response.status_code = 503
+        ok = False
+    return _result(response, ok)
+
+
+@router.get("/review")
+async def review(request: Request, response: Response) -> dict[str, str]:
+    return await _check(request, response, review_monitor.REVIEW)
+
+
+@router.get("/digest")
+async def digest(request: Request, response: Response) -> dict[str, str]:
+    return await _check(request, response, review_monitor.DIGEST)
+
+
+@router.get("/monitoring")
+async def monitoring(response: Response) -> dict[str, str]:
+    return _result(response, _polls.current())
