@@ -106,10 +106,9 @@ RECENT_MORNINGS_MEANING = (
     "verdict did to it; `morningCall` `held` means it stood with its targets held, a mild "
     "concern or a planned light week, never just `unchanged`. "
     # Batch 407 (15 Dec: four answers denied a move the morning had offered).
-    "`swapOffered` is the move that morning offered on Home, in one tap: `session` from "
-    "`from` to `to`, bringing `bringForward` forward in its place. It was offered instead of "
-    "easing that session, for that morning's `reasons`: say so, and never say that morning "
-    "offered no move or held no reason for one. Whether he took it shows in his plan."
+    "`swapOffered` is the move that morning offered on Home, in one tap, instead of easing "
+    "`session`, for that day's `reasons`: never say that morning offered no move or held no "
+    "reason for one."
 )
 
 #: The graded actions that keep a session as planned with its targets held.
