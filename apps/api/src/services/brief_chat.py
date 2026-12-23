@@ -258,7 +258,13 @@ _COULD_NOT_ANSWER = "The coach couldn't answer just now. Please try again in a m
 # (SAME_DAY_ORDER_RULE, the brief's dumbbell line says the same), and that the app puts
 # his dumbbell sessions on his watch when he taps the button (DUMBBELL_WATCH_RULE).
 # UNFILTERED: nothing withdrawn or regenerated.
-PROMPT_VERSION = "coach-chat-v33-2026-12-07"
+# Batch 407 (Decision #534): v34 says where Mark moves a session and that the chat cannot
+# (SWAP_PLACES_RULE; 8, 9 and 15 Dec it sent him to the week edit), and that on his easy
+# days back after a symptom the riding the app names is the most each day allows
+# (EASY_DAY_BACK_RULE; 15 Dec it gave two answers in three minutes). recentMornings now
+# carries the move each morning offered (swapOffered). UNFILTERED: nothing withdrawn or
+# regenerated.
+PROMPT_VERSION = "coach-chat-v34-2026-12-23"
 #: Batch 264: the marker now carries the change. It was a bare flag meaning "I
 #: offered something"; the offer itself lived only in prose, so the app could
 #: never act on it. ``brief_chat`` is UNFILTERED in ``prompt_artifacts`` with no
@@ -495,8 +501,24 @@ Mark's body or own device actually showed.
 # makes it universal, so the gap closes here.
 # Batch 405: which comes first on a day with a ride and dumbbells, and what puts a
 # dumbbell session on his watch, the same words the reads are given.
+# Batch 407: where a session is moved, and the most an easy day back allows.
+SWAP_PLACES_RULE = """Mark moves a session himself, at once and with no approval, in any of
+three places: Swap day on today's card, the Week page (Edit week), or the one-tap move Home
+offers when the morning suggests one (recentMornings' swapOffered); all three make the same
+move. You cannot move a session from this conversation: say where he can, and never tell
+him a move needs the week edit or anyone's approval."""
+EASY_DAY_BACK_RULE = """On his easy days back after a symptom, the riding todaysSymptomAnswer's
+planLine names is the most each of those days allows: never say a harder or longer session
+would still fit on one of them, and give the same answer each time he asks."""
 SYSTEM_PROMPT = "\n\n".join(
-    (SYSTEM_PROMPT, SAME_DAY_ORDER_RULE, DUMBBELL_WATCH_RULE, LEARNED_CONTEXT_PROMPT_GUARDRAIL)
+    (
+        SYSTEM_PROMPT,
+        SAME_DAY_ORDER_RULE,
+        DUMBBELL_WATCH_RULE,
+        SWAP_PLACES_RULE,
+        EASY_DAY_BACK_RULE,
+        LEARNED_CONTEXT_PROMPT_GUARDRAIL,
+    )
 )
 
 # The long live state follows the coaching brief. Restate the output contract

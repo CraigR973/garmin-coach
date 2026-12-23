@@ -257,7 +257,7 @@ def test_the_strength_read_is_told_each_rule_and_its_version_moved() -> None:
     assert post_workout_analysis.PROMPT_VERSION == "post-workout-analysis-v23-2026-12-07"
     for rule in (SAME_DAY_ORDER_RULE, DUMBBELL_WATCH_RULE):
         assert rule in brief_chat.SYSTEM_PROMPT
-    assert brief_chat.PROMPT_VERSION == "coach-chat-v33-2026-12-07"
+    assert brief_chat.PROMPT_VERSION == "coach-chat-v34-2026-12-23"
 
 
 def _words(text: str) -> str:

@@ -216,7 +216,7 @@ def test_home_names_the_coach_and_the_card_says_it_in_the_same_words() -> None:
 
 def test_the_coach_and_the_post_ride_read_carry_the_chest_rule() -> None:
     assert "the app will ask him about them on Home the next morning" in SYMPTOM_RULE
-    assert brief_chat.PROMPT_VERSION == "coach-chat-v33-2026-12-07"
+    assert brief_chat.PROMPT_VERSION == "coach-chat-v34-2026-12-23"
     assert POST_SESSION_CHEST_RULE in post_workout_analysis.SYSTEM_PROMPT
     assert CHEST_HEART_NOTICE in post_workout_analysis.SYSTEM_PROMPT
     # Batch 404 moved it on (the holiday record), and 404.6 (the date in words).
