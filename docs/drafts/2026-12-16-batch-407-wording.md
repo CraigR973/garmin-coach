@@ -52,7 +52,7 @@ the brief has spoken of it; whole numbers, as the Bedroom card shows the wind:
 
 > - **Bedroom overnight:** peak 20.6°C (above the 19.5–20.0°C band where a warm room starts to disturb sleep), low 19.2°C (below it), 19.3°C when you woke (below it).
 > - **Before bed:** the room cooled from 20.6°C to 20.2°C, short of your 17°C pre-cool target, and was 20.5°C when you fell asleep.
-> - **Overnight wind:** up to 18 mph, with gusts to 33 mph.
+> - **Overnight wind:** up to 14 mph, with gusts to 36 mph.
 
 **What the model is now told** (replacing the sentence that had it put the figures
 together):

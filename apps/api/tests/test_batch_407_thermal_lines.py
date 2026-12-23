@@ -52,8 +52,8 @@ REVIEW: dict[str, Any] = {
     "targetPreCoolC": 17.0,
     "disruptionThresholdC": {"low": 19.5, "high": 20.0},
     "overnightWeatherLowC": 6.2,
-    "overnightWindMaxMph": 18.4,
-    "overnightWindGustMph": 32.6,
+    "overnightWindMaxMph": 14.4,
+    "overnightWindGustMph": 36.2,
     "flags": ["thermal_disruption_likely", "precool_target_missed", "wind_disruption_watch"],
 }
 
@@ -116,7 +116,7 @@ def test_a_room_that_did_not_cool_and_a_low_at_the_target() -> None:
 
 
 def test_the_gust_is_said_as_a_gust_and_the_wind_as_the_wind() -> None:
-    assert thermal_lines(_morning())[2] == "- **Overnight wind:** up to 18 mph, with gusts to 33 mph."
+    assert thermal_lines(_morning())[2] == "- **Overnight wind:** up to 14 mph, with gusts to 36 mph."
     # Only on a night the wind is flagged, as the brief has only ever spoken of it then.
     calm = _morning(flags=["thermal_disruption_likely"], overnightWindGustMph=21.0)
     assert len(thermal_lines(calm)) == 2
@@ -132,7 +132,7 @@ def test_no_lines_on_a_holiday_without_readings_or_without_his_sleep_times() -> 
     clock = _morning(
         windowSource="night_fallback", preCoolStartC=None, preCoolLowC=None, sleepOnsetC=None
     )
-    assert thermal_lines(clock) == ["- **Overnight wind:** up to 18 mph, with gusts to 33 mph."]
+    assert thermal_lines(clock) == ["- **Overnight wind:** up to 14 mph, with gusts to 36 mph."]
 
 
 def test_placed_under_the_heading_before_the_models_words_and_placing_twice_is_once() -> None:

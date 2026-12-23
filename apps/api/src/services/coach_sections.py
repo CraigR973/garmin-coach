@@ -301,11 +301,14 @@ def thermal_review(
         pre_cool_low = None
         sleep_onset = None
         pre_cool_drop = None
-    # Credit either a material observed drop or a pre-bed low already below the
-    # disruption threshold. The latter matters when the shared 21:30 chart
-    # window begins after the largest part of an earlier-evening cool-down.
-    pre_cool_credited = (pre_cool_low is not None and pre_cool_low <= threshold_low) or (
-        pre_cool_drop is not None and pre_cool_drop >= 1.0
+    # Credit a material observed drop. Batch 407: a pre-bed low already below the
+    # disruption threshold used to be credited too, so in winter, when the room sits below
+    # it all evening, every night was "credited" and the brief praised a cool-down that never
+    # happened (19-21 Dec). That room now has its own flag, which still keeps the
+    # target-missed flag off: the 21:30 window can begin after an earlier-evening cool-down.
+    pre_cool_credited = pre_cool_drop is not None and pre_cool_drop >= 1.0
+    room_cool_before_bed = (
+        not pre_cool_credited and pre_cool_low is not None and pre_cool_low <= threshold_low
     )
     flags: list[str] = []
     if peak is not None and peak >= threshold_high:
@@ -314,6 +317,8 @@ def thermal_review(
         flags.append("thermal_disruption_watch")
     if pre_cool_credited:
         flags.append("precool_credited")
+    elif room_cool_before_bed:
+        flags.append("room_cool_before_bed")
     elif pre_cool_low is not None and pre_cool_low > target_precool + 1.0:
         flags.append("precool_target_missed")
     if weather and weather.overnight_wind_gust_mph and weather.overnight_wind_gust_mph >= 30:

@@ -252,8 +252,9 @@ async def test_the_rooms_temperatures_are_carried_to_one_decimal() -> None:
 async def test_rounding_moves_no_flag() -> None:
     from datetime import datetime
 
-    # A pre-cool low of 19.46 is under the 19.5 floor, so it is credited; rounded to 19.5 it
-    # would not be. The flag is set from the readings, before the figures are rounded.
+    # A pre-cool low of 19.46 is under the 19.5 floor, so the room counts as already cool
+    # before bed (credited before Batch 407); rounded to 19.5 it would not. The flag is set
+    # from the readings, before the figures are rounded.
     rows = [_Reading(11, 22, 19.46)]
     sleep = type(
         "S",
@@ -264,7 +265,7 @@ async def test_rounding_moves_no_flag() -> None:
         },
     )()
     review = thermal_review(rows, None, {}, sleep=sleep)  # type: ignore[arg-type]
-    assert "precool_credited" in review["flags"]
+    assert "room_cool_before_bed" in review["flags"]
     assert review["preCoolLowC"] == 19.5
 
 

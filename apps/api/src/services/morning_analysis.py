@@ -731,9 +731,12 @@ Never restate those readings, the cool-down, the target or the wind in figures, 
 in the brief, and never write those lines yourself: in a sentence or two, say what the
 night's flags mean for his sleep. The room cools before bed first and he falls asleep
 after, so the cool-down never starts at the reading when he fell asleep. When flags
-contains `precool_credited`, tell him the cooling before bed worked, in plain words ("the
-room cooled well before bed"), even though it stopped above targetPreCoolC. Never say
-"credited", "credit" or "a miss" about it.
+contains `precool_credited`, the room cooled by a degree or more before bed: tell him the
+cooling before bed worked, in plain words ("the room cooled well before bed"), even though
+it stopped above targetPreCoolC. When it contains `room_cool_before_bed`, the room was
+already below the band before bed without much cooling: say the room was already cool
+before bed, never that the cooling worked or that it cooled well. Never say "credited",
+"credit" or "a miss" about either.
 Bold each bullet headline. Never mention left/right power balance. Never keep
 VO2 work on a Red verdict.
 Use acuteChronicLoadRatio (acute:chronic training load; ~0.8-1.3 is balanced),
