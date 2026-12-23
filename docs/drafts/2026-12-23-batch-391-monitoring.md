@@ -1,6 +1,6 @@
 # Cloud monitoring for the daily review and Sunday digest
 
-23 Dec 2026 · Batch 391 · High · Approved for implementation and gated release
+23 Dec 2026 · Batch 391 · High · Released 23 Dec in [PR #491](https://github.com/CraigR973/garmin-coach/pull/491) (`d9db6033`, Decision #533)
 
 Keep Claude responsible for judgement. Let UptimeRobot ask Railway whether each due result is complete. GitHub provides a slower second check. Craig alone receives operational alerts. Batch 391 stays open.
 

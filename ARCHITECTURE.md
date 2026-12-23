@@ -119,6 +119,24 @@ the existing backup proof access. Incomplete evidence suppresses an all-clear.
 The reviewer measures first feed to report using server timestamps. The scheduled
 session history remains the independent check on its output and elapsed time.
 
+**Review and digest deadlines (Batch 391, Decision #533).** Three public routes read the
+job ledger when asked, so they work even if the scheduler stops, and answer only `ok` or
+`alert` (`services/review_monitor.py`). `/health/review` wants the evening's daily
+receipt by 22:15 London, Sunday's pattern pass included; `/health/digest` wants a complete
+Sunday digest by 20:15. UptimeRobot polls both every 5 minutes and emails Craig.
+`/health/monitoring` turns to `alert` when either has gone 30 minutes without an
+UptimeRobot request (the clock lives in the one worker's memory; a restart grants 30
+minutes), and only the watchdog's second step reads it. None of these feeds the ship
+lane's rollback watch, which still reads `/health/jobs` alone.
+
+```text
+Claude review ─┐                ┌─ /health/review ─┐
+               ├─► job_runs ◄───┤                  ├─◄ UptimeRobot, 5 min ─► Craig
+Sunday digest ─┘                └─ /health/digest ─┘
+GitHub watchdog step 2 ─► review + digest + /health/monitoring (poll gaps) ─► Craig
+/health/jobs ─► watchdog step 1 + the ship lane's rollback watch (unchanged)
+```
+
 **Suggestion rounds (Batch 392, Decision #530, shipped 21 Dec in PR #485).** The device owner can
 read and answer the current proposal at More → For you → Suggestions. A separate API worker reserves
 up to three rounds per London day in Postgres. It calls Sonnet privately for the interpretation, then
