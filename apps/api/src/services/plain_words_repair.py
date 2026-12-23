@@ -348,7 +348,7 @@ async def repair_brief(
             "what it means for today's session, as the rest of the brief already says it "
             '(for example "the ride stands as planned"). Add no figure.'
         )
-    # Batch 407: the asks below are drafts for Craig's sign-off
+    # Batch 407: the asks below, signed off by Craig 23 Dec
     # (docs/drafts/2026-12-16-batch-407-wording.md).
     for phrase in before.checkin_words:
         label = phrase.rsplit(" ", 1)[-1].strip("\"'")

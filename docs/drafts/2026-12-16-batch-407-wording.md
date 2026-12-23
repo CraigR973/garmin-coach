@@ -1,6 +1,6 @@
-# Batch 407 — the reviewer's wording faults: the words (draft for Craig's sign-off)
+# Batch 407 — the reviewer's wording faults: the words (signed off 23 Dec)
 
-**Not yet signed off.** Completed 23 Dec. Every new line Mark will read, and every change to what the
+**Signed off by Craig, 23 Dec** ("All as recommended"): every word and prompt change below, the regeneration decision in section 10, and the paid runs it names once the credit is checked. Every new line Mark will read, and every change to what the
 morning brief, the weekly review, the coach and the strength read are told. Every figure
 and date here is invented.
 
@@ -195,7 +195,7 @@ counts every strength session, circuits included, and called it his dumbbell pac
 One bump per changed prompt: morning brief v71 → v72, weekly review v16 → v17, coach chat
 v33 → v34, strength read v12 → v13.
 
-**What each bump withdraws, and what is regenerated (proposed, for Craig's yes):** none of
+**What each bump withdraws, and what is regenerated (Craig's yes, 23 Dec):** none of
 the four reads filters on its version (`prompt_artifacts`), so nothing Mark can open goes
 missing.
 
