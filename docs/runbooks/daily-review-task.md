@@ -56,6 +56,59 @@ status history. Include both providers even if one succeeded. Check bot IDs and
 environments after a provider rename. A timeout, inaccessible history or cancelled
 run must not produce an all-clear. Never send a test digest to verify the check.
 
+## Cloud monitoring and incident response (Decision #533)
+
+Three public routes on Railway read the job ledger on each request, so no scheduler
+tick is needed. Each answers only `{"status":"ok"}` or `{"status":"alert"}` with
+`Cache-Control: no-store`, and 503 with `alert` when the database cannot answer
+within 10 seconds. None of them writes a job row or feeds the ship lane's rollback
+watch; the jobs check keeps its own rules.
+
+| Route under `/api/v1/health` | Alert means |
+|---|---|
+| `/review` | The London evening's daily-review receipt is bad, or still missing at 22:15. On Sunday this covers the pattern pass. |
+| `/digest` | Sunday's digest is failed, partial or missing CI evidence, or still missing at 20:15. |
+| `/monitoring` | Either route has had no UptimeRobot request for 30 minutes. Only GitHub reads it. |
+
+- **Review:** only a receipt started that evening, from 21:30 to London midnight,
+  counts. It must have succeeded with all seven totals equal to their expected
+  counts, no pending triage, skips or blocks, at most 30 packets, and `weekly` 1 on
+  Sundays and 0 otherwise. A bad receipt alerts at once. Before 21:30 the previous
+  evening's result stands. Obligations start with 22 Dec 2026.
+- **Digest:** only a run started from 19:00 that Sunday counts. It must have
+  succeeded with `sent` equal to `parts` (above zero), `ci_incomplete` 0, and
+  `ci_checked` and `ci_failed_deployments` present. A failed deployment reported in
+  the digest is a finding, not an alert; a quiet week may check no CI at all.
+  Obligations start with 27 Dec 2026.
+- **An alert stays until the next good cycle.** A degraded receipt cannot be
+  overwritten, and a later good cycle clears the alert without repairing history.
+  A late result inside the same evening recovers it, possibly between two polls and
+  with no email.
+- **Absent means unknown.** Read the task's runs on the owning account (provider
+  rejection, usage limit, refused write) before anything else. Never start a run or
+  resubmit to clear an alert. A digest can crash after sending and leave no row:
+  check the inbox before thinking about a resend, which needs Craig.
+- **Poll silence:** check both monitors are enabled, keep their URLs and keyword
+  condition, alert only Craig's verified email, and appear in Railway's HTTP logs.
+  The poll clock is the one worker's memory, matched on a user agent containing
+  `UptimeRobot`; the watchdog's own requests never refresh it, and every restart
+  grants 30 minutes. Revisit this before adding workers or replicas.
+- **Limits:** a user agent can be imitated, a down monitor polls less often, GitHub's
+  schedule can miss many hours, and losing UptimeRobot and GitHub together goes
+  unnoticed. Neither polling nor a dashboard incident proves an email arrived.
+
+The production watchdog's second step (`scripts/check_review_monitor.py`) reads all
+three routes, runs even when the first step fails, and fails the run on anything
+but `ok`, so GitHub emails Craig. The ship lane's watch never imports it.
+
+### The UptimeRobot monitors (Craig's account)
+
+Two keyword monitors beside the existing jobs monitor, each on the Railway URL
+(`https://api-production-e2bc7.up.railway.app/api/v1/health/review` and
+`.../health/digest`): keyword `"status":"ok"`, alert when it is missing, every
+5 minutes, Craig's verified email as the only contact, down and up notices, no
+repeats. A deploy can cause a brief alert.
+
 ## Setting it up (Craig's steps)
 
 Never paste the token into a chat, a commit or a PR.
