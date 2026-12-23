@@ -193,5 +193,20 @@ counts every strength session, circuits included, and called it his dumbbell pac
 ## 10. Versions
 
 One bump per changed prompt: morning brief v71 → v72, weekly review v16 → v17, coach chat
-v33 → v34, strength read v12 → v13. What each bump withdraws and what is regenerated is
-decided in writing before merge (`docs/agent-commands/closeout.md`).
+v33 → v34, strength read v12 → v13.
+
+**What each bump withdraws, and what is regenerated (proposed, for Craig's yes):** none of
+the four reads filters on its version (`prompt_artifacts`), so nothing Mark can open goes
+missing.
+
+| Prompt | On a bump | Regenerated |
+|---|---|---|
+| Morning brief | Self-heals: a morning is rewritten only when it is next generated | Nothing by hand; the first v72 brief is the morning after the merge |
+| Weekly review | Old reviews stay served as written | Nothing; the next Sunday's review is the first v17 |
+| Coach chat | Past answers stay what was said | Nothing |
+| Strength read | Self-heals, same-day reads only | Nothing by hand |
+
+Merge in the evening, after 22:15 London and outside a loop fix's watch, so no brief of the
+day is rewritten. Paid runs: one eval pass on the morning recording ($1.07, counted free)
+and the trial on the faulty mornings, the 13 Dec review, the 15 Dec strength read and the
+chat turns (approved 16 Dec, capped at $3), both after the Anthropic credit is checked.
