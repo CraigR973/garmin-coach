@@ -1,7 +1,7 @@
 """His usual HRV, said one way in the morning brief (Batch 407.7).
 
 The loop's reviewer found the brief giving his usual HRV more than one way in a week: rounded
-down where the metrics list rounds up (45 for a usual of 45.5), the usual his recovery week
+down where the metrics list rounds up (52 for a usual of 52.5), the usual his recovery week
 was judged against called simply "your usual", and once last night's reading given as his
 usual. The packet holds one usual (``acutePhysiology.overnightHrv.usualMs``, Batch 317),
 and on a recovery week the usual that week was judged against (the graded signal's
@@ -33,7 +33,7 @@ from src.services.brief_app_sections import (
     section_span,
 )
 
-#: "your usual 45", "his usual HRV of 45 ms", "your recovery-week usual 46", "your usual 46
+#: "your usual 53", "his usual HRV of 53 ms", "your recovery-week usual 55", "your usual 55
 #: for a recovery week".
 _USUAL: Final = re.compile(
     r"\b(?:your|his)\s+(?P<week_before>recovery[- ]week\s+)?usual(?:\s+HRV)?(?:\s+of)?\s+"
@@ -41,7 +41,7 @@ _USUAL: Final = re.compile(
     r"(?P<week_after>,?\s+(?:(?:your|his)\s+usual\s+)?for\s+a\s+recovery\s+week)?",
     re.IGNORECASE,
 )
-#: "against 46, your usual for a recovery week" (the graded summary's own shape).
+#: "against 55, your usual for a recovery week" (the graded summary's own shape).
 _AGAINST: Final = re.compile(
     r"\bagainst\s+(?P<figure>\d{2,3}(?:\.\d)?)(?P<unit>\s?ms)?,\s+(?:your|his)\s+usual"
     r"(?P<week_after>\s+for\s+a\s+recovery\s+week)?\b",
