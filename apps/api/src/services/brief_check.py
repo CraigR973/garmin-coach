@@ -238,15 +238,29 @@ _CHECKIN_QUALIFIER: Final = (
 #: Batch 407: a sentence saying readings sit inside his usual (15 Dec: "both comfortably
 #: within what your recent nights look like", of a resting heart rate just above its range).
 _RANGE_CLAIM: Final = re.compile(
-    r"\b(?:within|inside)\b[^.!?\n]{0,40}?\b(?:usual|normal|typical|recent nights)\b",
+    r"\b(?:within|inside)\b[^.!?\n]{0,40}?\b(?:usual|normal|typical|recent nights)\b"
+    # 20 Dec: "nothing in your HRV, resting heart rate, sleep or training load is out of the
+    # ordinary" says the same of the measures it names.
+    r"|\bnothing\b[^.!?\n]{0,80}?\b(?:out of the ordinary|unusual|outside (?:your |his )?"
+    r"(?:usual|normal))",
     re.IGNORECASE,
+)
+#: Batch 407: a claim about all his readings at once ("your numbers are all within your usual
+#: range", 18, 19 and 21 Dec), which covers every row of the metrics list.
+_RANGE_BLANKET: Final = re.compile(
+    r"\b(?:numbers|readings|figures|signals|everything)\b", re.IGNORECASE
 )
 #: The measures such a sentence names, as the metrics list holds them. His HRV is left out:
 #: a sentence can mean last night's reading or his 7-day average, which have different usuals.
 _RANGE_MEASURES: Final = (
     (r"\bresting heart rate\b", "resting_heart_rate_bpm", "resting heart rate"),
     (r"\bage-adjusted sleep score\b", "age_adjusted_sleep_score", "age-adjusted sleep score"),
-    (r"(?<!adjusted )\bsleep score\b", "sleep_score", "sleep score"),
+    # "sleep" alone is his sleep score inside a claim, never his sleep window or stages.
+    (
+        r"(?<!adjusted )\bsleep\b(?!\s+(?:window|stress|onset|stage|stages|period|times?)\b)",
+        "sleep_score",
+        "sleep score",
+    ),
     (r"\bbreathing rate\b|\brespiration\b", "average_respiration", "breathing rate"),
     (r"\bblood oxygen\b|\bSpO2\b", "average_spo2_pct", "blood oxygen"),
     (r"\breadiness\b", "readiness_score", "readiness"),
@@ -299,13 +313,37 @@ def range_claims(packet: Mapping[str, Any], markdown: str) -> tuple[tuple[str, s
         # "both"/"all" reach back to the measures named before them in the sentence.
         if re.search(r"\b(?:both|all|each)\b", clause, re.IGNORECASE):
             clause = sentence[: claim.end()]
-        for pattern, key, label in _RANGE_MEASURES:
-            if not re.search(pattern, clause, re.IGNORECASE):
-                continue
+        named = [
+            (key, label)
+            for pattern, key, label in _RANGE_MEASURES
+            if re.search(pattern, clause, re.IGNORECASE)
+        ]
+        if not named and _RANGE_BLANKET.search(clause):
+            named = _list_measures(packet)
+        for key, label in named:
             position = metric_position(packet, key)
             if position is not None and position != "inside":
                 found.append((" ".join(sentence.split()), label, position))
     return tuple(dict.fromkeys(found))
+
+
+def _list_measures(packet: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """Every row of the metrics list as ``(key, label)``, in the list's order (Batch 407)."""
+
+    rows = packet.get("metricsVsBaselines")
+    measures: list[tuple[str, str]] = []
+    for row in rows if isinstance(rows, list) else []:
+        row = _mapping(row)
+        key, label = row.get("metricKey"), row.get("label")
+        if not isinstance(key, str) or not key:
+            continue
+        said = label if isinstance(label, str) and label else key
+        words = said.split()
+        # "Resting heart rate" reads "resting heart rate" mid-sentence; "Body Battery" stays.
+        if len(words) > 1 and words[0][1:].islower() and not words[1][:1].isupper():
+            said = said[:1].lower() + said[1:]
+        measures.append((key, said))
+    return measures
 
 
 def unnamed_swap(packet: Mapping[str, Any], call: str) -> tuple[str, str] | None:
