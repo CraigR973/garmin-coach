@@ -178,7 +178,7 @@ log: structlog.stdlib.BoundLogger = structlog.get_logger(__name__)
 # is not slipping; the drift and the sleep trend carry a noise floor; tonightAdvice
 # reports only the difference between the nights he followed the advice and those he did
 # not. Unfiltered: nothing withdrawn or regenerated; Sunday's job writes the next at v16.
-# Batch 407.8 (Decision #530): the weekly packet gains symptomHold, a symptom that still
+# Batch 407.8 (Decision #534): the weekly packet gains symptomHold, a symptom that still
 # held on his latest morning, and the week ahead waits on it (REVIEW_SYMPTOM_HOLD_RULE).
 PROMPT_VERSION = "reviews-v17-2026-12-16"
 PACKET_VERSION = 4

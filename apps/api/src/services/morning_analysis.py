@@ -456,7 +456,7 @@ def _normalize_verdict_status(value: Any) -> str | None:
 # Batch 407 (the loop's reviewer, 8-15 Dec): the app writes the bedroom's figures and the
 # wind (thermal_lines) and the call's "Tonight:" sentence (brief_app_sections.place_tonight),
 # so the brief is told never to restate them; and further rules for his check-in word, his
-# usual HRV, his symptom state and the morning's swap. Decision #530 says what is
+# usual HRV, his symptom state and the morning's swap. Decision #534 says what is
 # regenerated.
 PROMPT_VERSION = "morning-analysis-v72-2026-12-16"
 ANALYSIS_TYPE = "morning"
