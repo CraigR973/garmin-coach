@@ -162,7 +162,7 @@ def _values(record: dict[str, Any]) -> list[str]:
 
 
 def test_v29_is_one_prompt_version_for_all_three_changes() -> None:
-    assert PROMPT_VERSION == "coach-chat-v34-2026-12-23"
+    assert PROMPT_VERSION == "coach-chat-v35-2026-12-24"
 
 
 # ---------------------------------------------------------------------------

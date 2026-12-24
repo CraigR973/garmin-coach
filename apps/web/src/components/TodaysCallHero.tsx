@@ -96,6 +96,9 @@ interface TodaysCallHeroProps {
   /** Batch 406: on his first mornings home after a holiday, which one this is and that
    * hard efforts are eased on them (`verdictReturn`). Shown after the reason and cause. */
   back?: string | null;
+  /** Batch 408: each of today's hard sessions that repeats his last one after a break
+   * (`verdictRepeats`). Shown after the first-days-back line. */
+  repeats?: string[] | null;
   recap?: {
     title: string;
     text: string;
@@ -113,6 +116,7 @@ export function TodaysCallHero({
   reason = null,
   cause = null,
   back = null,
+  repeats = null,
   recap = null,
 }: TodaysCallHeroProps) {
   const shown = call ?? NOT_READY_CALL;
@@ -176,6 +180,11 @@ export function TodaysCallHero({
               {back}
             </p>
           ) : null}
+          {(repeats ?? []).map((repeat) => (
+            <p key={repeat} data-testid="call-repeat" className="mt-1 text-sm text-text-primary">
+              {repeat}
+            </p>
+          ))}
           {recap ? (
             <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-white/10 bg-bg/45 px-3 py-2">
               <div className="min-w-0 flex-1">

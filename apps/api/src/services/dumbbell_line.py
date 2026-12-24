@@ -41,7 +41,8 @@ from typing import Any, Final
 
 from src.services.disruption_cause import call_heading_end
 from src.services.garmin_strength_export import moves_for
-from src.services.holiday_return import RETURN_LINE_PATTERN, after_call_opening
+from src.services.holiday_return import after_call_opening
+from src.services.return_floor_line import after_floor_lines, after_return_line
 from src.services.strength_watch import WATCH_BUTTON, WATCH_NOT_ON, WATCH_OLD_VERSION, WATCH_ON
 from src.services.verdict_grading import (
     ACTION_AS_PLANNED,
@@ -166,10 +167,8 @@ def place_dumbbell_line(packet: Mapping[str, Any], markdown: str) -> str:
     at = after_call_opening(text, heading_end)
     if at is None:
         return f"{text[:heading_end]}\n\n{block}\n\n{text[heading_end:].lstrip(chr(10))}"
-    # Batch 406: past the first-days-back line too, which follows the holiday line.
-    gap = re.match(r"\n+", text[at:])
-    back = RETURN_LINE_PATTERN.match(text, at + gap.end()) if gap is not None else None
-    if back is not None:
-        at = back.end()
+    # Batch 406: past the first-days-back line too, which follows the holiday line. Batch
+    # 408: and past the line on a hard session that repeats his last one, which follows it.
+    at = after_floor_lines(text, after_return_line(text, at))
     rest = text[at:].lstrip("\n")
     return f"{text[:at]}\n\n{block}\n\n{rest}" if rest else f"{text[:at]}\n\n{block}\n"

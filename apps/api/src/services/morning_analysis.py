@@ -213,6 +213,9 @@ from src.services.post_walk_analysis import active_recovery_walk_context
 from src.services.prompt_metadata import prompt_system_hash
 from src.services.readiness_factors import readiness_factors
 from src.services.recorded_disruptions import MORNING_LOOKBACK_DAYS, load_recorded_disruptions
+from src.services.return_floor_line import DUE_ACTIONS as RETURN_FLOOR_DUE_ACTIONS
+from src.services.return_floor_line import PACKET_KEY as RETURN_FLOOR_PACKET_KEY
+from src.services.return_restructure import load_floor_repeats
 from src.services.sleep_scoring import (
     age_adjusted_sleep_score as compute_age_adjusted_sleep_score,
 )
@@ -458,7 +461,11 @@ def _normalize_verdict_status(value: Any) -> str | None:
 # so the brief is told never to restate them; and further rules for his check-in word, his
 # usual HRV, his symptom state and the morning's swap. Decision #534 says what is
 # regenerated.
-PROMPT_VERSION = "morning-analysis-v72-2026-12-16"
+# Batch 408 (Craig's option c, 24 Dec): after a break, a hard session above his last one
+# repeats it (returnFloor, the app's own line in the call), and the brief says the repeat as
+# the app does (RETURN_FLOOR_RULE); and a day's Body Battery drain is explained by that day's
+# stress, not the night's (item 8137a579). Self-healing, as v72 was: nothing is withdrawn.
+PROMPT_VERSION = "morning-analysis-v73-2026-12-24"
 ANALYSIS_TYPE = "morning"
 # Batch 231: the packet used to hand the model a sentence calling the twelfth
 # of thirteen drivers "the strongest measured lever". The packet no longer says
@@ -552,6 +559,21 @@ words and say any line that has one again without it."""
 # Batch 317 (Decision #450): the 5 Oct brief gave Mark two usual HRVs, "your usual 47 ms"
 # (the acute rail's median) and "your usual 46.3 ms" (the engine's mean), beside a metrics
 # table whose HRV row centred on a third (the median of Garmin's 7-day averages, also 47).
+RETURN_FLOOR_RULE = """returnFloor lists each of today's hard sessions that repeats his last
+completed one of its kind after a break: plannedWorkoutId, sessionTitle (the plan's session),
+repeatOfTitle and repeatOfDate (the session it repeats), missedBuildWeeks (the hard weeks he
+missed, in the app's count) and line (the app's own sentence). The app places that line in
+"Today's call" itself: never restate it, and never write it yourself. Where it lists a
+session, today's session is the repeat: describe the repeat and any easing of it, never the
+plan's harder session, and never argue the session back up to the plan's dose or call the
+repeat optional. You may say why in the app's own count of missed hard weeks; never count
+them yourself. When returnFloor is empty or absent, say nothing about a repeat."""
+
+DAY_STRESS_RULE = """A day's Body Battery drain, or what a day cost, is explained only by that
+same day's figures: yesterdayLoad.wholeDayCost.allDayStressAvg is the day's own stress. Never
+explain it with sleep.avgSleepStress, which is the stress of the night just ended, after the
+day being explained."""
+
 HRV_USUAL_RULE = """His usual HRV is one number: acutePhysiology.overnightHrv.usualMs, the
 average of his nightly HRV over the 84 nights before this morning, which his 7-day HRV is
 judged against. Give it as a whole number, a half rounding up (52.5 is 53), wherever you
@@ -807,6 +829,8 @@ which total it is a percentage of, and whose ageFrame carries the band; the two
 frames describe one night, so never present them as two measurements of it.
 {MORNING_PLAIN_WORDS_RULE}
 {HRV_USUAL_RULE}
+{RETURN_FLOOR_RULE}
+{DAY_STRESS_RULE}
 knowledgeBase.trainingSchedule describes the user's usual routine only;
 never use it as evidence that a session happened this week or assign a completed
 session to one of its nominal weekdays. Ground every claim about what was planned,
@@ -1358,6 +1382,21 @@ class MorningAnalysisService:
         # Batch 297: the reading. The floors it sets are already in acutePhysiology; this
         # is what the brief and Home quote.
         verdict["notesReading"] = notes_effects.to_packet()
+        # Batch 408: after a break, a hard session above his last completed one of its kind
+        # repeats that one, on a morning that still rides it hard (``return_floor_line``).
+        ride_actions = {action.session_id: action.action for action in graded.actions}
+        due_floor = [
+            repeat
+            for repeat in await load_floor_repeats(self.session, player.id, subject_date)
+            if ride_actions.get(repeat.session.id) in RETURN_FLOOR_DUE_ACTIONS
+        ]
+        return_floor = [repeat.to_packet() for repeat in due_floor]
+        floor_sources = {
+            repeat.session.id: row
+            for repeat in due_floor
+            if (row := await self.session.get(PlannedWorkout, uuid.UUID(repeat.repeat_of.id)))
+            is not None
+        }
         # Batch 221: persist the exact REM library selection before it is shown,
         # then reuse that immutable weekly assignment on every surface. The
         # current cached driver report is the same evidence Daily Loop uses.
@@ -1567,7 +1606,9 @@ class MorningAnalysisService:
         actionable_workouts = (
             [] if rest_day["isRestDay"] or requires_bike_rest else planned_workouts
         )
-        verdict["verdictAdjustment"] = graded_verdict_adjustment_packet(graded, actionable_workouts)
+        verdict["verdictAdjustment"] = graded_verdict_adjustment_packet(
+            graded, actionable_workouts, repeats=floor_sources
+        )
         verdict["todayActions"] = build_today_actions(
             verdict=verdict,
             planned_workouts=actionable_workouts,
@@ -1644,6 +1685,7 @@ class MorningAnalysisService:
             "trainingWeekSoFar": training_week,
             "restDay": rest_day,
             "recordedDisruptions": recorded_disruptions.to_packet(),
+            RETURN_FLOOR_PACKET_KEY: return_floor,
             DUMBBELL_PACKET_KEY: [
                 {
                     "plannedWorkoutId": str(row.id),

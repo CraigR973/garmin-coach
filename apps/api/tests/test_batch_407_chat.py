@@ -113,4 +113,4 @@ def test_on_an_easy_day_back_the_easy_spin_is_the_most_the_day_allows() -> None:
 
 
 def test_the_chat_prompt_is_bumped_once() -> None:
-    assert PROMPT_VERSION.startswith("coach-chat-v34-")
+    assert PROMPT_VERSION.startswith("coach-chat-v35-")

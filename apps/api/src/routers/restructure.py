@@ -8,11 +8,18 @@ Two surfaces, both human-driven so nothing is rewritten or delivered silently
   * ``POST /api/v1/restructure/apply`` — version the changed days and propose the
     changed bike workouts for delivery. Pushing to Zwift still requires the
     existing approve → push rail.
+
+Batch 408 adds "pick up where you left off" after a break (``return_restructure``):
+
+  * ``GET  /api/v1/restructure/return-offer`` — the offer Home shows today, or none.
+  * ``POST /api/v1/restructure/return-offer/apply`` — make the changes he saw.
+  * ``POST /api/v1/restructure/return-offer/dismiss`` — "Not now" for this break.
 """
 
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
+from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, Query
@@ -21,6 +28,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import CurrentUser
 from src.database import get_db
+from src.services.profile_clock import profile_today
+from src.services.return_restructure import ReturnRestructureService
 from src.services.weekly_restructure import (
     RecoverySignal,
     RestructurePlan,
@@ -151,3 +160,72 @@ async def apply_restructure(
         meta=ApiMeta(generatedAtUtc=_generated_at()),
         errors=[],
     )
+
+
+# -- Batch 408: pick up where you left off ------------------------------------------------
+
+
+class ReturnOfferEnvelope(BaseModel):
+    data: dict[str, Any] | None
+    meta: ApiMeta
+    errors: list[ApiError]
+
+
+class ReturnOfferApplyIn(BaseModel):
+    fingerprint: str
+
+
+class ReturnOfferDismissIn(BaseModel):
+    lastHardWeekStart: date
+
+
+class ReturnOfferApplied(BaseModel):
+    doneLine: str
+    changed: int
+    deliveries: int
+
+
+class ReturnOfferAppliedEnvelope(BaseModel):
+    data: ReturnOfferApplied
+    meta: ApiMeta
+    errors: list[ApiError]
+
+
+@router.get("/return-offer", response_model=ReturnOfferEnvelope)
+async def return_offer(
+    player: CurrentUser, db: AsyncSession = Depends(get_db)
+) -> ReturnOfferEnvelope:
+    offer = await ReturnRestructureService(db).offer(player, profile_today(player))
+    return ReturnOfferEnvelope(
+        data=offer.to_packet() if offer is not None else None,
+        meta=ApiMeta(generatedAtUtc=_generated_at()),
+        errors=[],
+    )
+
+
+@router.post("/return-offer/apply", response_model=ReturnOfferAppliedEnvelope)
+async def apply_return_offer(
+    body: ReturnOfferApplyIn, player: CurrentUser, db: AsyncSession = Depends(get_db)
+) -> ReturnOfferAppliedEnvelope:
+    result = await ReturnRestructureService(db).apply(
+        player, profile_today(player), body.fingerprint
+    )
+    return ReturnOfferAppliedEnvelope(
+        data=ReturnOfferApplied(
+            doneLine=result.offer.done_line,
+            changed=len(result.versioned),
+            deliveries=result.deliveries,
+        ),
+        meta=ApiMeta(generatedAtUtc=_generated_at()),
+        errors=[],
+    )
+
+
+@router.post("/return-offer/dismiss", response_model=ReturnOfferEnvelope)
+async def dismiss_return_offer(
+    body: ReturnOfferDismissIn, player: CurrentUser, db: AsyncSession = Depends(get_db)
+) -> ReturnOfferEnvelope:
+    await ReturnRestructureService(db).dismiss(
+        player, profile_today(player), body.lastHardWeekStart
+    )
+    return ReturnOfferEnvelope(data=None, meta=ApiMeta(generatedAtUtc=_generated_at()), errors=[])

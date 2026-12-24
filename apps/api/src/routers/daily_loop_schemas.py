@@ -199,6 +199,9 @@ class AnalysisOut(BaseModel):
     # Batch 406: the app's line on his first mornings home after a holiday, saying which
     # one this is and that hard efforts are eased on them (``holiday_return``).
     verdictReturn: str | None = None
+    # Batch 408: the app's line for each of today's hard sessions that repeats his last one
+    # of its kind after a break (``return_floor_line``).
+    verdictRepeats: list[str] = []
     # Batch 297: his note may name a symptom, so Home asks the symptom question.
     notesAsk: bool = False
     notesAskWords: str | None = None

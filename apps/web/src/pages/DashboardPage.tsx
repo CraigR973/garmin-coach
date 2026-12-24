@@ -94,6 +94,7 @@ import { StrengthOnWatchButton } from '@/components/StrengthOnWatchButton';
 import { isDumbbellSessionToDo } from '@/lib/strengthOnWatch';
 import { FtpTestCard } from '@/components/FtpTestCard';
 import { NextPlanCard } from '@/components/NextPlanCard';
+import { ReturnOfferCard } from '@/components/ReturnOfferCard';
 import { CoachMemoryAskCard } from '@/components/CoachMemoryAskCard';
 import { NotesAskCard } from '@/components/NotesAskCard';
 import { dayStateForWorkouts, workoutTypeLabel, type DayCategory } from '@/lib/workoutCategories';
@@ -875,6 +876,8 @@ export function DashboardPage() {
           // Batch 406: his first mornings home after a holiday. A calendar fact, so it
           // stands on a morning that could not be judged too.
           back={analysis.verdictReturn}
+          // Batch 408: today's hard session repeats his last one, after a break.
+          repeats={analysis.verdictRepeats}
           recap={morningFeelRecap(daily.manualEntry ?? null)}
         />
       ) : (
@@ -927,6 +930,8 @@ export function DashboardPage() {
 
       {/* Batch 323: his next plan is ready, from his taper week until he decides. */}
       <NextPlanCard nextPlan={daily.nextPlan} today={daily.subjectDate} />
+      {/* Batch 408: after a break, pick up where he left off. */}
+      <ReturnOfferCard />
 
       {/* Batch 346: what the coach proposed overnight, one tap each. */}
       <CoachMemoryAskCard />
@@ -1668,6 +1673,8 @@ function WorkoutRow({
   // The two-state split: a coach adjustment is waiting (bike only), unless Mark
   // has dismissed it for this view (Ignore is a pure front-end dismiss — #99).
   const hasPendingChange = Boolean(delivery?.changed) && isBike && !ignored && !hasRidePick;
+  const repeatValue = delivery?.adjustment?.repeatLine;
+  const repeatLine = typeof repeatValue === 'string' ? repeatValue : null;
   const togglePanel = (next: 'edit' | 'swap' | 'skip' | 'remove') =>
     setPanel((current) => (current === next ? 'none' : next));
 
@@ -1743,6 +1750,9 @@ function WorkoutRow({
     statusLine = 'Non-bike session — nothing to upload to Zwift.';
   } else if (railProblem) {
     statusLine = railProblem;
+  } else if (hasPendingChange && repeatLine) {
+    // Batch 408: the change is the repeat of his last hard session, after a break.
+    statusLine = repeatLine;
   } else if (hasPendingChange) {
     statusLine = 'The coach adjusted today’s session off your sleep and recovery.';
   } else if (sentToIntervals) {

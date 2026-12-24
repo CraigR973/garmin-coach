@@ -304,7 +304,7 @@ def test_the_morning_prompt_no_longer_hands_the_brief_the_apps_words() -> None:
     from src.services import morning_analysis
 
     prompt = " ".join(morning_analysis.SYSTEM_PROMPT.split())
-    assert morning_analysis.PROMPT_VERSION == "morning-analysis-v72-2026-12-16"
+    assert morning_analysis.PROMPT_VERSION == "morning-analysis-v73-2026-12-24"
     # Phrases the check looks for must not be the prompt's own instruction to the brief.
     for phrase in ("targets held", "explicitly credit", "human-gated", "state the first supplied"):
         assert phrase not in prompt, phrase
