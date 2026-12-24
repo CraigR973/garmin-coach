@@ -160,3 +160,35 @@ def tomorrows_sessions_as_they_stood(
     if isinstance(stored, list):
         return [dict(item) for item in stored if isinstance(item, Mapping)]
     return [dict(item) for item in live_sessions]
+
+
+#: Batch 407: fields that can hold words or figures from his brief, kept as a count only.
+_COUNTED: Final = ("unknownFigures", "stageAgeLines", "stageTotals", "checkinWords")
+
+
+def recordable(result: Mapping[str, Any]) -> dict[str, Any]:
+    """A check result fit for the public recording: what fired and on what, never his words.
+
+    The briefs themselves stay in the git-ignored scratchpad. The app's fixed vocabularies
+    (colour, engine, internal and statistics words, the call's openings) are kept as found;
+    a sentence from a brief becomes whether there was one, and a figure or line a count.
+    """
+
+    kept = dict(result)
+    for key in _COUNTED:
+        if key in kept:
+            kept[key] = len(kept[key] or ())
+    if "incompleteCallSentence" in kept:
+        kept["incompleteCallSentence"] = bool(kept["incompleteCallSentence"])
+    if "unnamedSwap" in kept:
+        kept["unnamedSwap"] = bool(kept["unnamedSwap"])
+    if "rangeClaims" in kept:
+        kept["rangeClaims"] = [
+            {"measure": claim.get("measure"), "position": claim.get("position")}
+            for claim in kept["rangeClaims"] or ()
+            if isinstance(claim, Mapping)
+        ]
+    repair = kept.get("repair")
+    if isinstance(repair, Mapping) and "hrvUsualCorrected" in repair:
+        kept["repair"] = {**repair, "hrvUsualCorrected": len(repair["hrvUsualCorrected"] or ())}
+    return kept

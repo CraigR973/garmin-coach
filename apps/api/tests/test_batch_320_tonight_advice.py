@@ -80,8 +80,9 @@ def test_a_morning_with_nothing_off_has_no_advice() -> None:
 
 
 def test_the_brief_uses_it_and_the_version_moved() -> None:
-    assert "tonightAdvice.line" in TODAYS_CALL_INSTRUCTION
-    assert morning_analysis.PROMPT_VERSION == "morning-analysis-v71-2026-11-11"
+    # Batch 407: the app places the sentence itself, and the brief is told so.
+    assert "tonightAdvice's own line and evidence" in TODAYS_CALL_INSTRUCTION
+    assert morning_analysis.PROMPT_VERSION == "morning-analysis-v72-2026-12-16"
 
 
 # -- 320.3: did it help? ------------------------------------------------------------------
@@ -120,7 +121,7 @@ def test_the_review_compares_only_with_two_nights_each_way_and_always_says_weak(
 def test_the_review_is_told_it_is_weak_evidence_and_the_version_moved() -> None:
     assert "weak evidence" in reviews.TONIGHT_ADVICE_REVIEW_RULE
     assert reviews.TONIGHT_ADVICE_REVIEW_RULE in reviews.SYSTEM_PROMPT
-    assert reviews.PROMPT_VERSION == "reviews-v16-2026-11-03"
+    assert reviews.PROMPT_VERSION == "reviews-v17-2026-12-16"
 
 
 # -- HS332-02: the season is not the lever ----------------------------------------------------

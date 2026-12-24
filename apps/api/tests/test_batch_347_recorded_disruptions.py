@@ -138,6 +138,8 @@ def test_a_holiday_covers_the_mornings_he_woke_away_and_settles_a_week_later() -
         "reason": "holiday",
         "startDate": "2026-09-27",
         "endDate": "2026-10-06",
+        "startDay": "Sunday 27 Sep",  # Batch 407
+        "endDay": "Tuesday 6 Oct",
         "firstMorning": "2026-09-28",
         "lastMorning": "2026-10-06",
         "settleBy": "2026-10-13",
@@ -214,6 +216,8 @@ def test_a_night_away_he_reports_for_last_night_is_recorded_with_his_words() -> 
         "reason": "travel",
         "startDate": "2026-10-19",
         "endDate": "2026-10-19",
+        "startDay": "Monday 19 Oct",  # Batch 407
+        "endDay": "Monday 19 Oct",
         "firstMorning": "2026-10-19",
         "lastMorning": "2026-10-19",
         "settleBy": "2026-10-26",
@@ -423,8 +427,8 @@ def test_both_stored_reads_carry_the_rule_verbatim() -> None:
     assert REVIEW_SYSTEM_PROMPT.count(KNOWN_DISRUPTION_RULE) == 1
     assert GRADED_SYSTEM_PROMPT.count(KNOWN_DISRUPTION_RULE) == 1
     assert GRADED_SYSTEM_PROMPT.count(DISRUPTION_RECORD_NOTE) == 1
-    assert GRADED_PROMPT_VERSION == "morning-analysis-v71-2026-11-11"
-    assert REVIEW_PROMPT_VERSION == "reviews-v16-2026-11-03"
+    assert GRADED_PROMPT_VERSION == "morning-analysis-v72-2026-12-16"
+    assert REVIEW_PROMPT_VERSION == "reviews-v17-2026-12-16"
     assert REVIEW_PACKET_VERSION == 4
 
 

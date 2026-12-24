@@ -99,6 +99,11 @@ RECOVERY_WEEK_REFERENCE: Final = re.compile(r"his recovery-week usual (\d+(?:\.\
 #: can hold and still be one thing to do.
 _TONIGHT: Final = re.compile(r"(?:^|[.!?)\n]\s*)(?P<said>(?:\*\*)?Tonight:)", re.MULTILINE)
 TONIGHT_MAX_WORDS: Final = 60
+#: Where a "Tonight:" sentence the model wrote ends (Batch 407): its paragraph's end, or the
+#: start of the call's other two sentences when it was not written last.
+_AFTER_TONIGHT: Final = re.compile(
+    r"\n[ \t]*\n|(?<=[.!?)])[ \t]+(?=(?:\*\*)?(?:Because\b|This would change it:))"
+)
 
 _HEADING: Final = re.compile(
     r"^ {0,3}(?P<level>#{1,6})[ \t]+(?P<heading>[^\n]+?)[ \t]*#*[ \t]*$", re.MULTILINE
@@ -151,6 +156,31 @@ def _position(value: float, usual: float, low: float, high: float) -> str:
     return f"just {side}" if low - near <= value <= high + near else side
 
 
+def metric_position(packet: Mapping[str, Any], key: str) -> str | None:
+    """Where a metric's reading sits against his usual range, as the metrics list says it
+    ("inside", "just above", "below"…); ``None`` without a reading and a range (Batch 407)."""
+
+    rows = packet.get("metricsVsBaselines")
+    row = next(
+        (
+            item
+            for item in (rows if isinstance(rows, list) else [])
+            if isinstance(item, Mapping) and item.get("metricKey") == key
+        ),
+        None,
+    )
+    if row is None or _text(row.get("unavailableReason")):
+        return None
+    value = _printed(key, row.get("currentValue"))
+    usual = _printed(key, row.get("baselineMedian"))
+    if usual is None:
+        usual = _printed(key, row.get("baselineMean"))
+    low, high = _printed(key, row.get("lowerQuartile")), _printed(key, row.get("upperQuartile"))
+    if value is None or usual is None or low is None or high is None or not low < high:
+        return None
+    return _position(value, usual, low, high)
+
+
 def _day_label(value: Any) -> str | None:
     """``2026-11-28`` as ``28 Nov``."""
 
@@ -175,7 +205,18 @@ def _recovery_week_usual(packet: Mapping[str, Any]) -> float | None:
     return None
 
 
-def _metric_line(packet: Mapping[str, Any], row: Mapping[str, Any]) -> str | None:
+def says_recovery_week_usual(call: str, week: int) -> bool:
+    """Does the call set his HRV against his recovery week's usual, by its figure? (Batch 407)"""
+
+    for sentence in re.split(r"(?<=[.!?])\s+|\n", call):
+        if re.search(r"recovery[- ]week", sentence, re.IGNORECASE) and re.search(
+            rf"(?<![\d.]){week}(?![\d.])", sentence
+        ):
+            return True
+    return False
+
+
+def _metric_line(packet: Mapping[str, Any], row: Mapping[str, Any], call: str = "") -> str | None:
     key = str(row.get("metricKey") or "")
     label = _text(row.get("label"))
     if not label:
@@ -207,7 +248,9 @@ def _metric_line(packet: Mapping[str, Any], row: Mapping[str, Any]) -> str | Non
     line += "."
     if key == "hrv_7_day_avg_ms":
         week = _printed(key, _recovery_week_usual(packet))
-        if week is not None:
+        # Batch 407: only when the call does set it against that usual; on 14 Dec the call
+        # gave his ordinary usual and this line still said otherwise.
+        if week is not None and says_recovery_week_usual(call, int(week)):
             line += (
                 f" Today's call sets it against {_say(key, week)}{unit}, your usual for a "
                 "recovery week."
@@ -241,8 +284,11 @@ def _cost_line(packet: Mapping[str, Any]) -> str | None:
     return line
 
 
-def metrics_lines(packet: Mapping[str, Any]) -> list[str]:
-    """The metrics list, one line for each figure the morning holds; empty when it holds none."""
+def metrics_lines(packet: Mapping[str, Any], call: str = "") -> list[str]:
+    """The metrics list, one line for each figure the morning holds; empty when it holds none.
+
+    ``call`` is the brief's call as written, which says which usual it set his HRV against.
+    """
 
     rows = packet.get("metricsVsBaselines")
     by_key = {
@@ -252,7 +298,7 @@ def metrics_lines(packet: Mapping[str, Any]) -> list[str]:
     }
     keys: list[str] = [key for key in _ORDER if key in by_key]
     keys += [key for key in by_key if key not in _ORDER]
-    lines = [line for key in keys if (line := _metric_line(packet, by_key[key])) is not None]
+    lines = [line for key in keys if (line := _metric_line(packet, by_key[key], call)) is not None]
     if lines and (cost := _cost_line(packet)) is not None:
         lines.append(cost)
     return lines
@@ -325,12 +371,76 @@ def app_call(packet: Mapping[str, Any], written: str = "") -> str | None:
     reason = _text(graded.get("summary"))
     if _more_to_say(packet) or not (opening and line and reason):
         return None
-    advice = _mapping(packet.get("tonightAdvice"))
-    tonight = " ".join(
-        part for part in (_text(advice.get("line")), _text(advice.get("evidence"))) if part
-    )
-    tonight = tonight or _written_tonight(written)
+    tonight = tonight_sentence(packet) or _written_tonight(written)
     return "\n\n".join(part for part in (opening, f"{line} {reason}", tonight) if part)
+
+
+def tonight_sentence(packet: Mapping[str, Any]) -> str:
+    """Tonight's advice and its evidence, word for word; empty on a morning with none.
+
+    The call on a day with no session has ended with it since Batch 396; since Batch 407
+    every call does, placed by the app (:func:`place_tonight`).
+    """
+
+    advice = _mapping(packet.get("tonightAdvice"))
+    line = _text(advice.get("line"))
+    if not line:
+        return ""
+    return " ".join(part for part in (line, _text(advice.get("evidence"))) if part)
+
+
+def _without_tonight(body: str) -> str:
+    """A call section with each "Tonight:" sentence in it taken out (Batch 407)."""
+
+    while (match := _TONIGHT.search(body)) is not None:
+        start = match.start("said")
+        after = _AFTER_TONIGHT.search(body, start)
+        end = after.start() if after is not None else len(body)
+        body = body[:start].rstrip(" \t") + body[end:]
+    return re.sub(r"\n{3,}", "\n\n", body)
+
+
+def call_without_tonight(packet: Mapping[str, Any], call: str) -> str:
+    """A call section as the model was asked to write it: on a morning with tonight's advice,
+    without its "Tonight:" sentence, which is the app's (Batch 407)."""
+
+    return _without_tonight(call) if tonight_sentence(packet) else call
+
+
+def strip_written_tonight(packet: Mapping[str, Any], markdown: str) -> str:
+    """The brief less the call's "Tonight:" sentence, on a morning with advice (Batch 407).
+
+    On those mornings the sentence is the app's, placed after the repair, so the model's
+    own is taken out first: the repair never trims it, and the check never counts it. A
+    morning with no advice keeps the model's sentence, its own words.
+    """
+
+    span = _span(markdown, TODAYS_CALL_HEADING)
+    if not tonight_sentence(packet) or span is None:
+        return markdown
+    body = markdown[span[1] : span[2]]
+    kept = _without_tonight(body)
+    return markdown if kept == body else markdown[: span[1]] + kept + markdown[span[2] :]
+
+
+def place_tonight(packet: Mapping[str, Any], markdown: str) -> str:
+    """The brief with the call ending in tonight's advice and its evidence (Batch 407).
+
+    The loop's reviewer found the model swapping the advice for one the packet did not hold,
+    with a cause it did not draw, and dropping its evidence. On a morning with advice, any
+    "Tonight:" sentence in the call is replaced by the app's, as its last paragraph. The
+    call the app writes itself already ends with it. Placing twice is placing once.
+    """
+
+    own = tonight_sentence(packet)
+    span = _span(markdown, TODAYS_CALL_HEADING)
+    if not own or span is None:
+        return markdown
+    body = markdown[span[1] : span[2]]
+    if is_app_call(packet, body):
+        return markdown
+    kept = _without_tonight(body).strip()
+    return _with_body(markdown, span, f"{kept}\n\n{own}" if kept else own)
 
 
 def is_app_call(packet: Mapping[str, Any], call: str) -> bool:
@@ -370,6 +480,12 @@ def _span(markdown: str, heading: str) -> tuple[int, int, int] | None:
     return None
 
 
+def section_span(markdown: str, heading: str) -> tuple[int, int, int] | None:
+    """:func:`_span` for the other modules that place a line in a section (Batch 407)."""
+
+    return _span(markdown, heading)
+
+
 def _with_body(markdown: str, span: tuple[int, int, int], body: str) -> str:
     _, heading_end, end = span
     rest = markdown[end:]
@@ -377,7 +493,8 @@ def _with_body(markdown: str, span: tuple[int, int, int], body: str) -> str:
 
 
 def _place_metrics(packet: Mapping[str, Any], markdown: str) -> str:
-    lines = metrics_lines(packet)
+    call = _span(markdown, TODAYS_CALL_HEADING)
+    lines = metrics_lines(packet, markdown[call[1] : call[2]] if call is not None else "")
     if not lines:
         return markdown
     body = "\n".join(lines)

@@ -281,6 +281,8 @@ def select_morning_calls() -> Select[Any]:
             # and whether what follows a symptom eased a session (graded only).
             packet[("verdict", "acutePhysiology", "symptoms")].label("symptoms"),
             packet[("verdict", "graded", "easing")].label("graded_easing"),
+            # Batch 407: the move the morning offered on Home, so the coach can say so.
+            packet[("verdict", "swapSuggestion")].label("swap_suggestion"),
         )
         .select_from(Analysis)
         .join(document, true())

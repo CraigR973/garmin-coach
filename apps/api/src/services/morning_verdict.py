@@ -45,6 +45,7 @@ from src.services.symptom_check import (
     EASING_CHEST_FOLLOW_UP,
     EASING_CHEST_QUESTION,
     EASING_FEVER_FOLLOW_UP,
+    EASING_FEVER_RETURN,
     EASY_RIDING_PLAN_LINE,
     SYMPTOM_FLOORS,
     SYMPTOMS_CHEST_HEART,
@@ -795,6 +796,18 @@ def _hrv_high_signal(hrv: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+#: Batch 339: what the breathing notice asks of him.
+RESPIRATION_COLD_ASK: Final = (
+    "That can be the start of a cold. If you feel one coming, tell me in your check-in."
+)
+#: Batch 407.9: on a morning that already holds his report of being unwell, the notice
+#: asks for nothing he has already told the app (11 Dec: it asked on a day he had reported
+#: a fever). Signed off by Craig 23 Dec (docs/drafts/2026-12-16-batch-407-wording.md).
+RESPIRATION_ALREADY_REPORTED: Final = (
+    "You've already told me you've been unwell, so there's nothing to add unless something changes."
+)
+
+
 def _respiration_signal(
     sleep: Sleep | None,
     baselines: Mapping[str, MetricBaseline],
@@ -802,13 +815,16 @@ def _respiration_signal(
     *,
     autonomic_concern: bool,
     oxygen_triggered: bool,
+    symptoms_reported: bool = False,
 ) -> dict[str, Any]:
     """Breathing rate up two nights beside a heart reading that is off (Batch 339, HS332-07).
 
     A watch notice and no training change: nightly respiratory rate rose before symptoms
     in COVID-19 (Miller 2020), but alerting systems built on it raise many false alarms
     (Esmaeilpour 2024), so it only asks him to say if a cold is coming. Not said when the
-    oxygen notice already speaks about his breathing.
+    oxygen notice already speaks about his breathing. Batch 407.9: when the morning already
+    holds his report of being unwell (``symptoms_reported``), it keeps its figures and asks
+    for nothing.
     """
 
     baseline = baselines.get("average_respiration")
@@ -847,11 +863,12 @@ def _respiration_signal(
             if triggered
             else None
         ),
+        "symptomsReported": symptoms_reported,
         "escalation": (
             f"Your breathing rate has been up for two nights ({_number(prior)} then "
             f"{_number(current)} breaths a minute, against a usual {_number(usual)}), and your "
-            "heart readings are off too. That can be the start of a cold. If you feel one "
-            "coming, tell me in your check-in."
+            "heart readings are off too. "
+            + (RESPIRATION_ALREADY_REPORTED if symptoms_reported else RESPIRATION_COLD_ASK)
             if triggered
             else None
         ),
@@ -968,6 +985,30 @@ def blood_pressure_signal(reading: tuple[int, int] | None) -> dict[str, Any]:
     return signal
 
 
+#: Batch 407.9: what follows a symptom he reported: his fever's follow-up and easy days
+#: back, and his chest or heart follow-up. A chest question (his note may mention one) and
+#: a blood pressure reading are not reports of being unwell.
+_REPORTED_EASING_KINDS: Final = frozenset(
+    {EASING_FEVER_RETURN, EASING_FEVER_FOLLOW_UP, EASING_CHEST_FOLLOW_UP}
+)
+
+
+def _symptoms_reported(
+    answer: str | None,
+    easing: Mapping[str, Any] | None,
+    chest: ChestFollowUp | None,
+    fever: FeverFollowUp | None,
+) -> bool:
+    """Does this morning already hold his report of being unwell? (Batch 407.9)"""
+
+    return bool(
+        reports_symptoms(answer)
+        or (easing is not None and easing.get("kind") in _REPORTED_EASING_KINDS)
+        or (chest is not None and chest.open)
+        or (fever is not None and fever.open)
+    )
+
+
 def _escalation_level(signal: Mapping[str, Any]) -> str:
     """How serious a notice is, which sets the heading the app shows (Batch 293).
 
@@ -1045,6 +1086,9 @@ def acute_physiology_rail(
         recent_sleeps,
         autonomic_concern=_autonomic_concern(hrv, rhr),
         oxygen_triggered=oxygen_respiration["triggered"] is True,
+        symptoms_reported=_symptoms_reported(
+            symptom_answer, symptom_easing, chest_follow_up, fever_follow_up
+        ),
     )
     missing_rows = [
         name for name, row in (("daily_metric", daily_metric), ("sleep", sleep)) if row is None

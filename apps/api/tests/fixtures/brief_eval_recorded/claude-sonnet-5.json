@@ -1,206 +1,341 @@
 {
   "model": "claude-sonnet-5",
-  "promptVersion": "morning-analysis-v71-2026-11-11",
-  "promptFingerprint": "2158fd2721790db2266c9e1e7316021a4cdd7ed9e998c45302961b7458ed3f3f",
+  "promptVersion": "morning-analysis-v72-2026-12-16",
+  "promptFingerprint": "e18f1af2c58bb83e70531fec760c84971624c28b47952ec124e26facbc3be411",
   "passes": 1,
-  "recordedAt": "2026-11-11T22:17:45Z",
-  "costUsd": 0.9775,
+  "recordedAt": "2026-12-24T09:00:13Z",
+  "costUsd": 1.4258,
   "cases": {
-    "2026-10-29": [
+    "2026-12-23": [
       {
         "passed": true,
         "misses": [],
-        "callWords": 102,
+        "callWords": 84,
         "colourWords": [],
-        "unknownFigures": [],
+        "unknownFigures": 0,
         "statisticsWords": [],
         "engineWords": [],
         "missingOpenings": [],
         "internalWords": [],
-        "incompleteCallSentence": null,
+        "incompleteCallSentence": false,
+        "stageAgeLines": 0,
+        "stageTotals": 0,
+        "checkinWords": 0,
+        "rangeClaims": [],
+        "unnamedSwap": false,
         "missesBeforeRepair": [],
-        "wroteReadinessLine": true,
+        "wroteReadinessLine": false,
         "repair": {
           "attempted": false
         },
         "usage": {
-          "inputTokens": 41800,
-          "outputTokens": 9544,
-          "thinkingTokens": 7703
+          "inputTokens": 48020,
+          "outputTokens": 4242,
+          "thinkingTokens": 3100
         }
       }
     ],
-    "2026-10-31": [
+    "2026-12-22": [
       {
         "passed": true,
         "misses": [],
-        "callWords": 99,
+        "callWords": 115,
         "colourWords": [],
-        "unknownFigures": [],
+        "unknownFigures": 0,
         "statisticsWords": [],
         "engineWords": [],
         "missingOpenings": [],
         "internalWords": [],
-        "incompleteCallSentence": null,
+        "incompleteCallSentence": false,
+        "stageAgeLines": 0,
+        "stageTotals": 0,
+        "checkinWords": 0,
+        "rangeClaims": [],
+        "unnamedSwap": false,
         "missesBeforeRepair": [
-          "call_too_long"
-        ],
-        "wroteReadinessLine": true,
-        "repair": {
-          "attempted": true,
-          "misses": [
-            "call_too_long"
-          ],
-          "outcome": "repaired",
-          "callWordsAfter": 99,
-          "usage": {
-            "inputTokens": 2211,
-            "outputTokens": 4105,
-            "thinkingTokens": 2325
-          }
-        },
-        "usage": {
-          "inputTokens": 47076,
-          "outputTokens": 5326,
-          "thinkingTokens": 3411
-        }
-      }
-    ],
-    "2026-11-01": [
-      {
-        "passed": true,
-        "misses": [],
-        "callWords": 85,
-        "colourWords": [],
-        "unknownFigures": [],
-        "statisticsWords": [],
-        "engineWords": [],
-        "missingOpenings": [],
-        "internalWords": [],
-        "incompleteCallSentence": null,
-        "missesBeforeRepair": [
-          "readiness_in_call"
-        ],
-        "wroteReadinessLine": true,
-        "repair": {
-          "attempted": false
-        },
-        "usage": {
-          "inputTokens": 47501,
-          "outputTokens": 1611,
-          "thinkingTokens": 0
-        }
-      }
-    ],
-    "2026-11-05": [
-      {
-        "passed": true,
-        "misses": [],
-        "callWords": 101,
-        "colourWords": [],
-        "unknownFigures": [],
-        "statisticsWords": [],
-        "engineWords": [],
-        "missingOpenings": [],
-        "internalWords": [],
-        "incompleteCallSentence": null,
-        "missesBeforeRepair": [
-          "call_too_long",
-          "engine_words"
+          "range_claim"
         ],
         "wroteReadinessLine": false,
         "repair": {
           "attempted": true,
           "misses": [
-            "call_too_long",
-            "engine_words"
+            "range_claim"
           ],
           "outcome": "repaired",
-          "callWordsAfter": 101,
+          "callWordsAfter": 115,
           "usage": {
-            "inputTokens": 2247,
-            "outputTokens": 4870,
-            "thinkingTokens": 2999
+            "inputTokens": 1520,
+            "outputTokens": 1127,
+            "thinkingTokens": 0
           }
         },
         "usage": {
-          "inputTokens": 43539,
-          "outputTokens": 1887,
-          "thinkingTokens": 0
+          "inputTokens": 44219,
+          "outputTokens": 3507,
+          "thinkingTokens": 2438
         }
       }
     ],
-    "2026-11-07": [
+    "2026-12-21": [
       {
         "passed": true,
         "misses": [],
-        "callWords": 100,
+        "callWords": 46,
         "colourWords": [],
-        "unknownFigures": [],
+        "unknownFigures": 0,
         "statisticsWords": [],
         "engineWords": [],
         "missingOpenings": [],
         "internalWords": [],
-        "incompleteCallSentence": null,
+        "incompleteCallSentence": false,
+        "stageAgeLines": 0,
+        "stageTotals": 0,
+        "checkinWords": 0,
+        "rangeClaims": [],
+        "unnamedSwap": false,
+        "missesBeforeRepair": [],
+        "wroteReadinessLine": false,
+        "repair": {
+          "attempted": false
+        },
+        "usage": {
+          "inputTokens": 42609,
+          "outputTokens": 3236,
+          "thinkingTokens": 2123
+        }
+      }
+    ],
+    "2026-12-16": [
+      {
+        "passed": true,
+        "misses": [],
+        "callWords": 120,
+        "colourWords": [],
+        "unknownFigures": 0,
+        "statisticsWords": [],
+        "engineWords": [],
+        "missingOpenings": [],
+        "internalWords": [],
+        "incompleteCallSentence": false,
+        "stageAgeLines": 0,
+        "stageTotals": 0,
+        "checkinWords": 0,
+        "rangeClaims": [],
+        "unnamedSwap": false,
+        "missesBeforeRepair": [],
+        "wroteReadinessLine": false,
+        "repair": {
+          "attempted": false
+        },
+        "usage": {
+          "inputTokens": 46942,
+          "outputTokens": 1211,
+          "thinkingTokens": 0
+        }
+      }
+    ],
+    "2026-12-15": [
+      {
+        "passed": true,
+        "misses": [],
+        "callWords": 108,
+        "colourWords": [],
+        "unknownFigures": 0,
+        "statisticsWords": [],
+        "engineWords": [],
+        "missingOpenings": [],
+        "internalWords": [],
+        "incompleteCallSentence": false,
+        "stageAgeLines": 0,
+        "stageTotals": 0,
+        "checkinWords": 0,
+        "rangeClaims": [],
+        "unnamedSwap": false,
         "missesBeforeRepair": [
-          "call_too_long"
+          "range_claim"
         ],
         "wroteReadinessLine": false,
         "repair": {
           "attempted": true,
           "misses": [
-            "call_too_long"
+            "range_claim"
           ],
           "outcome": "repaired",
-          "callWordsAfter": 100,
+          "callWordsAfter": 108,
           "usage": {
-            "inputTokens": 2178,
-            "outputTokens": 3754,
-            "thinkingTokens": 1966
+            "inputTokens": 1562,
+            "outputTokens": 1349,
+            "thinkingTokens": 193
           }
         },
         "usage": {
-          "inputTokens": 46542,
-          "outputTokens": 6411,
-          "thinkingTokens": 4581
+          "inputTokens": 46781,
+          "outputTokens": 9982,
+          "thinkingTokens": 8874
         }
       }
     ],
-    "2026-11-11": [
+    "2026-12-14": [
       {
         "passed": true,
         "misses": [],
         "callWords": 95,
         "colourWords": [],
-        "unknownFigures": [],
+        "unknownFigures": 0,
         "statisticsWords": [],
         "engineWords": [],
         "missingOpenings": [],
         "internalWords": [],
-        "incompleteCallSentence": null,
+        "incompleteCallSentence": false,
+        "stageAgeLines": 0,
+        "stageTotals": 0,
+        "checkinWords": 0,
+        "rangeClaims": [],
+        "unnamedSwap": false,
+        "missesBeforeRepair": [],
+        "wroteReadinessLine": false,
+        "repair": {
+          "attempted": false
+        },
+        "usage": {
+          "inputTokens": 45536,
+          "outputTokens": 6234,
+          "thinkingTokens": 4962
+        }
+      }
+    ],
+    "2026-12-09": [
+      {
+        "passed": true,
+        "misses": [],
+        "callWords": 90,
+        "colourWords": [],
+        "unknownFigures": 0,
+        "statisticsWords": [],
+        "engineWords": [],
+        "missingOpenings": [],
+        "internalWords": [],
+        "incompleteCallSentence": false,
+        "stageAgeLines": 0,
+        "stageTotals": 0,
+        "checkinWords": 0,
+        "rangeClaims": [],
+        "unnamedSwap": false,
+        "missesBeforeRepair": [],
+        "wroteReadinessLine": false,
+        "repair": {
+          "attempted": false
+        },
+        "usage": {
+          "inputTokens": 50001,
+          "outputTokens": 5499,
+          "thinkingTokens": 4213
+        }
+      }
+    ],
+    "2026-12-08": [
+      {
+        "passed": true,
+        "misses": [],
+        "callWords": 119,
+        "colourWords": [],
+        "unknownFigures": 0,
+        "statisticsWords": [],
+        "engineWords": [],
+        "missingOpenings": [],
+        "internalWords": [],
+        "incompleteCallSentence": false,
+        "stageAgeLines": 0,
+        "stageTotals": 0,
+        "checkinWords": 0,
+        "rangeClaims": [],
+        "unnamedSwap": false,
+        "missesBeforeRepair": [],
+        "wroteReadinessLine": false,
+        "repair": {
+          "attempted": false
+        },
+        "usage": {
+          "inputTokens": 47115,
+          "outputTokens": 5125,
+          "thinkingTokens": 3705
+        }
+      }
+    ],
+    "2026-12-05": [
+      {
+        "passed": false,
+        "misses": [
+          "call_sentence"
+        ],
+        "callWords": 101,
+        "colourWords": [],
+        "unknownFigures": 0,
+        "statisticsWords": [],
+        "engineWords": [],
+        "missingOpenings": [],
+        "internalWords": [],
+        "incompleteCallSentence": true,
+        "stageAgeLines": 0,
+        "stageTotals": 0,
+        "checkinWords": 0,
+        "rangeClaims": [],
+        "unnamedSwap": false,
         "missesBeforeRepair": [
-          "colour_words",
-          "engine_words"
+          "call_sentence"
         ],
         "wroteReadinessLine": false,
         "repair": {
           "attempted": true,
           "misses": [
-            "colour_words",
-            "engine_words"
+            "call_sentence"
           ],
-          "outcome": "repaired",
-          "callWordsAfter": 95,
+          "outcome": "rejected",
+          "failed": [
+            "missesLeft"
+          ],
+          "missesAfter": [
+            "call_sentence"
+          ],
           "usage": {
-            "inputTokens": 1664,
-            "outputTokens": 3313,
-            "thinkingTokens": 1962
+            "inputTokens": 1576,
+            "outputTokens": 1701,
+            "thinkingTokens": 529
           }
         },
         "usage": {
-          "inputTokens": 43215,
-          "outputTokens": 1335,
+          "inputTokens": 46265,
+          "outputTokens": 1180,
           "thinkingTokens": 0
+        }
+      }
+    ],
+    "2026-12-03": [
+      {
+        "passed": true,
+        "misses": [],
+        "callWords": 88,
+        "colourWords": [],
+        "unknownFigures": 0,
+        "statisticsWords": [],
+        "engineWords": [],
+        "missingOpenings": [],
+        "internalWords": [],
+        "incompleteCallSentence": false,
+        "stageAgeLines": 0,
+        "stageTotals": 0,
+        "checkinWords": 0,
+        "rangeClaims": [],
+        "unnamedSwap": false,
+        "missesBeforeRepair": [],
+        "wroteReadinessLine": false,
+        "repair": {
+          "attempted": false
+        },
+        "usage": {
+          "inputTokens": 42965,
+          "outputTokens": 5161,
+          "thinkingTokens": 3942
         }
       }
     ]

@@ -215,16 +215,73 @@ V71_REWORDS = (
 )
 
 
+#: Batch 407 (v72): the app writes the room's figures, and further rules for his check-in
+#: word, the weekday, the easy day back and the morning's move: (v72 text, v71 text). The
+#: changes inside HRV_USUAL_RULE need no pair: the rule is stripped whole below.
+V72_REWORDS = (
+    (
+        'the raw subjectiveScore number or a "6/10"-style term for how he felt. Quote the word as\n'
+        "he chose it, never with a word before it that changes it and never blended with the\n"
+        'graded summary\'s words (never "well below Meh" or "about Meh"); anything his note adds\n'
+        "goes in a sentence of its own. Name a day by its date in words or by the weekday the\n"
+        "packet gives it (recordedDisruptions' startDay and endDay); never work out a weekday\n"
+        "yourself.\n",
+        'the raw subjectiveScore number or a "6/10"-style term for how he felt.\n',
+    ),
+    (
+        "The app opens the Thermal / environment section with its own lines, from\n"
+        "environment.thermalReview: the bedroom's readings overnight against the disruption band,\n"
+        "its cool-down before bed and, on a night the wind is flagged, the wind and its gusts.\n"
+        "Never restate those readings, the cool-down, the target or the wind in figures, anywhere\n"
+        "in the brief, and never write those lines yourself: in a sentence or two, say what the\n"
+        "night's flags mean for his sleep. The room cools before bed first and he falls asleep\n"
+        "after, so the cool-down never starts at the reading when he fell asleep. When flags\n"
+        "contains `precool_credited`, the room cooled by a degree or more before bed: "
+        "tell him the\n"
+        'cooling before bed worked, in plain words ("the room cooled well before bed"), '
+        "even though\n"
+        "it stopped above targetPreCoolC. When it contains `room_cool_before_bed`, the room was\n"
+        "already below the band before bed without much cooling: say the room was already cool\n"
+        'before bed, never that the cooling worked or that it cooled well. Never say "credited",\n'
+        '"credit" or "a miss" about either.\n',
+        "In the thermal review, indoorPeakC/indoorLowC/indoorLastC describe only the\n"
+        "sleep period when sleep times are available. Treat preCoolLowC, sleepOnsetC, and\n"
+        "preCoolDropC as the distinct pre-bed cool-down: when flags contains\n"
+        '`precool_credited`, tell him the cooling before bed worked, in plain words ("the\n'
+        'room cooled well before bed"), even though it stopped above targetPreCoolC. Never say\n'
+        '"credited", "credit" or "a miss" about it.\n',
+    ),
+    (
+        "words (easing.reason). easing.day counts this morning: day 1 of 2 is today, "
+        "his first easy\n"
+        "day back, never an earlier day. The app renders the notice outside your prose, so do not\n"
+        "repeat it. Kind chest_question",
+        "words (easing.reason). The app renders the notice outside your prose, so do not repeat\n"
+        "it. Kind chest_question",
+    ),
+    (
+        "rather than soften, and name that move in Today's call, by the day it moves to, as one\n"
+        "tap on Home. Offer softening the ride only as the fallback for when the",
+        "rather than soften. Offer softening the ride only as the fallback for when the",
+    ),
+)
+
+
 def test_the_brief_prompt_is_v61s_text_byte_for_byte() -> None:
     # Batch 317 moved the brief to v62 by adding one rule (HRV_USUAL_RULE), and Batch 339
     # to v63 by adding another (SYMPTOM_ANYWHERE_RULE); Batches 318 and 320 (v64,
     # v65) moved only the contract in the user prompt. Without the two rules the prompt is still
     # v61's text, byte for byte.
-    assert morning_analysis.PROMPT_VERSION == "morning-analysis-v71-2026-11-11"
+    assert morning_analysis.PROMPT_VERSION == "morning-analysis-v72-2026-12-16"
     # Batch 364 (v66) added a third (FEVER_FOLLOW_UP_RULE).
     # Batch 386 (v71): the app's own words reworded out of the rules; undone first, because
     # the lines below match v70's text.
-    v70 = morning_analysis.SYSTEM_PROMPT
+    # Batch 407 (v72): its rewording undone before v71's.
+    v71 = morning_analysis.SYSTEM_PROMPT
+    for new, old in V72_REWORDS:
+        assert new in v71, new
+        v71 = v71.replace(new, old, 1)
+    v70 = v71
     for new, old in V71_REWORDS:
         assert new in v70, new
         v70 = v70.replace(new, old, 1)

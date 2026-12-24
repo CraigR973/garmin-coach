@@ -44,15 +44,17 @@ TODAYS_CALL_INSTRUCTION = (
     # Craig, 29 Oct: aim short, so the 120-word check has room (the first evaluation's
     # misses were all length).
     f"Then, in about {CALL_SECTION_TARGET_WORDS} words for the whole section and never more "
-    f"than {CALL_SECTION_MAX_WORDS}: two or three of his own numbers "
-    "against his usual, the ones verdict.graded names; one sentence that begins "
+    f"than {CALL_SECTION_MAX_WORDS}, not counting the lines the app adds: two or three of his "
+    "own numbers against his usual, the ones verdict.graded names; one sentence that begins "
     '"Because", says why in his words, and ends with what that means for today\'s session '
-    '(for example "…, the ride stands as planned"), never "domain" or "autonomic"; one '
-    'sentence that begins "This would change it:" and '
-    'says what would move the call; and one sentence that begins "Tonight:": '
-    "tonightAdvice.line in its own words when the packet carries it, with its evidence in a "
-    "few words (Batch 320), otherwise one thing for tonight that the packet supports, or "
-    "none. Quote "
+    '(for example "…, the ride stands as planned"), never "domain" or "autonomic"; and one '
+    'sentence that begins "This would change it:" and says what would move the call. '
+    # Batch 407: the app places tonight's advice itself (brief_app_sections.place_tonight).
+    'When the packet carries tonightAdvice, write no "Tonight:" sentence: the app adds '
+    "tonightAdvice's own line and evidence at the end of this section. When it carries none, "
+    'end with one sentence that begins "Tonight:" with one thing for tonight that the packet '
+    "supports, and no cause the packet does not draw, or with nothing (never a sentence "
+    "saying there is none). Quote "
     "only figures the packet holds. Never write Green, Amber, Red or verdict. If he asked "
     "a question, its answer goes straight after this section under its own "
     '"## Your question" heading, never inside this section; everything else goes in the '
@@ -129,7 +131,12 @@ def required_morning_output_sections(
             MorningOutputSection(
                 section_id="thermal_environment",
                 heading="Thermal / environment",
-                instruction="Explain the supplied sleep-period room and pre-cool evidence.",
+                # Batch 407: the app writes the room's figures (``thermal_lines``).
+                instruction=(
+                    "The app writes the room's figures as this section's first lines: say "
+                    "in a sentence or two what the night's flags mean for his sleep, with no "
+                    "figure."
+                ),
             )
         )
 

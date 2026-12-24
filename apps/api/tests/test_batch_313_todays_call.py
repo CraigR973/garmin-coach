@@ -648,7 +648,7 @@ def test_the_graded_brief_speaks_in_the_calls_words() -> None:
     from src.services.morning_analysis import PROMPT_VERSION, SYSTEM_PROMPT
     from src.services.todays_call import TODAYS_CALL_RULE
 
-    assert PROMPT_VERSION == "morning-analysis-v71-2026-11-11"
+    assert PROMPT_VERSION == "morning-analysis-v72-2026-12-16"
     assert TODAYS_CALL_RULE in SYSTEM_PROMPT
     assert "restDay.reason planned_rest" in SYSTEM_PROMPT
     assert "frame today's verdict as a rest day" not in SYSTEM_PROMPT
@@ -663,12 +663,12 @@ def test_the_chat_and_the_review_speak_in_the_calls_words() -> None:
     from src.services.reviews import SYSTEM_PROMPT as REVIEW_PROMPT
     from src.services.todays_call import TODAYS_CALL_RULE
 
-    assert CHAT_VERSION == "coach-chat-v33-2026-12-07"
+    assert CHAT_VERSION == "coach-chat-v34-2026-12-23"
     assert CHAT_TODAYS_CALL_RULE in CHAT_PROMPT
     assert "without repeating the colour" in CHAT_TODAYS_CALL_RULE
     assert "answer in kind" not in CHAT_TODAYS_CALL_RULE
     assert "answer in kind" in TODAYS_CALL_RULE
-    assert REVIEW_VERSION == "reviews-v16-2026-11-03"
+    assert REVIEW_VERSION == "reviews-v17-2026-12-16"
     assert REVIEW_MORNINGS_RULE in REVIEW_PROMPT
     assert "3 recovered · 2 some fatigue · 2 still recovering" in REVIEW_MORNINGS_RULE
 

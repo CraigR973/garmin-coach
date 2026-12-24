@@ -289,18 +289,26 @@ def thermal_review(
         float(row.temperature_c) for row in pre_cool_rows if row.temperature_c is not None
     ]
     if pre_cool_values:
+        # Batch 407: where the evening's readings began, carried for the brief's own line
+        # on the cool-down (``thermal_lines``): the low and the drop, each rounded, can sum
+        # to a tenth off it.
+        pre_cool_start: float | None = pre_cool_values[0]
         pre_cool_low = min(pre_cool_values)
         sleep_onset = pre_cool_values[-1]
         pre_cool_drop = max(0.0, pre_cool_values[0] - pre_cool_low)
     else:
+        pre_cool_start = None
         pre_cool_low = None
         sleep_onset = None
         pre_cool_drop = None
-    # Credit either a material observed drop or a pre-bed low already below the
-    # disruption threshold. The latter matters when the shared 21:30 chart
-    # window begins after the largest part of an earlier-evening cool-down.
-    pre_cool_credited = (pre_cool_low is not None and pre_cool_low <= threshold_low) or (
-        pre_cool_drop is not None and pre_cool_drop >= 1.0
+    # Credit a material observed drop. Batch 407: a pre-bed low already below the
+    # disruption threshold used to be credited too, so in winter, when the room sits below
+    # it all evening, every night was "credited" and the brief praised a cool-down that never
+    # happened (19-21 Dec). That room now has its own flag, which still keeps the
+    # target-missed flag off: the 21:30 window can begin after an earlier-evening cool-down.
+    pre_cool_credited = pre_cool_drop is not None and pre_cool_drop >= 1.0
+    room_cool_before_bed = (
+        not pre_cool_credited and pre_cool_low is not None and pre_cool_low <= threshold_low
     )
     flags: list[str] = []
     if peak is not None and peak >= threshold_high:
@@ -309,6 +317,8 @@ def thermal_review(
         flags.append("thermal_disruption_watch")
     if pre_cool_credited:
         flags.append("precool_credited")
+    elif room_cool_before_bed:
+        flags.append("room_cool_before_bed")
     elif pre_cool_low is not None and pre_cool_low > target_precool + 1.0:
         flags.append("precool_target_missed")
     if weather and weather.overnight_wind_gust_mph and weather.overnight_wind_gust_mph >= 30:
@@ -319,8 +329,8 @@ def thermal_review(
     # reports two, and 29 of the 43 morning briefs since 1 Oct quoted them that way. Rounded
     # here, after the flags above were set from the readings themselves, so no flag moves.
     peak, low, last = (_one_decimal(value) for value in (peak, low, last))
-    pre_cool_low, sleep_onset, pre_cool_drop = (
-        _one_decimal(value) for value in (pre_cool_low, sleep_onset, pre_cool_drop)
+    pre_cool_start, pre_cool_low, sleep_onset, pre_cool_drop = (
+        _one_decimal(value) for value in (pre_cool_start, pre_cool_low, sleep_onset, pre_cool_drop)
     )
     return {
         "sampleCount": len(values),
@@ -377,6 +387,7 @@ def thermal_review(
         "indoorPeakC": peak,
         "indoorLowC": low,
         "indoorLastC": last,
+        "preCoolStartC": pre_cool_start,
         "preCoolLowC": pre_cool_low,
         "sleepOnsetC": sleep_onset,
         "preCoolDropC": pre_cool_drop,

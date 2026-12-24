@@ -104,7 +104,11 @@ RECENT_MORNINGS_MEANING = (
     "`held` true on a day means the morning was Green with the targets held (one thing a "
     "little off): never call it plain Green. A session's `gradedAction` is what the graded "
     "verdict did to it; `morningCall` `held` means it stood with its targets held, a mild "
-    "concern or a planned light week, never just `unchanged`."
+    "concern or a planned light week, never just `unchanged`. "
+    # Batch 407 (15 Dec: four answers denied a move the morning had offered).
+    "`swapOffered` is the move that morning offered on Home, in one tap, instead of easing "
+    "`session`, for that day's `reasons`: never say that morning offered no move or held no "
+    "reason for one."
 )
 
 #: The graded actions that keep a session as planned with its targets held.
@@ -131,6 +135,8 @@ class MorningCall:
     # Batch 355: absent on reads stored before Batch 294 asked the question.
     symptoms: Any = None
     graded_easing: Any = None
+    # Batch 407: absent on reads that offered no move.
+    swap_suggestion: Any = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -308,7 +314,35 @@ def _day(call: MorningCall, audits: Sequence[DeliveryAudit]) -> dict[str, Any]:
         for workout in _list(call.planned_workouts)
         if isinstance(workout, Mapping)
     ]
+    offered = _swap_offered(call.swap_suggestion)
+    if offered is not None:
+        entry["swapOffered"] = offered
     return entry
+
+
+def _swap_offered(swap: Any) -> dict[str, Any] | None:
+    """The move a morning offered on Home, in the words Home shows it (Batch 407).
+
+    On 15 Dec the coach denied, across four answers, that the morning had offered to move
+    the VO2 session, because this record never carried it.
+    """
+
+    if not isinstance(swap, Mapping):
+        return None
+    session, moved_from = _str(swap.get("hardTitle")), _str(swap.get("hardWeekday"))
+    weekday, on = _str(swap.get("moveToWeekday")), _str(swap.get("moveToDate"))
+    if not (session and moved_from and weekday and on and swap.get("hardWorkoutId")):
+        return None
+    try:
+        day = date.fromisoformat(on)
+    except ValueError:
+        return None
+    return {
+        "session": session,
+        "from": moved_from,
+        "to": f"{weekday} {day.day} {day.strftime('%b')}",
+        "bringForward": _str(swap.get("bringForwardTitle")),
+    }
 
 
 def _session(
@@ -464,6 +498,7 @@ async def load_morning_calls(
                 graded_actions=row.graded_actions,
                 symptoms=row.symptoms,
                 graded_easing=row.graded_easing,
+                swap_suggestion=row.swap_suggestion,
             )
             for row in morning_rows
         ],
