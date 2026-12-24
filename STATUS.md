@@ -6,10 +6,16 @@
 
 ## Now
 
+**24 Dec (evening) — Batch 408 is live ([PR #499](https://github.com/CraigR973/garmin-coach/pull/499), `074988e0`, Decision #535): after a break, the plan picks up from what he last rode; five more wording faults fixed.** Home offers "Pick up where you left off" once a break ends (a preview, then one tap that versions the rows and re-syncs those days); until then a hard session above his last one of its kind is sent as that last one, and the call, Home and the Today card say so. Morning v73, chat v35, post-workout v24, post-walk v9, post-strength v14.
+- *Merge:* 18:51 GMT, both CI waves green; no loop PR open, the lane's last merge 19 Dec. Production verified on both hosts; the real lookups, read-only, give no offer and no repeat today: his break ended 22 Dec, so nothing changes for him this week.
+- *Eval:* pass 1 ($1.89) 9 of 11, both misses the retired graded line still stored in four packets; prepare now refreshes it; pass 2 ($1.69) holds 10 of 11. Spend $3.58 on Craig's go.
+- *Items:* the five wording faults shipped through the ops feed. Mark's suggestions a7f7c17e and 6b2d5001 stay `escalated`: a suggestion of his closes only on his own approval of a proposal, which these never had. Craig answers him in his own words.
+- *Mark's interim:* he steps 29 and 31 Dec's hard sessions back himself in the interval editor, from Craig's reply; the offer keeps his edits.
+
+**Next** — the first v73 brief on 25 Dec; the first natural offer or repeat after his next break (none expected soon).
+
 **24 Dec (afternoon) — The holiday line stays silent while a cold is on record (item 7291b8e9, no batch); Batch 408 planned from Mark's first two suggestions.** On 10 and 11 Dec the app's holiday line (Batch 404) blamed the holiday for his HRV on mornings whose call rested on a reported cold. It now gives no line while an illness or alcohol on record covers the morning, up to its settle date, as it already did for two overlapping trips; no new words. Replayed on production: exactly those two mornings change. Gate: pytest 4,603 passed, 0 skipped; ruff, format, mypy; `pnpm -r test` 65 + 735; web build and lint (0 errors). On merge, 7291b8e9, its repeat 5f088ecd and Mark's 11 Dec pass-on 63650eb3 move to `shipped` through the ops feed.
 - *Mark's suggestions (24 Dec 10:24 and 10:27, items a7f7c17e and 6b2d5001):* the first real ones through Batch 392. One round each, version 1, `needs_review`, routed to Craig as coaching, no change made: the route is right. He says the plan resumed harder than his last completed sessions after a long break. Written up as Batch 408; Craig chose option (c) on 24 Dec.
-
-**Next** — Craig picks 408's option and decides on 29 and 31 Dec's sessions in the meantime; the first v72 brief on 25 Dec.
 
 **24 Dec — Batch 407 is live ([PR #495](https://github.com/CraigR973/garmin-coach/pull/495), `6541db73`, Decision #534): the reviewer's wording faults in the morning brief, weekly review, strength read and coach chat, fixed with one change to each prompt.** Morning v72, reviews v17, chat v34, post-strength v13. The app now writes the room's temperatures, the Tonight line from `tonightAdvice`, the gust line and a corrected usual HRV itself; the pre-cool credit tells a real drop from a room already below the band; the brief check learns range claims, a check-in word with a word put before it, and a call that leaves out its swap; the review carries the symptom floor; the chat knows where a swap is made; the strength read gives the loaded-dumbbell rate apart. The graded line when nothing is off now reads "Nothing is far enough from your usual to change today." (signed off 24 Dec).
 - *Merge:* 11:10 GMT, after the 10:10 brief and the 11:00 backstop (`morning-sync` succeeded 11:00:20, brief left in place), on Craig's "Yes, this morning"; no loop PR open, the lane's last merge 19 Dec.
@@ -3129,6 +3135,7 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 
 ## Log
 
+- **24 Dec — Shipped Batch 408** (PR #499, `074988e0`, Decision #535): after a break the plan restarts from what he last rode (offer and floor), and five wording faults; eval held on pass 2.
 - **24 Dec — Silenced the holiday line while a cold is on record (7291b8e9) and planned Batch 408** from Mark's first two suggestions (the plan after a break) with the reviewer's five open wording faults.
 
 - **24 Dec — Shipped Batch 407 ([PR #495](https://github.com/CraigR973/garmin-coach/pull/495), `6541db73`, Decision #534).** Merged 11:10 GMT after the 11:00 backstop; production verified on both hosts; nothing regenerated; 37 items moved to `shipped` (the pass-on waits on 7291b8e9). Eval held at 9/10 on its second pass; trial 10 of 13 mornings clean, the rest caught by the brief check.
