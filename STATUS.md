@@ -10,7 +10,7 @@
 - *Merge:* 18:51 GMT, both CI waves green; no loop PR open, the lane's last merge 19 Dec. Production verified on both hosts; the real lookups, read-only, give no offer and no repeat today: his break ended 22 Dec, so nothing changes for him this week.
 - *Eval:* pass 1 ($1.89) 9 of 11, both misses the retired graded line still stored in four packets; prepare now refreshes it; pass 2 ($1.69) holds 10 of 11. Spend $3.58 on Craig's go.
 - *Items:* the five wording faults shipped through the ops feed. Mark's suggestions a7f7c17e and 6b2d5001 stay `escalated`: a suggestion of his closes only on his own approval of a proposal, which these never had. Craig answers him in his own words.
-- *Mark's interim:* he steps 29 and 31 Dec's hard sessions back himself in the interval editor, from Craig's reply; the offer keeps his edits.
+- *Mark's interim, done for him (Craig's "Yes, change both", 24 Dec 19:27 GMT):* 29 Dec's VO₂ and 31 Dec's sweet spot are now copies of the sessions he rode on 22 and 24 Dec: new versions with source `operator_edit` and a `workout_edited` audit giving the reason, pushed to Zwift through `reconcile_deliveries` (30 Dec's Z2 was pushed in the same window). The old versions are inactive and had never been pushed; undo by reactivating them. Craig's reply tells Mark.
 
 **Next** — the first v73 brief on 25 Dec; the first natural offer or repeat after his next break (none expected soon).
 
