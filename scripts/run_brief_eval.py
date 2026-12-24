@@ -280,6 +280,7 @@ async def run(model: str, passes: int, budget: float) -> None:
     from src.services.brief_eval import (
         estimated_cost_usd,
         prompt_fingerprint,
+        recordable,
         recording_path,
     )
     from src.services.morning_analysis import (
@@ -356,7 +357,8 @@ async def run(model: str, passes: int, budget: float) -> None:
                 # also flips it cannot be told apart from the prompt change unless kept.
                 "thinkingTokens": thinking_tokens(usage),
             }
-            results[case["id"]].append(result)
+            # Batch 407: the recording is public, so none of his words or figures go into it.
+            results[case["id"]].append(recordable(result))
         done = index + 1
         print(f"pass {done}: ${spent:.2f} so far")
         if spent + spent / done > budget and done < passes:
