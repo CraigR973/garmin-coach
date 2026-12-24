@@ -601,7 +601,10 @@ Assembles a context packet (KB + DB data + rolling trend + plan) and calls Claud
       │   Home shows it under the reason as `verdictCause`) · the app's
       │   first-days-back line after it, on his first three mornings home
       │   after a holiday of five or more nights (holiday_return, Batch 406;
-      │   Home shows it as `verdictReturn`) · the app's dumbbell
+      │   Home shows it as `verdictReturn`) · the app's repeat line after
+      │   it, when a hard session after a break repeats his last one of its
+      │   kind (return_floor_line, Batch 408; Home shows it as
+      │   `verdictRepeats`) · the app's dumbbell
       │   line placed after those, on a morning with Dumbbells A or B left as
       │   planned (dumbbell_line, Batch 405) · brief_check, which reads the
       │   call without them (Batch 318; since Batch 382 it also
