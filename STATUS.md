@@ -7,7 +7,7 @@
 ## Now
 
 **24 Dec (afternoon) — The holiday line stays silent while a cold is on record (item 7291b8e9, no batch); Batch 408 planned from Mark's first two suggestions.** On 10 and 11 Dec the app's holiday line (Batch 404) blamed the holiday for his HRV on mornings whose call rested on a reported cold. It now gives no line while an illness or alcohol on record covers the morning, up to its settle date, as it already did for two overlapping trips; no new words. Replayed on production: exactly those two mornings change. Gate: pytest 4,603 passed, 0 skipped; ruff, format, mypy; `pnpm -r test` 65 + 735; web build and lint (0 errors). On merge, 7291b8e9, its repeat 5f088ecd and Mark's 11 Dec pass-on 63650eb3 move to `shipped` through the ops feed.
-- *Mark's suggestions (24 Dec 10:24 and 10:27, items a7f7c17e and 6b2d5001):* the first real ones through Batch 392. One round each, version 1, `needs_review`, routed to Craig as coaching, no change made: the route is right. He says the plan resumed harder than his last completed sessions after five weeks without a hard week. Measured and written up as Batch 408 (options for Craig in the row); he cut 24 Dec's session himself.
+- *Mark's suggestions (24 Dec 10:24 and 10:27, items a7f7c17e and 6b2d5001):* the first real ones through Batch 392. One round each, version 1, `needs_review`, routed to Craig as coaching, no change made: the route is right. He says the plan resumed harder than his last completed sessions after a long break. Written up as Batch 408; Craig chose option (c) on 24 Dec.
 
 **Next** — Craig picks 408's option and decides on 29 and 31 Dec's sessions in the meantime; the first v72 brief on 25 Dec.
 
