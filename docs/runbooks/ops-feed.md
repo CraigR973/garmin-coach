@@ -38,3 +38,26 @@ text elsewhere. Never forward summaries or proposals. The daily
 (Craig's choice). States move by `services/improvement_items.TRANSITIONS`; a closed
 row (`verified`, `undone`, `dismissed`) never reopens, and the next occurrence opens a
 new row.
+
+## A suggestion handed to Craig (Batch 410, Decision #536)
+
+When the suggestion task cannot show Mark an example (a coaching or health change, or a
+draft it cannot word plainly), the item sits `escalated` in Craig's lane with its round
+`needs_review` and no `ownerApproval`. The write token above is refused on it, and on
+every item of Mark's he has not approved: his requests are never the agent's to decide.
+Craig answers it himself, from a checkout of `main`:
+
+```bash
+PYTHONPATH=apps/api railway run --service api apps/api/.venv/bin/python -m src.tools.answer_suggestion --item a1b2c3d4 --shipped --batch 400 --pr 450
+```
+
+or, to leave it with one line Mark reads as "Craig's answer:":
+
+```bash
+PYTHONPATH=apps/api railway run --service api apps/api/.venv/bin/python -m src.tools.answer_suggestion --item a1b2c3d4 --left --reason "One line for Mark."
+```
+
+Each is a dry run that prints the states before and after; add `--commit` to write. A
+shipped answer puts the item on What's changed and tells Mark as any shipped change does;
+a left one dismisses it. The audit row (`suggestion_answered`) keeps the outcome, the batch
+and pull request, and the states before, so an answer can be undone by hand.

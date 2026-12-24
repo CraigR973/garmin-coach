@@ -16,6 +16,9 @@ from src.services import improvement_items as queue
 
 PENDING = {"queued", "deferred", "interpreting", "sent", "claimed", "delayed"}
 AUTO = {"sleep_label", "sleep_emphasis", "figure", "caution"}
+#: Batch 410: a round Craig answered with the operator command (``tools/answer_suggestion``).
+ANSWERED = "answered"
+OUTCOMES = ("shipped", "left")
 
 
 def now() -> datetime:
@@ -218,6 +221,66 @@ async def answer(
     item.updated_utc = item.last_seen_utc = stamp
 
 
+def handed_over(item: Item, row: Round) -> bool:
+    """Did the app hand this suggestion to Craig, with nobody able to move it (Batch 410)?
+
+    The task could not show Mark an example (``suggestion_dispatch.hand_over``): the round
+    is ``needs_review``, the item ``escalated`` in Craig's lane, and Mark never approved
+    anything. A stalled start is not one: its round is still pending, and a late callback
+    may yet complete it.
+    """
+
+    return (
+        item.fingerprint.startswith("point:")
+        and item.state == "escalated"
+        and item.lane == "craig"
+        and not item.source_refs.get("ownerApproval")
+        and row.status == "needs_review"
+    )
+
+
+def answer_for_craig(
+    item: Item,
+    row: Round,
+    *,
+    outcome: str,
+    stamp: datetime,
+    batch: str | None = None,
+    pr: int | None = None,
+    reason: str | None = None,
+) -> None:
+    """Close a handed-over suggestion with Craig's answer. The caller checks and commits.
+
+    Shipped: the item moves to ``shipped`` and onto What's changed, and his thread shows
+    the change as live. Left: the item is dismissed and his thread shows Craig's reason.
+    Only the operator command, run as Craig, calls this: the ops feed's token stays
+    refused on every Mark's request (``improvement_items.update_item``).
+    """
+
+    if not handed_over(item, row) or outcome not in OUTCOMES:
+        raise ValueError("not a suggestion handed to Craig")
+    answer: dict[str, Any] = {"outcome": outcome, "answeredUtc": stamp.isoformat()}
+    refs: dict[str, Any] = {"answeredBy": "craig", "answer": outcome}
+    if outcome == "shipped":
+        if not batch or not pr:
+            raise ValueError("a shipped answer names its batch and pull request")
+        answer |= {"batch": batch, "pr": pr}
+        refs |= {"batch": batch, "pr": str(pr)}
+        item.state = "shipped"
+        item.shipped_utc = item.shipped_utc or stamp
+    else:
+        if not reason:
+            raise ValueError("a left answer gives its reason")
+        answer["reason"] = reason
+        item.state = "dismissed"
+        item.closed_utc = stamp
+    item.source_refs = {**item.source_refs, **refs}
+    item.updated_utc = stamp
+    row.status = ANSWERED
+    row.answered_utc = stamp
+    row.private = {**(row.private or {}), "answer": answer}
+
+
 def view(item: Item, row: Round) -> dict[str, Any]:
     data = row.private or {}
     status = row.status
@@ -228,9 +291,18 @@ def view(item: Item, row: Round) -> dict[str, Any]:
             "undone": "undone",
             "escalated": "craig" if item.source_refs.get("route") == "craig" else "held",
         }.get(item.state, "approved")
+    answer = data.get("answer") if row.status == ANSWERED else None
+    if isinstance(answer, dict):
+        # Batch 410: Craig's answer. A left one shows his reason; a shipped one shows the
+        # change as live, as a change Mark approved does once it ships.
+        if answer.get("outcome") == "left":
+            status = "answered"
+        else:
+            status = "undone" if item.state == "undone" else "shipped"
     if status in PENDING and row.started_utc and now() - row.started_utc > timedelta(minutes=20):
         status = "delayed"
     return {
+        **({"answer": answer["reason"]} if status == "answered" and answer else {}),
         "id": str(item.id),
         "source": item.source,
         "version": row.version,

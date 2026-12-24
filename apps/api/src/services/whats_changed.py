@@ -166,6 +166,10 @@ def surface(item: ImprovementItem) -> str:
     analysis_type = str((item.detail or {}).get("analysis_type") or "")
     if analysis_type in SURFACES:
         return SURFACES[analysis_type]
+    if item.fingerprint.startswith("point:"):
+        # Batch 410: a point Mark passed on through the coach (Batch 392) carries the chat
+        # turn's id, but what he pointed out is about his app, not about the chat.
+        return APP_SURFACE
     if (item.source_refs or {}).get("messageId") or item.kind == "unanswered":
         return CHAT_SURFACE
     return APP_SURFACE

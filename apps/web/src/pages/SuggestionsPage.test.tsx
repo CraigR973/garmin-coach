@@ -78,3 +78,56 @@ it('shows the hand-off and removes decision buttons after approval', async () =>
   expect(await screen.findByText('You said yes. The change is waiting for Craig.')).toBeTruthy();
   expect(screen.queryByText('Yes, do it')).toBeNull();
 });
+
+const handedOver = {
+  id: '8a1f3c52-1b7e-4c0d-9e55-2f4b6a7d9c10',
+  version: 1,
+  status: 'needs_review',
+  source: 'pass_on',
+  note: 'An invented note about the plan.',
+  createdUtc: '2026-12-21T17:00:00Z',
+};
+
+it('tells him a coaching hand-over needs Craig’s decision (Batch 410)', async () => {
+  show([{ ...handedOver, coaching: true }]);
+  expect(await screen.findByText('This needs Craig’s decision. He’ll get back to you.')).toBeTruthy();
+  expect(screen.queryByText(/We need more information/)).toBeNull();
+  expect(screen.queryByText('Yes, do it')).toBeNull();
+});
+
+it('keeps the present line for a hand-over that is not about coaching (Batch 410)', async () => {
+  show([{ ...handedOver, coaching: false }]);
+  expect(
+    await screen.findByText('We need more information to show you an example. Craig will check it.'),
+  ).toBeTruthy();
+  expect(screen.queryByText(/This needs Craig’s decision/)).toBeNull();
+});
+
+it('shows Craig’s answer above his reason when he leaves one (Batch 410)', async () => {
+  show([{ ...handedOver, coaching: true, status: 'answered', answer: 'An invented reason.' }]);
+  const label = await screen.findByText('Craig’s answer:');
+  const reason = screen.getByText('An invented reason.');
+  expect(label.compareDocumentPosition(reason) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.queryByText(/This needs Craig’s decision/)).toBeNull();
+  expect(screen.queryByText('You left this suggestion. Nothing will change.')).toBeNull();
+  expect(screen.queryByText('Yes, do it')).toBeNull();
+});
+
+it('shows a shipped answer as live, with the way to What’s changed (Batch 410)', async () => {
+  show([{ ...handedOver, coaching: true, status: 'shipped' }]);
+  expect(await screen.findByText('This change is live.')).toBeTruthy();
+  expect(screen.getByText('See what’s changed').getAttribute('href')).toBe('/changes');
+});
+
+it('treats an answered thread as settled, so the page does not poll fast (Batch 410)', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    show([{ ...handedOver, coaching: true, status: 'answered', answer: 'An invented reason.' }]);
+    expect(await screen.findByText('An invented reason.')).toBeTruthy();
+    const loads = request.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(request.mock.calls.length).toBe(loads);
+  } finally {
+    vi.useRealTimers();
+  }
+});
