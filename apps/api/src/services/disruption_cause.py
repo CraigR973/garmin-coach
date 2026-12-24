@@ -34,8 +34,12 @@ The line is due on a morning when:
   7-day average holds the nights away that long; one night's reading a week after one night
   away is not the trip (the first proof run named a fair night seven days after a night away).
 
-Illness and alcohol stay with the model's rule, in its own words. A morning the app could not
-judge (too little data) or a morning stored before the graded verdict gets no line.
+Illness and alcohol stay with the model's rule, in its own words. While one on record covers
+the morning (its first morning to its settle date), the line is not due at all: the app
+cannot say whether a dip is the holiday's or the cold's, as with two trips. On 10 and 11 Dec
+2026 it named the holiday on mornings whose call rested on a reported cold (item 7291b8e9).
+A morning the app could not judge (too little data) or a morning stored before the graded
+verdict gets no line.
 
 Home shows the line under the reason; the brief carries it straight after the call's first
 line, placed after the one repair call so the repair never trims or moves it, as the
@@ -84,6 +88,9 @@ _MORNINGS_BY_SIGNAL: Final[Mapping[str, int]] = {"resting_hr_two_mornings": 2}
 #: many mornings of coming home.
 NIGHTLY_MORNINGS_HOME: Final = 3
 _OFF: Final = frozenset({"mild", "marked"})
+
+#: Recorded reasons the line never names, and which silence it while they cover the morning.
+OTHER_CAUSES: Final = frozenset({"illness", "alcohol"})
 
 #: What the line calls each recorded reason it names (signed off, Batch 404).
 CAUSE_WORDS: Final[Mapping[str, str]] = {"holiday": "Your holiday", "travel": "Your travelling"}
@@ -154,6 +161,19 @@ def _spells(record: Mapping[str, Any]) -> list[_Away]:
     return spells
 
 
+def _other_cause_covers(record: Mapping[str, Any], as_of: date) -> bool:
+    """Does an illness or alcohol on record cover this morning, up to its settle date?"""
+
+    raw = record.get("items")
+    for item in raw if isinstance(raw, list) else []:
+        item = _mapping(item)
+        first, settle = _day(item.get("firstMorning")), _day(item.get("settleBy"))
+        if item.get("reason") in OTHER_CAUSES and first is not None and settle is not None:
+            if first <= as_of <= settle:
+                return True
+    return False
+
+
 def _dips(graded: Mapping[str, Any], as_of: date) -> Iterator[tuple[str, date, bool]]:
     """Each number the verdict rates as off, the morning its dip began, and whether it is a
     reading of his 7-day average."""
@@ -199,7 +219,7 @@ def cause_line(packet: Mapping[str, Any]) -> str | None:
     covering = [
         spell for spell in _spells(record) if spell.first_morning <= as_of <= spell.settle_by
     ]
-    if len(covering) != 1:
+    if len(covering) != 1 or _other_cause_covers(record, as_of):
         return None
     spell = covering[0]
     home_by = spell.last_morning + timedelta(days=NIGHTLY_MORNINGS_HOME)
