@@ -179,8 +179,8 @@ _SIX_WEEKS = re.compile(r"\b(?:six|6)[- ]weeks?\b", re.IGNORECASE)
 _SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+")
 #: Batch 318's call says why in a sentence opening "Because" and what would move it in one
 #: opening "This would change it:" (TODAYS_CALL_INSTRUCTION); "Tonight:" may be left out.
-#: Batch 407: a sentence may end in a closing quote or bracket (his quoted note, '… first
-#: thing."'), so the full stop need not sit straight before the space.
+#: Batch 407: a sentence may end in a closing quote or bracket (his quoted note, '… in
+#: the legs."'), so the full stop need not sit straight before the space.
 CALL_OPENINGS: Final = ("Because", "This would change it:")
 _OPENING_PATTERNS: Final = tuple(
     re.compile(

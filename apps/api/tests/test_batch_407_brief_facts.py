@@ -270,7 +270,7 @@ def test_the_brief_is_told_each_rule() -> None:
 
 
 def test_a_because_sentence_after_a_quoted_note_is_found() -> None:
-    """A sentence ending in his quoted note ('… first thing."') still ends there.
+    """A sentence ending in his quoted note ('… in the legs."') still ends there.
 
     The 23 Dec eval failed two briefs whose "Because" sentence followed one ending in a
     closing quote: the opening pattern wanted the full stop straight before the space.
@@ -278,7 +278,7 @@ def test_a_because_sentence_after_a_quoted_note_is_found() -> None:
 
     for close in ('"', "\u201d", "'", "\u2019", ")"):
         call = (
-            f'You noted feeling "a bit tired first thing.{close} Because your HRV has stayed '
+            f'You noted feeling "a little stiff in the legs.{close} Because your HRV has stayed '
             "down, the ride eases a little. This would change it: your HRV coming back."
         )
         result = check_brief(_morning(), _brief(call))
