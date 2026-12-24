@@ -112,6 +112,7 @@ from src.services.morning_verdict import MEDICAL_BOUNDARY_STANDING_LINE
 from src.services.post_activity_analysis import (
     post_activity_kind,
 )
+from src.services.return_floor_line import floor_lines
 from src.services.sleep_projection import SleepProjectionResult
 from src.services.sleep_projection_context import SleepProjectionContextService
 from src.services.strength_brief import StrengthBriefResult
@@ -357,6 +358,12 @@ def _serialize_analysis(
             return_line(analysis.context_packet)
             if isinstance(analysis.context_packet, dict)
             else None
+        ),
+        # Batch 408: today's hard session repeats his last one, after a break.
+        verdictRepeats=(
+            floor_lines(analysis.context_packet)
+            if isinstance(analysis.context_packet, dict)
+            else []
         ),
         notesAsk=bool(isinstance(notes, dict) and notes.get("askSymptomQuestion") is True),
         notesAskWords=(

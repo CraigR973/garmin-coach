@@ -1377,6 +1377,8 @@ export const dailyLoopAnalysisSchema = z.object({
   verdictCause: z.string().nullable().optional(),
   // Batch 406: the app's line on his first mornings home after a holiday.
   verdictReturn: z.string().nullable().optional(),
+  // Batch 408: the app's line for each of today's hard sessions that repeats his last one.
+  verdictRepeats: z.array(z.string()).optional(),
   // Batch 297: his check-in note may name a symptom, so Home asks the symptom question.
   // Absent on a read stored before the notes reader.
   notesAsk: z.boolean().optional(),

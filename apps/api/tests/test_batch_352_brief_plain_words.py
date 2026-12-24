@@ -55,7 +55,7 @@ def _flat(text: str) -> str:
 
 def test_the_graded_brief_carries_the_rule_once() -> None:
     assert GRADED_SYSTEM_PROMPT.count(MORNING_PLAIN_WORDS_RULE) == 1
-    assert GRADED_PROMPT_VERSION == "morning-analysis-v72-2026-12-16"
+    assert GRADED_PROMPT_VERSION == "morning-analysis-v73-2026-12-24"
 
 
 def test_the_rule_names_the_fields_the_baselines_carry() -> None:

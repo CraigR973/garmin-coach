@@ -166,6 +166,36 @@ def tomorrows_sessions_as_they_stood(
 _COUNTED: Final = ("unknownFigures", "stageAgeLines", "stageTotals", "checkinWords")
 
 
+#: Batch 408: the graded line for a morning with nothing off, as it read before Batch 407
+#: replaced it, and as it reads now (``verdict_grading.mark_facing_summary``).
+RETIRED_SUMMARY: Final = "Your numbers are all within your usual range."
+CURRENT_SUMMARY: Final = "Nothing is far enough from your usual to change today."
+
+
+def with_current_summary(packet: Mapping[str, Any]) -> dict[str, Any]:
+    """``packet`` with the retired graded line replaced by today's, where it was stored.
+
+    A morning stored before Batch 407 carries the old line in ``verdict.graded.summary`` and
+    ``verdict.reasons``; today's code writes the new one there. Left as stored, a rewrite under
+    today's prompt copies a line no live morning carries, and the brief check rightly flags
+    it as a range claim. ``packet`` is never changed.
+    """
+
+    verdict = packet.get("verdict")
+    if not isinstance(verdict, Mapping):
+        return dict(packet)
+    refreshed = dict(verdict)
+    graded = verdict.get("graded")
+    if isinstance(graded, Mapping) and graded.get("summary") == RETIRED_SUMMARY:
+        refreshed["graded"] = {**graded, "summary": CURRENT_SUMMARY}
+    reasons = verdict.get("reasons")
+    if isinstance(reasons, list):
+        refreshed["reasons"] = [
+            CURRENT_SUMMARY if reason == RETIRED_SUMMARY else reason for reason in reasons
+        ]
+    return {**packet, "verdict": refreshed}
+
+
 def recordable(result: Mapping[str, Any]) -> dict[str, Any]:
     """A check result fit for the public recording: what fired and on what, never his words.
 

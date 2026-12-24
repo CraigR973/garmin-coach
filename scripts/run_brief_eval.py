@@ -51,7 +51,7 @@ async def prepare(count: int, dates: list[str] | None = None) -> None:
     from src import database
     from src.models.coaching import Analysis
     from src.models.profile import Profile
-    from src.services.brief_eval import select_cases
+    from src.services.brief_eval import select_cases, with_current_summary
 
     @event.listens_for(database.engine.sync_engine, "connect")
     def _read_only(dbapi_connection: Any, _record: Any) -> None:
@@ -119,6 +119,8 @@ async def prepare(count: int, dates: list[str] | None = None) -> None:
                 session, player_id, case["id"], case["packet"]
             )
             case["packet"] = _with_brief_experiments(case["packet"])
+            # Batch 408: the graded line as today's code writes it.
+            case["packet"] = with_current_summary(case["packet"])
         await session.rollback()
     WORK.mkdir(parents=True, exist_ok=True)
     CASES.write_text(json.dumps(chosen, default=str), encoding="utf-8")

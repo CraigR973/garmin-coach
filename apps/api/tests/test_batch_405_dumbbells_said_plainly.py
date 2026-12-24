@@ -252,12 +252,12 @@ def test_the_strength_read_is_told_each_rule_and_its_version_moved() -> None:
     prompt = post_strength_analysis.SYSTEM_PROMPT
     for rule in (DUMBBELL_SESSION_RULE, DUMBBELL_WATCH_RULE, SAME_DAY_ORDER_RULE):
         assert rule in prompt
-    assert post_strength_analysis.PROMPT_VERSION == "post-strength-analysis-v13-2026-12-23"
+    assert post_strength_analysis.PROMPT_VERSION == "post-strength-analysis-v14-2026-12-24"
     assert SAME_DAY_ORDER_RULE in post_workout_analysis.SYSTEM_PROMPT
-    assert post_workout_analysis.PROMPT_VERSION == "post-workout-analysis-v23-2026-12-07"
+    assert post_workout_analysis.PROMPT_VERSION == "post-workout-analysis-v24-2026-12-24"
     for rule in (SAME_DAY_ORDER_RULE, DUMBBELL_WATCH_RULE):
         assert rule in brief_chat.SYSTEM_PROMPT
-    assert brief_chat.PROMPT_VERSION == "coach-chat-v34-2026-12-23"
+    assert brief_chat.PROMPT_VERSION == "coach-chat-v35-2026-12-24"
 
 
 def _words(text: str) -> str:

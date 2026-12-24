@@ -39,6 +39,7 @@ from src.services.holiday_return import place_return_line, strip_return_line
 from src.services.hrv_usual import correct_usual_hrv
 from src.services.internal_words import internal_words
 from src.services.morning_output_contract import place_readiness_line, strip_readiness_line
+from src.services.return_floor_line import place_floor_line, strip_floor_line
 from src.services.thermal_lines import place_thermal_lines, strip_thermal_lines
 
 if TYPE_CHECKING:
@@ -434,7 +435,8 @@ async def finish_brief(
     line naming a holiday as the likely cause is the app's too, and is handled as the
     readiness line is: any copy taken out first, the line placed after the repair.
     Batch 405: and so is the line on the day's dumbbell session, placed after it. Batch 406:
-    and the line on his first mornings home after a holiday, between those two. Batch 407:
+    and the line on his first mornings home after a holiday, between those two (Batch 408:
+    followed by the line on a hard session that repeats his last one). Batch 407:
     and the lines on the bedroom and the wind that open "Thermal / environment", and the
     call's "Tonight:" sentence on a morning with tonight's advice, placed first after the
     repair so it ends the call.
@@ -444,7 +446,9 @@ async def finish_brief(
         packet,
         strip_thermal_lines(
             strip_dumbbell_line(
-                strip_return_line(strip_cause_line(strip_readiness_line(packet, markdown)))
+                strip_floor_line(
+                    strip_return_line(strip_cause_line(strip_readiness_line(packet, markdown)))
+                )
             )
         ),
     )
@@ -458,4 +462,6 @@ async def finish_brief(
         repaired = {**repaired, "hrvUsualCorrected": corrected}
     text = place_tonight(packet, text)
     placed = place_return_line(packet, place_cause_line(packet, place_readiness_line(packet, text)))
+    # Batch 408: the line on a hard session that repeats his last one, after the return line.
+    placed = place_floor_line(packet, placed)
     return place_thermal_lines(packet, place_dumbbell_line(packet, placed)), repaired

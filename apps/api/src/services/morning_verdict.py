@@ -1721,13 +1721,19 @@ def offered_shorter_minutes(workout: PlannedWorkout) -> tuple[int, int] | None:
 
 
 def graded_verdict_adjustment_packet(
-    graded: Any, planned_workouts: Sequence[PlannedWorkout]
+    graded: Any,
+    planned_workouts: Sequence[PlannedWorkout],
+    *,
+    repeats: Mapping[str, PlannedWorkout] | None = None,
 ) -> dict[str, Any] | None:
     """Today's ride change under the graded verdict, for the packet (Batch 296).
 
     The same transform the delivery rail applies (``morning_ir``), so the brief quotes
     the ride Mark would be sent. ``None`` when the session action leaves the ride as
     planned: a held or moved session, or a Zone 2 ride on an Amber morning.
+
+    Batch 408: a ride that repeats his last completed one after a break (``repeats``, by
+    planned workout id) is eased from the repeat, the ride the rail sends.
     """
 
     ride = _todays_bike_workout(planned_workouts)
@@ -1737,8 +1743,9 @@ def graded_verdict_adjustment_packet(
     transform = ride_transform(graded.status, graded=True, action=action)
     if transform is None:
         return None
+    repeat_of = (repeats or {}).get(str(ride.id))
     try:
-        base_ir = build_structured_workout_ir(ride)
+        base_ir = build_structured_workout_ir(repeat_of if repeat_of is not None else ride)
     except HTTPException:
         return None
     companion = companion_session_present(
@@ -1750,6 +1757,12 @@ def graded_verdict_adjustment_packet(
     if summary is None:
         return None
     packet: dict[str, Any] = {**summary, "plannedWorkoutId": str(ride.id)}
+    if repeat_of is not None:
+        packet["repeatOf"] = {
+            "plannedWorkoutId": str(repeat_of.id),
+            "workoutDate": repeat_of.workout_date.isoformat(),
+            "title": repeat_of.title,
+        }
     # Batch 306: on a tired morning the ride is his choice, and until he makes it the
     # planned session stands. The figures above are the version offered first.
     if action == ACTION_PICK_ZONE2_OR_TEMPO:

@@ -264,7 +264,11 @@ _COULD_NOT_ANSWER = "The coach couldn't answer just now. Please try again in a m
 # (EASY_DAY_BACK_RULE; 15 Dec it gave two answers in three minutes). recentMornings now
 # carries the move each morning offered (swapOffered). UNFILTERED: nothing withdrawn or
 # regenerated.
-PROMPT_VERSION = "coach-chat-v34-2026-12-23"
+# Batch 408: v35 names every measure that has a usual range from personalBaselines
+# (PERSONAL_RANGES_RULE; 18 Dec it said three, the block held ten, item 00b68bc5), and keeps
+# today's repeat of his last hard session as the session after a break (RETURN_REPEAT_RULE).
+# UNFILTERED: nothing withdrawn or regenerated.
+PROMPT_VERSION = "coach-chat-v35-2026-12-24"
 #: Batch 264: the marker now carries the change. It was a bare flag meaning "I
 #: offered something"; the offer itself lived only in prose, so the app could
 #: never act on it. ``brief_chat`` is UNFILTERED in ``prompt_artifacts`` with no
@@ -507,6 +511,15 @@ three places: Swap day on today's card, the Week page (Edit week), or the one-ta
 offers when the morning suggests one (recentMornings' swapOffered); all three make the same
 move. You cannot move a session from this conversation: say where he can, and never tell
 him a move needs the week edit or anyone's approval."""
+PERSONAL_RANGES_RULE = """Which of his measures have a usual range is in personalBaselines, one
+entry per measure: when he asks, or when you say a measure has or has no usual range, name
+them from there, all of them, and say a measure has no usual range only when personalBaselines
+holds no entry for it. Never give a shorter list from memory or from one read."""
+RETURN_REPEAT_RULE = """After a break, the app may have today's hard session repeat his last
+completed one of its kind, and today's call then says so ("Today's VO₂ repeats your last one
+... instead of stepping up"). That repeat is today's session: never argue it back up to the
+plan's harder session or call it optional, and give the app's own count of missed hard weeks
+if he asks why."""
 EASY_DAY_BACK_RULE = """On his easy days back after a symptom, the riding todaysSymptomAnswer's
 planLine names is the most each of those days allows: never say a harder or longer session
 would still fit on one of them, and give the same answer each time he asks."""
@@ -517,6 +530,8 @@ SYSTEM_PROMPT = "\n\n".join(
         DUMBBELL_WATCH_RULE,
         SWAP_PLACES_RULE,
         EASY_DAY_BACK_RULE,
+        PERSONAL_RANGES_RULE,
+        RETURN_REPEAT_RULE,
         LEARNED_CONTEXT_PROMPT_GUARDRAIL,
     )
 )

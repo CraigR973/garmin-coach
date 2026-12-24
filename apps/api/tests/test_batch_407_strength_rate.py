@@ -57,4 +57,4 @@ def test_the_read_is_told_which_rate_counts_what() -> None:
 
 
 def test_the_strength_prompt_is_bumped_once() -> None:
-    assert PROMPT_VERSION.startswith("post-strength-analysis-v13-")
+    assert PROMPT_VERSION.startswith("post-strength-analysis-v14-")

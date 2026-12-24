@@ -63,6 +63,7 @@ from src.services.move_provenance import (
     MoveProvenance,
 )
 from src.services.plan_protections import dose_refusal, vo2_work_minutes
+from src.services.return_floor_line import due_repeats
 from src.services.structured_workout_builder import (
     classify_bike_workout_steps,
     is_indoor_bike_workout,
@@ -80,6 +81,7 @@ from src.services.verdict_grading import (
 from src.services.verdict_scaling import (
     MIN_POWER_PCT,
     MORNING_TRANSFORM_ORIGINS,
+    RETURN_FLOOR_ORIGIN,
     TIRED_TRANSFORMS,
     TRANSFORM_TIRED_TEMPO,
     TRANSFORM_TIRED_ZONE2,
@@ -185,6 +187,7 @@ def _proposal_content_matches_workout(
         "amber_regeneration",
         "red_substitution",
         "red_endurance_hold",
+        RETURN_FLOOR_ORIGIN,
     }
     if str(ir.get("origin") or "") not in automatic_origins:
         return True
@@ -254,6 +257,14 @@ class MorningContext:
     #: Batch 299: the rides the stored packet saw, and whether the morning was a rest day.
     seen: frozenset[str] = frozenset()
     rest_day: bool = False
+    #: Batch 408: today's rides that repeat his last completed one of their kind after a
+    #: break, by planned workout id (``return_floor_line.due_repeats``).
+    repeats: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
+
+    def repeat_for(self, workout: PlannedWorkout) -> Mapping[str, Any] | None:
+        if self.rest_day or workout.status in {WORKOUT_STATUS_SKIPPED, WORKOUT_STATUS_COMPLETED}:
+            return None
+        return self.repeats.get(str(workout.id))
 
     def transform_for(self, workout: PlannedWorkout) -> str | None:
         return ride_transform(
@@ -302,12 +313,62 @@ class LiveRideCheck:
         }
 
 
+def stored_repeats(packet: Any) -> dict[str, Mapping[str, Any]]:
+    """``{planned workout id: stored repeat}`` for a morning's due repeats (Batch 408)."""
+
+    if not isinstance(packet, Mapping):
+        return {}
+    return {str(item["plannedWorkoutId"]): item for item in due_repeats(packet)}
+
+
+def repeat_ir(
+    base_ir: dict[str, Any],
+    repeat_source_ir: Mapping[str, Any],
+    repeat: Mapping[str, Any],
+    *,
+    verdict: str | None,
+) -> dict[str, Any]:
+    """Today's ride carrying his last completed session's steps (Batch 408).
+
+    The ride keeps today's identity (its planned workout and version, its date), so the
+    delivery rail treats it as today's ride; only the work changes.
+    """
+    ir = dict(base_ir)
+    ir["steps"] = [dict(step) for step in repeat_source_ir.get("steps") or []]
+    ir["totalDurationSec"] = int(
+        repeat_source_ir.get("totalDurationSec")
+        or sum(int(step.get("durationSec", 0)) for step in ir["steps"])
+    )
+    ir["name"] = f"Repeat: {repeat_source_ir.get('name') or repeat.get('repeatOfTitle')}"
+    ir["origin"] = RETURN_FLOOR_ORIGIN
+    ir["adjustment"] = {
+        "verdict": verdict or "Unknown",
+        "changed": True,
+        "graded": True,
+        **_repeat_note(repeat, base_ir),
+    }
+    return ir
+
+
+def _repeat_note(repeat: Mapping[str, Any], base_ir: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        "repeatOf": {
+            "plannedWorkoutId": repeat.get("repeatOfId"),
+            "workoutDate": repeat.get("repeatOfDate"),
+            "title": repeat.get("repeatOfTitle"),
+        },
+        "repeatLine": repeat.get("line"),
+        "repeatBasisName": base_ir.get("name"),
+    }
+
+
 def morning_ir(
     base_ir: dict[str, Any],
     context: MorningContext,
     workout: PlannedWorkout,
     *,
     companion_session: bool,
+    repeat_source_ir: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The ride the morning read prescribes, from the one scaling rule.
 
@@ -316,7 +377,27 @@ def morning_ir(
     transform; with no stored morning the ride is as planned. Under the graded verdict
     a ride changes only when its session action says so; a held or moved session is
     ridden as planned.
+
+    Batch 408: a ride the morning repeats from his last completed one (``repeat_source_ir``,
+    the steps of that session) carries those steps; an Amber morning's easing then applies
+    to the repeat, and the repeat's note stays on the eased ride.
     """
+    repeat = context.repeat_for(workout)
+    if repeat is not None and repeat_source_ir is not None:
+        repeated = repeat_ir(base_ir, repeat_source_ir, repeat, verdict=context.status)
+        transform = context.transform_for(workout)
+        if transform is None:
+            return repeated
+        eased = adjust_ir_for_verdict(
+            repeated, transform, companion_session=companion_session, graded=context.graded
+        )
+        if eased.get("origin") == "as_planned":
+            return repeated  # nothing in the repeat to ease
+        adjustment = eased.get("adjustment")
+        if isinstance(adjustment, dict):
+            adjustment.update(_repeat_note(repeat, base_ir))
+            adjustment["changed"] = True
+        return eased
     transform = context.transform_for(workout)
     if transform is None and not context.graded:
         return adjust_ir_for_verdict(base_ir, context.status, companion_session=companion_session)
@@ -383,7 +464,13 @@ class ExecutableCoachingService:
             and stored_engine(analysis.context_packet) == ENGINE_GRADED
             and ACTION_EASE_HARD in stored_actions(analysis.context_packet).values()
         )
-        if verdict not in {"Amber", "Red"} and not green_ease:
+        # Batch 408: and a Green morning offers a hard session that repeats his last one.
+        green_repeat = (
+            verdict == "Green"
+            and stored_engine(analysis.context_packet) == ENGINE_GRADED
+            and bool(stored_repeats(analysis.context_packet))
+        )
+        if verdict not in {"Amber", "Red"} and not green_ease and not green_repeat:
             return []
         # Batch 293: a morning that has told Mark to take today off the bike offers
         # no ride. On 26 Sep 2026 this path proposed a red_substitution beside that
@@ -407,6 +494,7 @@ class ExecutableCoachingService:
             actions=stored_actions(analysis.context_packet),
             seen=stored_seen_workouts(analysis.context_packet),
             rest_day=stored_rest_day(analysis.context_packet),
+            repeats=stored_repeats(analysis.context_packet),
         )
         # Batch 299: a rest-day morning offers no ride, whatever its colour.
         if context.rest_day:
@@ -420,9 +508,12 @@ class ExecutableCoachingService:
         created: list[WorkoutDeliveryProposal] = []
         for workout in await self._deliverable_bike_workouts(player.id, subject_date):
             transform = context.proposal_for(workout)
-            if transform is None:
+            repeats = context.repeat_for(workout) is not None
+            if transform is None and not repeats:
                 continue
-            tag = _regen_tag(workout, transform)
+            tag = _regen_tag(workout, transform or RETURN_FLOOR_ORIGIN)
+            if repeats:
+                tag = f"{RETURN_FLOOR_ORIGIN}+{tag}"
             if await self._already_recorded(player.id, AUDIT_TYPE_PROPOSED, tag, subject_date):
                 continue
             if await self._deliberately_acted(player.id, workout):
@@ -437,6 +528,9 @@ class ExecutableCoachingService:
                 context,
                 workout,
                 companion_session=await self._companion_session(player.id, workout),
+                repeat_source_ir=await self._repeat_source_ir(
+                    player.id, context, workout, ftp_watts
+                ),
             )
             adjustment = adjusted.get("adjustment")
             if isinstance(adjustment, dict) and adjustment.get("changed") is False:
@@ -451,7 +545,10 @@ class ExecutableCoachingService:
                 tag=tag,
                 subject_date=subject_date,
                 verdict=verdict,
-                summary=f"{transform} regeneration proposed for {workout.title}.",
+                summary=(
+                    f"{transform or RETURN_FLOOR_ORIGIN} regeneration proposed for "
+                    f"{workout.title}." + (" It repeats his last one." if repeats else "")
+                ),
             )
             created.append(proposal)
 
@@ -905,8 +1002,16 @@ class ExecutableCoachingService:
         context = await self._morning_context_for(player.id, workout.workout_date)
         verdict = context.status
         companion = await self._companion_session(player.id, workout)
-        if context.transform_for(workout) is not None:
-            delivery_ir = morning_ir(base_ir, context, workout, companion_session=companion)
+        # Batch 408: a ride the morning repeats from his last one is delivered as the repeat.
+        repeat_source = await self._repeat_source_ir(player.id, context, workout, ftp_watts)
+        if context.transform_for(workout) is not None or repeat_source is not None:
+            delivery_ir = morning_ir(
+                base_ir,
+                context,
+                workout,
+                companion_session=companion,
+                repeat_source_ir=repeat_source,
+            )
         else:
             delivery_ir = dict(base_ir)
             delivery_ir["origin"] = "as_planned"
@@ -2126,7 +2231,35 @@ class ExecutableCoachingService:
             status=_normalize_verdict(analysis.verdict),
             graded=stored_engine(analysis.context_packet) == ENGINE_GRADED,
             actions=stored_actions(analysis.context_packet),
+            repeats=stored_repeats(analysis.context_packet),
         )
+
+    async def _repeat_source_ir(
+        self,
+        user_id: uuid.UUID,
+        context: MorningContext,
+        workout: PlannedWorkout,
+        ftp_watts: int,
+    ) -> dict[str, Any] | None:
+        """The steps of the session today's ride repeats (Batch 408), or ``None``."""
+        repeat = context.repeat_for(workout)
+        try:
+            source_id = uuid.UUID(str(repeat.get("repeatOfId"))) if repeat else None
+        except ValueError:
+            source_id = None
+        if source_id is None:
+            return None
+        source = await self.session.scalar(
+            select(PlannedWorkout).where(
+                PlannedWorkout.user_id == user_id, PlannedWorkout.id == source_id
+            )
+        )
+        if source is None:
+            return None
+        try:
+            return build_structured_workout_ir(source, ftp_watts=ftp_watts)
+        except HTTPException:
+            return None
 
     async def _morning_verdict_for(self, user_id: uuid.UUID, subject_date: date) -> str | None:
         """The latest stored morning verdict for a date, normalised (or None)."""
