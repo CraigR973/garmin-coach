@@ -151,6 +151,19 @@ replaces a wrong "usual" in an HRV clause with his usual as the packet holds it,
 records that it did. The metrics list's line about his recovery-week usual appears only
 when the call gives that usual.
 
+## 6a. The app's own line when nothing is off (407.11, signed off 24 Dec)
+
+Found by the 23 Dec eval: with nothing rated off, the app's own reason line said every reading
+was inside his usual range, though the metrics list could put one just outside it. 12 of the
+13 range faults to 23 Dec came on such mornings, and the repair may not change the app's words.
+
+Before: "Your numbers are all within your usual range."
+
+After: "Nothing is far enough from your usual to change today."
+
+It shows wherever the graded summary shows today: Home's reason line, and the reasons the
+brief is given.
+
 ## 7. The weekly review and a symptom that still holds (407.8)
 
 **Why:** the 13 Dec review set out the week ahead as planned while a fever's floor and

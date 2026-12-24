@@ -1738,7 +1738,9 @@ def mark_facing_summary(domains: Sequence[DomainRating], *, rough: bool) -> str:
     marked = [_domain_phrase(item) for item in domains if item.rating == "marked"]
     mild = [_domain_phrase(item) for item in domains if item.rating == "mild"]
     if not marked and not mild:
-        return "Your numbers are all within your usual range."
+        # Batch 407 (words signed off by Craig 24 Dec): nothing rated off is not every
+        # reading inside its range, and the metrics list can show one just outside.
+        return "Nothing is far enough from your usual to change today."
     if not marked:
         noun = "thing is" if len(mild) == 1 else "things are"
         return f"{_count(len(mild))} {noun} a little off: {_join(mild)}."

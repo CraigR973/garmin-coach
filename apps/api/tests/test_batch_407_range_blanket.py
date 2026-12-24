@@ -98,3 +98,23 @@ def test_a_label_that_opens_with_an_acronym_keeps_it() -> None:
     assert [
         measure for _, measure, _ in check_brief(_morning(rem), _brief("Fine.", claim)).range_claims
     ] == ["REM sleep"]
+
+
+# -- the app's own line (found by the 23 Dec eval; words signed off by Craig 24 Dec) ---------
+
+
+def test_the_apps_summary_with_nothing_off_makes_no_range_claim() -> None:
+    """With nothing rated off, the app's line says only what the grading knows.
+
+    "Your numbers are all within your usual range" was the app's own line on every morning
+    with nothing rated off, though the metrics list could still put a reading just outside
+    its range; 12 of the 13 range faults to 23 Dec came on such mornings. The repair may not
+    change the app's words, so the app says only that nothing is far enough off to count.
+    """
+
+    from src.services.verdict_grading import mark_facing_summary
+
+    summary = mark_facing_summary([], rough=False)
+    assert summary == "Nothing is far enough from your usual to change today."
+    packet = _morning(HRV_ROW, DRAIN_ROW, ABOVE_SLEEP)
+    assert MISS_RANGE_CLAIM not in check_brief(packet, _brief(summary)).misses
