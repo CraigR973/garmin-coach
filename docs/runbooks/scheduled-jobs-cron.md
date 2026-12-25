@@ -47,6 +47,7 @@ Run each job from an external scheduler via the single-job runner:
 | `autopush`      | 07/13/19 London      | `0 7,13,19 * * *`  ⚠   |
 | `intervals-rail`| 07:05/13:05/19:05 London, and after each start | `5 7,13,19 * * *`  ⚠ |
 | `live-ride-check` | 03:15 London (Batch 335; before any morning is read) | `15 2,3 * * *`  ⚠ |
+| `whats-changed-morning` | 07:15 London (Batch 411; what What's changed's quiet hours held). Once a day only: a second run repeats a notice of a change taken back out | `15 7 * * *`  ⚠ DST |
 | `weekly-review` | Sunday 18:00 London  | `0 18 * * 0`  ⚠       |
 | `state-change`  | 11:45 London         | `45 11 * * *`  ⚠       |
 | `longitudinal-analysis` | daily collector; monthly submit | `15 12 * * *`  ⚠ |

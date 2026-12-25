@@ -47,6 +47,8 @@ def test_jobs_cover_expected_names() -> None:
         "improvement-items-retention",
         # Batch 391.5 — the weekly ops digest to Craig.
         "weekly-ops-digest",
+        # Batch 411 — what What's changed's quiet hours held overnight, 07:15 London.
+        "whats-changed-morning",
     }
 
 
