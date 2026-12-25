@@ -6,6 +6,11 @@
 
 ## Now
 
+**25 Dec (night) — An interval edit now leaves one delivery record, not two ([PR #504](https://github.com/CraigR973/garmin-coach/pull/504), `000f0b0e`; no batch, no decision: Batch 335's rule, now followed).** Saving an edit in the interval editor on a session already on Zwift re-synced the live event in place and then also marked the edit's own proposal `pushed` with the same event id, so two rows claimed one delivery (every such save; Zwift itself only got one update). The edit's proposal now stays `approved` and names the live row (`deliveredByProposalId`), as approving a coach adjustment already did.
+- *Merge:* 00:34 GMT, every check green on both waves (rerun after updating onto 410). Production verified on both hosts: health `000f0b0e`, readiness `db: ok`, daily-loop and coach messages 401, web `/` and `/login` 200.
+- *Data:* 14 past events carry more than one pushed row (read-only check): 12 identical pairs from this fault, and 2 older events holding an earlier and a later edit. All on past dates, and a reader taking the newest pushed row gets the last version sent. No migration, nothing deleted.
+- *Not changed:* the failed-delivery recovery path in `workout_delivery.py` has the same shape (a resolved failed row is marked pushed with the live event id). It is rare; a follow-up.
+
 **25 Dec (night) — Batch 410 is live ([PR #503](https://github.com/CraigR973/garmin-coach/pull/503), `c513f7af`, Decision #536): Craig can answer a suggestion the app handed to him.** An operator command run as Craig (`src.tools.answer_suggestion`, `railway run`, dry run unless `--commit`, audited) closes a handed-over suggestion as shipped (naming its batch and PR) or left (a one-line reason, shown to Mark as "Craig’s answer:"). The ops-feed token is still refused on these items. Mark's page now says "This needs Craig’s decision. He’ll get back to you." on a coaching or health hand-over. Runbook: `docs/runbooks/ops-feed.md`.
 - *Merge:* 00:12 GMT, every check green on both waves (the first pytest run on each failed nine `test_brief_chat.py` tests across midnight, a test fixing "today" at import; both reruns passed). No loop PR open; the lane's last merge 19 Dec.
 - *Production:* both hosts serve `c513f7af`, readiness `db: ok`, daily-loop and coach messages 401, web `/` and `/login` 200.
@@ -3144,6 +3149,7 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 
 ## Log
 
+- **25 Dec — Fixed the interval editor's double delivery record** (PR #504, `000f0b0e`): an edit on a live event leaves one pushed row; existing pairs left in place.
 - **25 Dec — Shipped Batch 410** (PR #503, `c513f7af`, Decision #536): Craig answers a suggestion the app handed to him; a7f7c17e and 6b2d5001 closed as shipped by Batch 408.
 - **24 Dec — Shipped Batch 408** (PR #499, `074988e0`, Decision #535): after a break the plan restarts from what he last rode (offer and floor), and five wording faults; eval held on pass 2.
 - **24 Dec — Silenced the holiday line while a cold is on record (7291b8e9) and planned Batch 408** from Mark's first two suggestions (the plan after a break) with the reviewer's five open wording faults.
