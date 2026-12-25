@@ -43,8 +43,9 @@ back in fitness. The cap applies in every week of the block but a recovery week,
 consolidation week after a return is capped too, and a recovery week's light session is
 never his last one. A cap only takes away: the step is sent only where it fits inside the
 session in both work power and time at work, so a short, sharp session is never lengthened.
-A session he or Craig edited by hand is kept as it is. While a break is still open for that kind, the floor acts instead. A
-morning's Amber easing then applies to the capped session, as it does to a repeat.
+A session he or Craig edited by hand is kept as it is. While a break is still open for that
+kind, the floor acts instead. A morning's Amber easing then applies to the capped session,
+as it does to a repeat.
 
 Pure: no database, no model call. The service (``return_restructure``) loads the rows.
 """
