@@ -28,7 +28,10 @@ a key session whose dose is above his last completed one of the same kind, and a
 week lies between that one and today, the session repeats that last completed one, whatever
 the colour; an Amber morning's easing then applies to the repeat. Once he completes one of
 that kind, the next steps up as planned. "Above" is a higher work power, or more work at the
-same power, read from the structured workouts (:func:`dose`), never their titles.
+same power, read from the structured workouts (:func:`dose`), never their titles. A repeat
+only takes away (Batch 412): it is sent only where it fits inside today's session in both
+work power and time at work (:func:`fits_inside`), so a session sharper but shorter than his
+last one is never lengthened; there the plan's session stands.
 
 **The return** (:func:`step_caps`, Batch 409, Craig's option (a), 24 Dec 2026): the floor
 ends with his first completed session of a kind after a break, and the plan's next step can
@@ -42,7 +45,8 @@ where none was; a morning's easing is taken back off, because an eased day is no
 back in fitness. The cap applies in every week of the block but a recovery week, so a
 consolidation week after a return is capped too, and a recovery week's light session is
 never his last one. A cap only takes away: the step is sent only where it fits inside the
-session in both work power and time at work, so a short, sharp session is never lengthened.
+session in both work power and time at work (:func:`fits_inside`), so a short, sharp session
+is never lengthened.
 A session he or Craig edited by hand is kept as it is. While a break is still open for that
 kind, the floor acts instead. A morning's Amber easing then applies to the capped session,
 as it does to a repeat.
@@ -248,6 +252,19 @@ def above(candidate: Dose, reference: Dose) -> bool:
     )
 
 
+def fits_inside(sent: Dose, planned: Dose) -> bool:
+    """Is ``sent`` no more than ``planned`` in both work power and time at work?
+
+    The floor's repeat (Batch 412) and the step's cap (Batch 409) only ever take away: a short,
+    sharp session (more power, far less work) is never swapped for a longer one.
+    """
+
+    return (
+        sent.power_pct <= planned.power_pct + POWER_EPSILON_PCT
+        and sent.work_seconds <= planned.work_seconds + WORK_EPSILON_SEC
+    )
+
+
 # -- the block and the break -------------------------------------------------------------
 
 
@@ -385,6 +402,8 @@ def floor_repeats(
         planned, last = dose(session), dose(reference)
         if not missed or planned is None or last is None or not above(planned, last):
             continue
+        if not fits_inside(last, planned):
+            continue  # the repeat would add work or power to today's: the plan's stands
         repeats.append(FloorRepeat(session=session, repeat_of=reference, missed_weeks=len(missed)))
     return repeats
 
@@ -559,23 +578,10 @@ def step_caps(
         planned, step_dose = dose(session), dose(step) if step is not None else None
         if step is None or planned is None or step_dose is None or not above(planned, step_dose):
             continue
-        if not _fits_inside(step_dose, planned):
+        if not fits_inside(step_dose, planned):
             continue  # the step would add work or power to today's: the plan's stands
         caps.append(StepCap(session=session, step=step, last=last))
     return caps
-
-
-def _fits_inside(step: Dose, planned: Dose) -> bool:
-    """Is the step no more than today's session in both work power and time at work?
-
-    A cap only ever takes away. A short, sharp session (more power, far less work, as a
-    consolidation or taper week writes it) is not swapped for a longer step.
-    """
-
-    return (
-        step.power_pct <= planned.power_pct + POWER_EPSILON_PCT
-        and step.work_seconds <= planned.work_seconds + WORK_EPSILON_SEC
-    )
 
 
 def _reached(

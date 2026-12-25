@@ -1,8 +1,9 @@
 """The app's own line when today's hard session repeats his last one (Batch 408).
 
 After a break, a key session above his last completed one of its kind repeats that one
-(``return_after_break.floor_repeats``). The morning stores each such session under
-:data:`PACKET_KEY`, and the app says so in the words Craig signed off on 24 Dec 2026::
+where the repeat fits inside it (``return_after_break.floor_repeats``). The morning stores
+each such session under :data:`PACKET_KEY`, and the app says so in the words Craig signed
+off on 24 Dec 2026::
 
     Today's VO₂ repeats your last one (10 Mar) instead of stepping up: you've missed two
     hard weeks.
