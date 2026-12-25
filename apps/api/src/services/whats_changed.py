@@ -7,6 +7,11 @@ for, is pushed to him at once; the rest (technical faults behind the scenes) go 
 push on Sundays, sent with Craig's weekly digest. If a change is taken back out after he
 was told of it, he is told that too.
 
+Batch 411 (Decision #538): these pushes keep quiet hours, 22:00 to 07:00 in his own
+timezone, unless he has set quiet hours of his own. What they hold overnight is told at
+07:15 London (``morning_push``): a change as it would have been at once, a change taken
+back out as the same notice.
+
 Every sentence here is Mark-facing and fixed. An entry is put together from these words,
 the item's kind and source, and dates, never from a model's text, so nothing reaches him
 that Craig has not read (the words: ``docs/drafts/2026-12-09-batch-393-wording.md``).
@@ -16,7 +21,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 from typing import Final
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -26,7 +31,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.operations import ImprovementItem
 from src.models.profile import Profile
-from src.services.push_notification_service import send_notification
+from src.services.push_notification_service import (
+    QuietWindow,
+    is_quiet_for,
+    send_notification,
+)
 
 log: structlog.stdlib.BoundLogger = structlog.get_logger(__name__)
 
@@ -35,6 +44,11 @@ PUSH_TAG: Final = "whats-changed"
 ENTRIES_MAX: Final = 50
 #: The Sunday push gathers what shipped in the last eight days and was not yet told.
 WEEKLY_WINDOW: Final = timedelta(days=8)
+#: Batch 411: quiet hours for these pushes when he has set none (local time). Before
+#: it, a change shipped in the night reached his phone in the night.
+QUIET_HOURS_DEFAULT: Final[QuietWindow] = (time(22, 0), time(7, 0))
+#: The morning push looks back a day: what the night held. Older is Sunday's, as ever.
+HELD_WINDOW: Final = timedelta(days=1)
 
 # -- The words (Mark-facing: Craig signs these off) ----------------------------------------
 
@@ -243,19 +257,24 @@ async def _recipients(session: AsyncSession) -> Sequence[Profile]:
     return list(rows)
 
 
+async def _push(session: AsyncSession, profile: Profile, body: str, now: datetime) -> int:
+    return await send_notification(
+        session,
+        profile.id,
+        PUSH_TITLE,
+        body,
+        data={"url": PAGE_URL},
+        tag=PUSH_TAG,
+        timezone_name=profile.timezone,
+        now_utc=now,
+        quiet_default=QUIET_HOURS_DEFAULT,
+    )
+
+
 async def _push_everyone(session: AsyncSession, body: str, now: datetime) -> int:
     sent = 0
     for profile in await _recipients(session):
-        sent += await send_notification(
-            session,
-            profile.id,
-            PUSH_TITLE,
-            body,
-            data={"url": PAGE_URL},
-            tag=PUSH_TAG,
-            timezone_name=profile.timezone,
-            now_utc=now,
-        )
+        sent += await _push(session, profile, body, now)
     return sent
 
 
@@ -270,7 +289,8 @@ async def on_moved(
 
     A change he would notice is pushed at once and marked told; a technical one waits
     for Sunday. If no push went out (quiet hours, no phone signed up), it is not marked,
-    so Sunday's push still carries it. Returns the pushes sent. The caller commits.
+    so the next morning's push (``morning_push``) or Sunday's still carries it. Returns
+    the pushes sent. The caller commits.
     """
 
     moment = _now(now)
@@ -304,4 +324,60 @@ async def weekly_push(session: AsyncSession, *, now: datetime | None = None) -> 
         for row in rows:
             row.notified_utc = moment
     log.info("whats changed weekly push", changes=len(rows), sent=sent)
+    return sent
+
+
+async def morning_push(session: AsyncSession, *, now: datetime | None = None) -> int:
+    """Tell him, once quiet hours are over, what they held overnight (Batch 411).
+
+    A change he would notice, shipped in the last day and not yet told, is pushed as it
+    would have been at once, and marked told; a technical one still waits for Sunday. A
+    change taken back out in the last day, after he was told of it, is told with the
+    same notice if his quiet hours (or the default) were on when it was taken out: at
+    any other time it was told then. Returns the pushes sent. The caller commits.
+    """
+
+    moment = _now(now)
+    since = moment - HELD_WINDOW
+    sent = 0
+    held = await session.scalars(
+        select(ImprovementItem)
+        .where(
+            ImprovementItem.shipped_utc >= since,
+            ImprovementItem.notified_utc.is_(None),
+            ImprovementItem.state.in_(("shipped", "verified")),
+        )
+        .order_by(ImprovementItem.shipped_utc, ImprovementItem.id)
+    )
+    for item in list(held):
+        if not noticeable(item):
+            continue
+        pushed = await _push_everyone(session, what(item), moment)
+        if pushed:
+            item.notified_utc = moment
+        sent += pushed
+    undone = list(
+        await session.scalars(
+            select(ImprovementItem).where(
+                ImprovementItem.state == "undone",
+                ImprovementItem.notified_utc.is_not(None),
+                ImprovementItem.closed_utc >= since,
+            )
+        )
+    )
+    if undone:
+        for profile in await _recipients(session):
+            for item in undone:
+                if item.closed_utc is None:
+                    continue
+                if await is_quiet_for(
+                    session,
+                    profile.id,
+                    timezone_name=profile.timezone,
+                    at_utc=item.closed_utc,
+                    quiet_default=QUIET_HOURS_DEFAULT,
+                ):
+                    sent += await _push(session, profile, UNDO_PUSH, moment)
+                    break  # one notice says it for every change taken out
+    log.info("whats changed morning push", held=sent)
     return sent

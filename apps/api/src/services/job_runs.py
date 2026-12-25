@@ -88,6 +88,8 @@ _LOCAL_DAILY_JOBS = {
     "job-runs-retention",
     # Batch 390: once a night, 03:55 UTC.
     "improvement-items-retention",
+    # Batch 411: once a morning, 07:15 London.
+    "whats-changed-morning",
 }
 #: Once a week, bucketed by the London week (Monday to Sunday).
 _LOCAL_WEEKLY_JOBS = {
