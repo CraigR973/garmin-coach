@@ -26,6 +26,7 @@ const itemSchema = z.object({
   before: z.string().optional(),
   after: z.string().optional(),
   emphasis: z.boolean().optional(),
+  answer: z.string().optional(),
 });
 const response = z.object({ data: z.object({ items: z.array(itemSchema) }) });
 type Item = z.infer<typeof itemSchema>;
@@ -45,6 +46,12 @@ const states: Record<string, string> = {
   shipped: 'This change is live.',
   undone: 'This change has been taken back out.',
 };
+// Batch 410: a coaching or health suggestion the app handed to Craig. A round that
+// stalled, or one that is not about coaching, keeps the needs_review line above.
+const coachingHandOver = 'This needs Craig’s decision. He’ll get back to you.';
+// Craig answered with the operator command: a left one carries his reason.
+const answered = 'answered';
+const settled = (status: string) => status in states || status === 'ready' || status === answered;
 
 function useSave(url: string, done: () => void) {
   const client = useQueryClient();
@@ -190,9 +197,16 @@ function Thread({ item }: { item: Item }) {
               <SaveProblem error={save.error} />
             </fieldset>
           </>
+        ) : item.status === answered ? (
+          <div role="status" className="space-y-1">
+            <p className="text-xs text-text-secondary">Craig’s answer:</p>
+            <p className="whitespace-pre-wrap">{item.answer}</p>
+          </div>
         ) : (
           <p role="status" className="text-text-secondary">
-            {states[item.status] ?? waiting}
+            {item.status === 'needs_review' && item.coaching
+              ? coachingHandOver
+              : (states[item.status] ?? waiting)}
           </p>
         )}
         {item.status === 'shipped' && (
@@ -214,7 +228,7 @@ export default function SuggestionsPage() {
     gcTime: 0,
     queryFn: async () => response.parse(await apiFetch(path, { cache: 'no-store' })).data.items,
     refetchInterval: (q) =>
-      q.state.data?.some((i) => !states[i.status] && i.status !== 'ready') ? 10000 : 45000,
+      q.state.data?.some((i) => !settled(i.status)) ? 10000 : 45000,
   });
   const save = useSave(path, () => {
     setNote('');
