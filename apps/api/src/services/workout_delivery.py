@@ -5,6 +5,7 @@ import json
 import re
 import uuid
 from collections.abc import Sequence
+from copy import deepcopy
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal, Protocol, TypedDict
@@ -77,6 +78,25 @@ def delivered_elsewhere(proposal: WorkoutDeliveryProposal) -> bool:
     """True for an approved change another row's live event already delivered (Batch 335)."""
     ir = proposal.structured_workout_ir
     return isinstance(ir, dict) and bool(ir.get(DELIVERED_BY_KEY))
+
+
+def retained_change_ir(failed: WorkoutDeliveryProposal | None) -> dict[str, Any] | None:
+    """The ride a change kept as failed still means to send, or None for a failure record.
+
+    An interval edit saved while intervals.icu was down keeps its own IR, made as Mark
+    saved it: the retry sends that, as the save path would have, so the live event
+    carries his edit under its own origin and stays his. A record of a session that
+    could not be built (``source`` ``delivery_failure``) has no ride of its own.
+    """
+
+    if failed is None or not isinstance(failed.structured_workout_ir, dict):
+        return None
+    ir = deepcopy(failed.structured_workout_ir)
+    if ir.get("source") == "delivery_failure" or not ir.get("steps"):
+        return None
+    ir.pop("deliveryFailure", None)
+    ir.pop(DELIVERED_BY_KEY, None)
+    return ir
 
 
 class DeliveryFailure(TypedDict):
@@ -709,6 +729,25 @@ class WorkoutDeliveryService:
             await self.session.flush()
         return proposal
 
+    async def retained_failure(
+        self, *, workout: PlannedWorkout, excluding: WorkoutDeliveryProposal
+    ) -> WorkoutDeliveryProposal | None:
+        """The newest change for this exact plan version still kept as failed."""
+
+        failed: WorkoutDeliveryProposal | None = await self.session.scalar(
+            select(WorkoutDeliveryProposal)
+            .where(
+                WorkoutDeliveryProposal.user_id == workout.user_id,
+                WorkoutDeliveryProposal.planned_workout_id == workout.id,
+                WorkoutDeliveryProposal.planned_workout_version == workout.version,
+                WorkoutDeliveryProposal.status == STATUS_FAILED,
+                WorkoutDeliveryProposal.id != excluding.id,
+            )
+            .order_by(WorkoutDeliveryProposal.created_at.desc())
+            .limit(1)
+        )
+        return failed
+
     async def mark_retry_delivered(
         self,
         *,
@@ -720,34 +759,23 @@ class WorkoutDeliveryService:
 
         Interval edits intentionally retain their new plan version and a failed
         proposal when intervals.icu is temporarily unavailable. Once normal
-        reconciliation updates the old live event, mirror that confirmed cloud
-        state onto the newer proposal so the latest status no longer says failed.
+        reconciliation updates the old live event, the failed row is resolved so the
+        latest status no longer says failed.
+
+        Batch 335's rule, as the interval editor's save path follows it: the live row
+        carries the change to Zwift, so the failed row stays ``approved`` and names that
+        row. It never claims a push of its own (it once took the live row's event id and
+        ``pushed`` too, so two rows said they delivered one event), and the autopush and
+        same-day send skip it. The caller's delivery is the live row.
         """
-        failed = await self.session.scalar(
-            select(WorkoutDeliveryProposal)
-            .where(
-                WorkoutDeliveryProposal.user_id == workout.user_id,
-                WorkoutDeliveryProposal.planned_workout_id == workout.id,
-                WorkoutDeliveryProposal.planned_workout_version == workout.version,
-                WorkoutDeliveryProposal.status == STATUS_FAILED,
-                WorkoutDeliveryProposal.id != delivered.id,
-            )
-            .order_by(WorkoutDeliveryProposal.created_at.desc())
-            .limit(1)
-        )
+        failed = await self.retained_failure(workout=workout, excluding=delivered)
         if failed is None:
             return None
-        failed_ir = dict(failed.structured_workout_ir or {})
-        if failed_ir.get("source") == "delivery_failure":
-            failed_ir = dict(delivered.structured_workout_ir or {})
-        else:
-            failed_ir.pop("deliveryFailure", None)
-        failed.structured_workout_ir = failed_ir
-        failed.intervals_payload = dict(delivered.intervals_payload or {})
-        failed.zwo_xml = delivered.zwo_xml
-        failed.intervals_event_id = delivered.intervals_event_id
-        failed.status = STATUS_PUSHED
-        failed.pushed_at_utc = delivered.pushed_at_utc or _utcnow()
+        resolved_ir = dict(failed.structured_workout_ir or {})
+        resolved_ir.pop("deliveryFailure", None)
+        resolved_ir[DELIVERED_BY_KEY] = str(delivered.id)
+        failed.structured_workout_ir = resolved_ir
+        failed.status = STATUS_APPROVED
         failed.last_error = None
         if commit:
             await self.session.commit()
