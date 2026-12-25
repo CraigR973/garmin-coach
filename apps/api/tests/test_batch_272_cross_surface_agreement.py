@@ -384,7 +384,7 @@ def test_every_paid_read_is_told_what_an_unreliable_figure_means() -> None:
     # read unfiltered; Trends filters, so the close-out regenerates its narratives.
     # (Batch 294 moved the brief on again, to v50; Batch 296 to v51 and reviews to v10;
     # Batch 313 reviews to v11.)
-    assert MORNING_PROMPT_VERSION == "morning-analysis-v73-2026-12-24"
+    assert MORNING_PROMPT_VERSION == "morning-analysis-v74-2026-12-25"
     assert REVIEW_PROMPT_VERSION == "reviews-v17-2026-12-16"
     assert PROMPT_VERSION_BY_BUCKET[BUCKET_MONTH] == "trends-month-v12-2026-09-27"
     assert PROMPT_VERSION_BY_BUCKET["season"] == "trends-season-v12-2026-09-27"

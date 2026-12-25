@@ -82,7 +82,7 @@ def test_a_morning_with_nothing_off_has_no_advice() -> None:
 def test_the_brief_uses_it_and_the_version_moved() -> None:
     # Batch 407: the app places the sentence itself, and the brief is told so.
     assert "tonightAdvice's own line and evidence" in TODAYS_CALL_INSTRUCTION
-    assert morning_analysis.PROMPT_VERSION == "morning-analysis-v73-2026-12-24"
+    assert morning_analysis.PROMPT_VERSION == "morning-analysis-v74-2026-12-25"
 
 
 # -- 320.3: did it help? ------------------------------------------------------------------

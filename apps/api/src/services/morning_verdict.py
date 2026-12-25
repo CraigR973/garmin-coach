@@ -1725,6 +1725,7 @@ def graded_verdict_adjustment_packet(
     planned_workouts: Sequence[PlannedWorkout],
     *,
     repeats: Mapping[str, PlannedWorkout] | None = None,
+    steps: Mapping[str, PlannedWorkout] | None = None,
 ) -> dict[str, Any] | None:
     """Today's ride change under the graded verdict, for the packet (Batch 296).
 
@@ -1733,7 +1734,8 @@ def graded_verdict_adjustment_packet(
     planned: a held or moved session, or a Zone 2 ride on an Amber morning.
 
     Batch 408: a ride that repeats his last completed one after a break (``repeats``, by
-    planned workout id) is eased from the repeat, the ride the rail sends.
+    planned workout id) is eased from the repeat, the ride the rail sends. Batch 409: a ride
+    capped one step up from his last one (``steps``) is eased from the step.
     """
 
     ride = _todays_bike_workout(planned_workouts)
@@ -1744,8 +1746,10 @@ def graded_verdict_adjustment_packet(
     if transform is None:
         return None
     repeat_of = (repeats or {}).get(str(ride.id))
+    step_of = (steps or {}).get(str(ride.id)) if repeat_of is None else None
+    carried = repeat_of if repeat_of is not None else step_of
     try:
-        base_ir = build_structured_workout_ir(repeat_of if repeat_of is not None else ride)
+        base_ir = build_structured_workout_ir(carried if carried is not None else ride)
     except HTTPException:
         return None
     companion = companion_session_present(
@@ -1762,6 +1766,12 @@ def graded_verdict_adjustment_packet(
             "plannedWorkoutId": str(repeat_of.id),
             "workoutDate": repeat_of.workout_date.isoformat(),
             "title": repeat_of.title,
+        }
+    if step_of is not None:
+        packet["stepOf"] = {
+            "plannedWorkoutId": str(step_of.id),
+            "workoutDate": step_of.workout_date.isoformat(),
+            "title": step_of.title,
         }
     # Batch 306: on a tired morning the ride is his choice, and until he makes it the
     # planned session stands. The figures above are the version offered first.

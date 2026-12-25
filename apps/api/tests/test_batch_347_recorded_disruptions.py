@@ -427,7 +427,7 @@ def test_both_stored_reads_carry_the_rule_verbatim() -> None:
     assert REVIEW_SYSTEM_PROMPT.count(KNOWN_DISRUPTION_RULE) == 1
     assert GRADED_SYSTEM_PROMPT.count(KNOWN_DISRUPTION_RULE) == 1
     assert GRADED_SYSTEM_PROMPT.count(DISRUPTION_RECORD_NOTE) == 1
-    assert GRADED_PROMPT_VERSION == "morning-analysis-v73-2026-12-24"
+    assert GRADED_PROMPT_VERSION == "morning-analysis-v74-2026-12-25"
     assert REVIEW_PROMPT_VERSION == "reviews-v17-2026-12-16"
     assert REVIEW_PACKET_VERSION == 4
 

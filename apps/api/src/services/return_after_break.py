@@ -30,6 +30,22 @@ the colour; an Amber morning's easing then applies to the repeat. Once he comple
 that kind, the next steps up as planned. "Above" is a higher work power, or more work at the
 same power, read from the structured workouts (:func:`dose`), never their titles.
 
+**The return** (:func:`step_caps`, Batch 409, Craig's option (a), 24 Dec 2026): the floor
+ends with his first completed session of a kind after a break, and the plan's next step can
+sit well above what he rode. So after a break, each hard session of a kind is capped at the
+next step of the block's progression above what he last rode of that kind, until a session
+reaches the plan's own dose for its week; one step per completed session. The progression
+is the plan's own key sessions of the block's build weeks (:data:`PLAN_SOURCES`, whatever
+edits came after); a step is the smallest of them above what he rode. *What he rode*
+(:func:`ridden_dose`) is the ride delivered to his trainer where one was pushed, and the row
+where none was; a morning's easing is taken back off, because an eased day is not a step
+back in fitness. The cap applies in every week of the block but a recovery week, so a
+consolidation week after a return is capped too, and a recovery week's light session is
+never his last one. A cap only takes away: the step is sent only where it fits inside the
+session in both work power and time at work, so a short, sharp session is never lengthened.
+A session he or Craig edited by hand is kept as it is. While a break is still open for that kind, the floor acts instead. A
+morning's Amber easing then applies to the capped session, as it does to a repeat.
+
 Pure: no database, no model call. The service (``return_restructure``) loads the rows.
 """
 
@@ -42,6 +58,11 @@ from typing import Any, Final
 
 from fastapi import HTTPException
 
+from src.services.verdict_scaling import (
+    MORNING_TRANSFORM_ORIGINS,
+    RETURN_FLOOR_ORIGIN,
+    RETURN_STEP_ORIGIN,
+)
 from src.services.workout_delivery import expand_structured_steps
 
 KIND_VO2: Final = "vo2"
@@ -52,7 +73,13 @@ KEY_KINDS: Final[Mapping[str, str]] = {"bike_vo2": KIND_VO2, "bike_sweet_spot": 
 KEPT_SOURCES: Final = frozenset({"interval_editor", "operator_edit"})
 #: The source of a row the offer writes.
 RETURN_SOURCE: Final = "return_restructure"
+#: The plan's own rows, as the block was written or imported: the block's progression.
+PLAN_SOURCES: Final = frozenset({"block_generator_lock", "plan_import", "plan_no2_import"})
+#: A morning's easing of one day's ride. The return's own two origins carry the session he
+#: rode, so they are not easings.
+MORNING_EASINGS: Final = MORNING_TRANSFORM_ORIGINS - {RETURN_FLOOR_ORIGIN, RETURN_STEP_ORIGIN}
 BUILD: Final = "build"
+RECOVERY: Final = "recovery"
 COMPLETED: Final = "completed"
 PLANNED: Final = "planned"
 
@@ -71,6 +98,11 @@ KIND_WORDS: Final[Mapping[str, str]] = {KIND_VO2: "VO₂", KIND_SWEET_SPOT: "swe
 FLOOR_LINE: Final = (
     "Today's {kind} repeats your last one ({day}) instead of stepping up: you've missed "
     "{count} hard {weeks}."
+)
+#: Batch 409, signed off by Craig in his overnight brief of 24 Dec 2026.
+STEP_LINE: Final = (
+    "Today's {kind} is one step up from your last one ({day}), not the plan's: you're still "
+    "working back."
 )
 OFFER_TITLE: Final = "Pick up where you left off"
 OFFER_BODY: Final = (
@@ -128,6 +160,10 @@ class Week:
     def is_build(self) -> bool:
         return (self.block_type or "").strip().lower() == BUILD
 
+    @property
+    def is_recovery(self) -> bool:
+        return (self.block_type or "").strip().lower() == RECOVERY
+
     def holds(self, day: date) -> bool:
         return self.start <= day <= self.end
 
@@ -180,8 +216,16 @@ def dose(session: Session) -> Dose | None:
         steps = expand_structured_steps(dict(session.structured), session.intensity_target)
     except HTTPException:
         return None
+    return dose_of_steps(kind, steps)
+
+
+def dose_of_steps(kind: str, steps: Iterable[Any]) -> Dose | None:
+    """The work of a kind in expanded steps (a structured workout's, or a delivered ride's)."""
+
     power, seconds = 0.0, 0.0
     for step in steps:
+        if not isinstance(step, Mapping):
+            continue
         start = float(step.get("powerStartPct") or 0)
         end = float(step.get("powerEndPct") or 0)
         if abs(start - end) > POWER_EPSILON_PCT or not _is_work(kind, start):
@@ -342,6 +386,209 @@ def floor_repeats(
             continue
         repeats.append(FloorRepeat(session=session, repeat_of=reference, missed_weeks=len(missed)))
     return repeats
+
+
+# -- the return (Batch 409) --------------------------------------------------------------
+
+
+def ridden_dose(
+    session: Session, delivered: Mapping[str, Any] | None, sources: Mapping[str, Session]
+) -> Dose | None:
+    """What he rode of a completed key session (module docstring): the delivered ride's
+    work, or the row's where nothing was pushed. A ride a morning eased counts as the
+    session it eased, the repeat or the step it carried (``sources``, by planned workout
+    id) or else the row."""
+
+    kind = session.kind
+    if kind is None:
+        return None
+    if not isinstance(delivered, Mapping):
+        return dose(session)
+    if delivered.get("origin") in MORNING_EASINGS:
+        adjustment = delivered.get("adjustment")
+        for key in ("stepOf", "repeatOf"):
+            carried = adjustment.get(key) if isinstance(adjustment, Mapping) else None
+            source_id = carried.get("plannedWorkoutId") if isinstance(carried, Mapping) else None
+            source = sources.get(str(source_id)) if source_id else None
+            if source is not None:
+                return dose(source)
+        return dose(session)
+    steps = delivered.get("steps")
+    found = dose_of_steps(kind, steps) if isinstance(steps, list) else None
+    return found if found is not None else dose(session)
+
+
+def step_line(kind: str, last: date) -> str:
+    return STEP_LINE.format(kind=KIND_WORDS.get(kind, "session"), day=day_month(last))
+
+
+@dataclass(frozen=True, slots=True)
+class StepCap:
+    """Today's key session, capped at the plan's session one step up from his last one."""
+
+    session: Session
+    step: Session
+    last: Session
+
+    @property
+    def kind(self) -> str:
+        return self.session.kind or ""
+
+    @property
+    def line(self) -> str:
+        return step_line(self.kind, self.last.workout_date)
+
+    def to_packet(self) -> dict[str, Any]:
+        return {
+            "plannedWorkoutId": self.session.id,
+            "kind": self.kind,
+            "sessionTitle": self.session.title,
+            "stepOfId": self.step.id,
+            "stepOfDate": self.step.workout_date.isoformat(),
+            "stepOfTitle": self.step.title,
+            "lastId": self.last.id,
+            "lastDate": self.last.workout_date.isoformat(),
+            "lastTitle": self.last.title,
+            "line": self.line,
+        }
+
+
+def _order(value: Dose) -> tuple[float, float]:
+    return (value.power_pct, value.work_seconds)
+
+
+def _rode(session: Session, ridden: Mapping[str, Dose | None]) -> Dose | None:
+    return ridden[session.id] if session.id in ridden else dose(session)
+
+
+def _plan_dose(kind: str, week: Week, plan: Sequence[Session]) -> Dose | None:
+    """The plan's own dose of a kind for a week: its hardest session of that kind."""
+
+    doses = [
+        found
+        for s in plan
+        if s.kind == kind and week.holds(s.workout_date) and (found := dose(s)) is not None
+    ]
+    return max(doses, key=_order) if doses else None
+
+
+def _next_step(
+    kind: str, rode: Dose, plan: Sequence[Session], build: Sequence[Week]
+) -> Session | None:
+    """The plan's session at the smallest step of the block's progression above ``rode``."""
+
+    steps = [
+        (found, s)
+        for s in plan
+        if s.kind == kind
+        and _week_of(s.workout_date, build) is not None
+        and (found := dose(s)) is not None
+        and above(found, rode)
+    ]
+    if not steps:
+        return None
+    return min(steps, key=lambda pair: (_order(pair[0]), pair[1].workout_date))[1]
+
+
+def _latest_break(build: Sequence[Week], sessions: Sequence[Session], before: date) -> Week | None:
+    """The last missed build week ending before ``before`` that follows a completed one."""
+
+    latest: Week | None = None
+    started = False
+    for week in build:
+        if week.end >= before:
+            break
+        if _done(week, sessions):
+            started = True
+        elif started:
+            latest = week
+    return latest
+
+
+def step_caps(
+    weeks: Iterable[Week],
+    sessions: Sequence[Session],
+    plan: Sequence[Session],
+    today: date,
+    ridden: Mapping[str, Dose | None],
+) -> list[StepCap]:
+    """Today's key sessions capped one step up from his last one of their kind (module
+    docstring). ``sessions`` are the block's active key sessions; ``plan`` its own rows
+    (:data:`PLAN_SOURCES`), the progression; ``ridden`` what he rode of each completed one
+    (:func:`ridden_dose`), by id, where a ride was delivered."""
+
+    block = current_block(list(weeks), today)
+    build = tuple(week for week in block if week.is_build)
+    capped_weeks = tuple(week for week in block if not week.is_recovery)
+    if _week_of(today, capped_weeks) is None:
+        return []
+    own = [s for s in plan if (s.source or "") in PLAN_SOURCES]
+    caps: list[StepCap] = []
+    for session in sessions:
+        kind = session.kind
+        if kind is None or session.workout_date != today or session.status != PLANNED:
+            continue
+        if (session.source or "") in KEPT_SOURCES:
+            continue
+        done = [
+            s
+            for s in sessions
+            if s.kind == kind
+            and s.completed
+            and s.workout_date < today
+            and _week_of(s.workout_date, capped_weeks) is not None
+        ]
+        if not done:
+            continue
+        last = max(done, key=lambda s: s.workout_date)
+        last_week = _week_of(last.workout_date, capped_weeks)
+        if last_week is None or any(
+            week.start > last_week.end and week.end < today and not _done(week, sessions)
+            for week in build
+        ):
+            continue  # the break is still open for this kind: the floor's
+        gap = _latest_break(build, sessions, last.workout_date)
+        if gap is None:
+            continue
+        back = [s for s in done if s.workout_date > gap.end]
+        if any(_reached(s, ridden, own, capped_weeks) for s in back):
+            continue
+        rode = _rode(last, ridden)
+        step = _next_step(kind, rode, own, build) if rode is not None else None
+        planned, step_dose = dose(session), dose(step) if step is not None else None
+        if step is None or planned is None or step_dose is None or not above(planned, step_dose):
+            continue
+        if not _fits_inside(step_dose, planned):
+            continue  # the step would add work or power to today's: the plan's stands
+        caps.append(StepCap(session=session, step=step, last=last))
+    return caps
+
+
+def _fits_inside(step: Dose, planned: Dose) -> bool:
+    """Is the step no more than today's session in both work power and time at work?
+
+    A cap only ever takes away. A short, sharp session (more power, far less work, as a
+    consolidation or taper week writes it) is not swapped for a longer step.
+    """
+
+    return (
+        step.power_pct <= planned.power_pct + POWER_EPSILON_PCT
+        and step.work_seconds <= planned.work_seconds + WORK_EPSILON_SEC
+    )
+
+
+def _reached(
+    session: Session,
+    ridden: Mapping[str, Dose | None],
+    plan: Sequence[Session],
+    weeks: Sequence[Week],
+) -> bool:
+    """Did he ride ``session`` at the plan's own dose for its week, or above?"""
+
+    kind, week = session.kind, _week_of(session.workout_date, weeks)
+    rode = _rode(session, ridden)
+    own = _plan_dose(kind, week, plan) if kind is not None and week is not None else None
+    return rode is not None and own is not None and not above(own, rode)
 
 
 # -- the offer ---------------------------------------------------------------------------

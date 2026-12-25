@@ -272,13 +272,17 @@ def test_the_brief_prompt_is_v61s_text_byte_for_byte() -> None:
     # to v63 by adding another (SYMPTOM_ANYWHERE_RULE); Batches 318 and 320 (v64,
     # v65) moved only the contract in the user prompt. Without the two rules the prompt is still
     # v61's text, byte for byte.
-    assert morning_analysis.PROMPT_VERSION == "morning-analysis-v73-2026-12-24"
+    assert morning_analysis.PROMPT_VERSION == "morning-analysis-v74-2026-12-25"
     # Batch 364 (v66) added a third (FEVER_FOLLOW_UP_RULE).
     # Batch 386 (v71): the app's own words reworded out of the rules; undone first, because
     # the lines below match v70's text.
-    # Batch 408 (v73): two rules added, taken out first.
+    # Batch 409 (v74): one rule added, and Batch 408 (v73): two; all taken out first.
     v72 = morning_analysis.SYSTEM_PROMPT
-    for rule in (morning_analysis.RETURN_FLOOR_RULE, morning_analysis.DAY_STRESS_RULE):
+    for rule in (
+        morning_analysis.RETURN_STEP_RULE,
+        morning_analysis.RETURN_FLOOR_RULE,
+        morning_analysis.DAY_STRESS_RULE,
+    ):
         assert f"\n{rule}" in v72
         v72 = v72.replace(f"\n{rule}", "", 1)
     # Batch 407 (v72): its rewording undone before v71's.
