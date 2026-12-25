@@ -793,6 +793,8 @@ def test_create_scheduler_registers_environment_jobs() -> None:
             "improvement_items_retention",
             # Batch 391.5 — the weekly ops digest to Craig, Sundays 19:00 London.
             "weekly_ops_digest",
+            # Batch 411 — what What's changed's quiet hours held overnight, 07:15 London.
+            "whats_changed_morning",
             # Batch 249.4 (CI239-12) — retires proposals for dates already past.
             "proposal_expiry",
             "metric_baseline_refresh",

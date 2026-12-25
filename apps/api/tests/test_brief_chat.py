@@ -23,6 +23,7 @@ differs from it.
 
 from __future__ import annotations
 
+import sys
 import uuid
 from collections.abc import AsyncGenerator
 from copy import deepcopy
@@ -120,8 +121,24 @@ def _db_override(session_factory: async_sessionmaker[AsyncSession]):
 
 
 # Batch 179 keyed the propose gate to *today's* plan rather than to the read's
-# packet, so the fixtures are anchored to Mark's actual local day.
+# packet, so the fixtures are anchored to Mark's actual local day. ``TODAY`` is read
+# again as each test starts (``_today_as_each_test_starts``), not once when the file loads.
 TODAY = datetime.now(ZoneInfo("Europe/London")).date()
+
+
+@pytest.fixture(autouse=True)
+def _today_as_each_test_starts(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The chat reads the clock when it answers, so the fixtures' day is read at the same time.
+
+    A day fixed when the file loads goes stale when a run crosses midnight: Batch 410's first
+    CI run loaded this file before midnight and reached these tests after it, and nine of them
+    looked for today's session on the day before. The chat's clock is left running: frozen,
+    every turn in a test would share one time and their order would fall to random ids.
+    """
+
+    monkeypatch.setattr(
+        sys.modules[__name__], "TODAY", datetime.now(ZoneInfo("Europe/London")).date()
+    )
 
 
 async def _make_profile(session: AsyncSession, name: str = "Chat Test") -> Profile:

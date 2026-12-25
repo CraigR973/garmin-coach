@@ -633,6 +633,19 @@ async def run_improvement_items_retention() -> JobResult:
     )
 
 
+async def run_whats_changed_morning() -> JobResult:
+    """Tell Mark what What's changed's quiet hours held overnight (Batch 411, #538).
+
+    Daily 07:15 London, after the 22:00 to 07:00 quiet hours his What's changed pushes
+    keep when he has set none of his own.
+    """
+
+    async with AsyncSessionLocal() as session:
+        pushed = await whats_changed.morning_push(session)
+        await session.commit()
+    return JobResult.succeeded(pushed=pushed)
+
+
 async def run_weekly_ops_digest() -> JobResult:
     """Email Craig the week's ops digest (Batch 391.5, takes 337.10; Decision #513).
 
@@ -2846,6 +2859,18 @@ def create_scheduler() -> AsyncIOScheduler:
         id="job_runs_retention",
         replace_existing=True,
         misfire_grace_time=3600,
+    )
+    # Batch 411: what What's changed's quiet hours held overnight, told at 07:15 London.
+    scheduler.add_job(
+        partial(run_tracked_job, "whats-changed-morning", run_whats_changed_morning),
+        trigger="cron",
+        hour=7,
+        minute=15,
+        timezone=settings.weather_timezone,
+        id="whats_changed_morning",
+        replace_existing=True,
+        coalesce=True,
+        max_instances=1,
     )
     # Batch 391.5: the weekly ops digest, Sundays 19:00 London, before the evening reviewer.
     scheduler.add_job(
