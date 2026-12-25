@@ -189,8 +189,21 @@ the routine hands back an item it cannot finish (a refused push, or one an earli
 none waits there for a fix that is not coming. The workflow's alerts reach Craig through `POST /api/v1/ops/alerts` and the
 email relay. An item that ships is on Mark's What's changed page (`/changes`, fixed words from
 `services/whats_changed.py`, never a model's); a fix he would see, raised or was suggested is pushed to him at
-once, the rest in one Sunday push with the digest, and an undo is told if he heard of the fix. The digest lists
-every shipped change. Runbook: `docs/runbooks/loop-ship-lane.md`.
+once, the rest in one Sunday push with the digest, and an undo is told if he heard of the fix. What's changed
+keeps quiet hours (Batch 411, Decision #538): his own, or 22:00 to 07:00 in his own timezone when he has set
+none, and no other push takes that default. What they hold goes at 07:15 London (`whats-changed-morning`): a
+change he would see, shipped in the last day and not yet told, and an undo he had heard of, in the same words.
+The digest lists every shipped change. Runbook: `docs/runbooks/loop-ship-lane.md`.
+
+```text
+shipped ─► one he would see? ──no──► Sunday 19:00 push, with the digest
+                 │yes
+                 ▼
+           quiet hours now? ──no──► pushed at once
+                 │yes: his own, or 22:00–07:00 by default
+                 ▼
+           07:15 London push, same words
+```
 
 ```text
 fix routine ─► claude/loop-<item> ─► CI ─► loop-ship: gate ─► ship (brakes) ─► merge ─► deploy
@@ -281,7 +294,9 @@ name a changed ride and offer "Put the planned ride on Zwift" for one that is no
 day's. The `live-ride-check` job at 03:15 London re-pushes any ride in the coming week
 that is neither, and tells Craig (`admin_alert=live_ride_mismatch`). Approve & upload
 leaves the consumed proposal `approved` with the row that delivered it
-(`deliveredByProposalId`); the autopush and the same-day send skip it.
+(`deliveredByProposalId`); the autopush and the same-day send skip it. An interval edit
+saved on a live event (PR #504) and a failed change the rail resends through the live row
+(PR #510) leave the same shape, so each delivery has one pushed row.
 
 ```
 swap / move ──► moved event holds a morning's easing? ──yes──► plan ride, same write
