@@ -6,6 +6,14 @@
 
 ## Now
 
+**25 Dec (evening) — Batch 412 is live ([PR #512](https://github.com/CraigR973/garmin-coach/pull/512), `4cc24645`, Decision #539): after a break, the floor's repeat only takes away.** Batch 408's floor now sends a repeat only where it fits inside today's session in both work power and time at work (`fits_inside`, shared with Batch 409's cap); where it does not, the plan's session stands. In that one case (today's session sharper but shorter than his last one) he rides less time at work than the repeat but more power than he last rode, after a break, so it is not only more caution: Craig gave his go on that account the same evening ("close out first"). No prompt change, no new words, no migration.
+- *Merge:* 19:04 GMT, after updating onto main (two docs conflicts: Decision #538 and Batch 411's row kept before 412's); every check green on both waves; no loop PR open, the lane's last merge 19 Dec.
+- *Gate:* pytest 4,735 passed, 0 skipped on a throwaway PostgreSQL; ruff, format and mypy clean; `pnpm -r test` 65 + 745, web build, lint 0 errors.
+- *Production:* both hosts serve `4cc24645`, readiness `db: ok`, daily-loop and coach messages 401, web `/` and `/login` 200, `/health/jobs` ok. The real lookups in the deployed image, read-only: no repeat and no cap fall in the next 24 days.
+- *Effect now:* none. The read-only replay of the running block at build gave the same result on every morning with the change and without it.
+
+**Next** — Sat 26 Dec: the first scheduled 07:15 `whats-changed-morning` run (it should send nothing: no queue item shipped overnight). Sun 27 Dec: the digest by 20:15 and the first v17 review. f0c6f47e (the third handed-over item, a note left with a rating) stays with Craig; answer it in the daytime with `src.tools.answer_suggestion`.
+
 **25 Dec (afternoon) — What's changed keeps quiet hours (Batch 411, [PR #511](https://github.com/CraigR973/garmin-coach/pull/511), `e1424fa3`, Decision #538); the recovery path's double record and the midnight test flake are fixed ([PR #510](https://github.com/CraigR973/garmin-coach/pull/510), `bd3578f1`; [PR #509](https://github.com/CraigR973/garmin-coach/pull/509), `8a91cb9d`); Batch 412 is built and held for Craig ([PR #512](https://github.com/CraigR973/garmin-coach/pull/512), draft).** Craig's "Yes, all four" (25 Dec) to the overnight report's asks 1–4.
 - *411:* What's changed holds its pushes from 22:00 to 07:00 in his own timezone when he has set no quiet hours of his own (no row, or a row without both ends; production has no row). His own hours, once set, win. No other push is held, so the bedroom alerts still go out at night. A new daily job, `whats-changed-morning` at 07:15 London, sends what the night held: a change he would notice, shipped in the last day and not yet told, with the same words as at once; a change taken back out in quiet hours, after he was told of it, with the same notice. Before, the first waited for Sunday and the second was never sent. No new words, no migration.
 - *411 edges, by design:* a missed 07:15 run leaves a held change to Sunday and loses a held notice of a change taken back out; his own hours ending after 07:15 hold the morning push too; the job runs once a day, because a second run the same day would repeat a notice of a change taken back out (a change's own notice is marked told).
@@ -3171,6 +3179,7 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 
 ## Log
 
+- **25 Dec — Shipped Batch 412** (PR #512, `4cc24645`, Decision #539): after a break, the floor's repeat only takes away; merged on Craig's go on the corrected account.
 - **25 Dec — Shipped Batch 411** (PR #511, `e1424fa3`, Decision #538): What's changed keeps quiet hours (22:00–07:00 when he has set none) and tells him at 07:15 London what they held.
 - **25 Dec — Fixed the recovery path's double delivery record** (PR #510, `bd3578f1`): a failed change resent through the live row leaves one pushed row.
 - **25 Dec — Fixed the brief chat tests' midnight flake** (PR #509, `8a91cb9d`): each test reads its day as it starts.
