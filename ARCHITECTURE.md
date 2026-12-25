@@ -162,6 +162,16 @@ checks the receipt and exact original display settings against one canonical edi
 presentation data, with tests. No executable web code. Technical corrections still face the normal
 gate. General ops writes cannot give consent. The weekly reviewer’s suggestions remain separate.
 
+**Craig's answer (Batch 410, Decision #536, shipped 25 Dec in PR #503).** A round handed to Craig
+(round `needs_review`, item `escalated` in his lane, no owner approval) is closed by an operator command
+run as Craig (`src.tools.answer_suggestion` under `railway run`; a dry run unless `--commit`), never by
+the ops-feed token, which is still refused on these items. Shipped names its batch and pull request:
+the item goes to `shipped`, appears on What's changed and is pushed at once. Left carries a one-line
+reason, shown to Mark under "Craig’s answer:", and closes the item as `dismissed`. Each answer leaves
+an `analyses` audit row (`suggestion_answered`) with no words in it. Mark's page now says "This needs
+Craig’s decision. He’ll get back to you." on a coaching or health hand-over. A coaching suggestion Mark
+approved (round approved, item `escalated` with his approval) is not covered and still cannot move.
+
 **The ship lane and What's changed (Batch 393, Decision #529; first automatic fix verified 19 Dec and notification confirmed 20 Dec).** Safe fixes reach production without Craig, and
 no Claude run can merge. A second scheduled task (`docs/agent-commands/loop-fix.md`, 12:00 London) takes one
 `fix_alone` item, moves it to `building`, and pushes `claude/loop-<item>` holding one commit: a test that fails

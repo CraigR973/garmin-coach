@@ -6,6 +6,15 @@
 
 ## Now
 
+**25 Dec (night) — Batch 410 is live ([PR #503](https://github.com/CraigR973/garmin-coach/pull/503), `c513f7af`, Decision #536): Craig can answer a suggestion the app handed to him.** An operator command run as Craig (`src.tools.answer_suggestion`, `railway run`, dry run unless `--commit`, audited) closes a handed-over suggestion as shipped (naming its batch and PR) or left (a one-line reason, shown to Mark as "Craig’s answer:"). The ops-feed token is still refused on these items. Mark's page now says "This needs Craig’s decision. He’ll get back to you." on a coaching or health hand-over. Runbook: `docs/runbooks/ops-feed.md`.
+- *Merge:* 00:12 GMT, every check green on both waves (the first pytest run on each failed nine `test_brief_chat.py` tests across midnight, a test fixing "today" at import; both reruns passed). No loop PR open; the lane's last merge 19 Dec.
+- *Production:* both hosts serve `c513f7af`, readiness `db: ok`, daily-loop and coach messages 401, web `/` and `/login` 200.
+- *Items:* a7f7c17e and 6b2d5001 closed as shipped by Batch 408 (PR #499): a dry run (nothing written, checked), then `--commit` at 00:14 GMT; both rounds `answered`, two audit rows. The third handed-over item (a note left with a rating) stays with Craig.
+- *Gotcha:* no notification preferences exist in production, so no quiet hours apply: the What's changed push went to his phone at 00:14 GMT (two pushes under one tag, so one notification). Close a suggestion in the daytime.
+- *Not covered:* a coaching suggestion Mark approved (round approved, item `escalated` with his approval) still cannot move; the next one that comes needs a decision from Craig.
+
+**Next** — Batch 409 (after a break, each hard session steps up from what he rode) and the interval editor's double delivery record (PR #504), both built overnight; 409 merges only after the first v73 brief is read.
+
 **24 Dec (evening) — Batch 408 is live ([PR #499](https://github.com/CraigR973/garmin-coach/pull/499), `074988e0`, Decision #535): after a break, the plan picks up from what he last rode; five more wording faults fixed.** Home offers "Pick up where you left off" once a break ends (a preview, then one tap that versions the rows and re-syncs those days); until then a hard session above his last one of its kind is sent as that last one, and the call, Home and the Today card say so. Morning v73, chat v35, post-workout v24, post-walk v9, post-strength v14.
 - *Merge:* 18:51 GMT, both CI waves green; no loop PR open, the lane's last merge 19 Dec. Production verified on both hosts; the real lookups, read-only, give no offer and no repeat today: his break has already ended, so nothing changes for him this week.
 - *Eval:* pass 1 ($1.89) 9 of 11, both misses the retired graded line still stored in four packets; prepare now refreshes it; pass 2 ($1.69) holds 10 of 11. Spend $3.58 on Craig's go.
@@ -3135,6 +3144,7 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 
 ## Log
 
+- **25 Dec — Shipped Batch 410** (PR #503, `c513f7af`, Decision #536): Craig answers a suggestion the app handed to him; a7f7c17e and 6b2d5001 closed as shipped by Batch 408.
 - **24 Dec — Shipped Batch 408** (PR #499, `074988e0`, Decision #535): after a break the plan restarts from what he last rode (offer and floor), and five wording faults; eval held on pass 2.
 - **24 Dec — Silenced the holiday line while a cold is on record (7291b8e9) and planned Batch 408** from Mark's first two suggestions (the plan after a break) with the reviewer's five open wording faults.
 
