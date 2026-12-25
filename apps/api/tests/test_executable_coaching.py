@@ -2981,7 +2981,16 @@ async def test_interval_edit_versions_source_and_approves_existing_event_update(
         )
 
         assert delivered.status == STATUS_PUSHED
-        assert delivered.approved_at_utc is not None
+        # The live event row delivered the edit; the edit's own proposal holds the approval
+        # and names that row (Batch 335's rule; see test_interval_edit_one_delivery).
+        approval = await session.scalar(
+            select(WorkoutDeliveryProposal).where(
+                WorkoutDeliveryProposal.user_id == user_id,
+                WorkoutDeliveryProposal.id != delivered.id,
+            )
+        )
+        assert approval is not None and approval.approved_at_utc is not None
+        assert approval.structured_workout_ir["deliveredByProposalId"] == str(delivered.id)
         assert delivered.intervals_event_id == "evt_123"
         assert delivered.structured_workout_ir["origin"] == "interval_editor"
         assert [event_id for event_id, _ in fake.updates] == ["evt_123"]
