@@ -266,6 +266,31 @@ def test_the_floor_reads_only_planned_key_sessions_in_a_build_week() -> None:
     assert floor_repeats(_weeks(), _block({1, 2}), _week_start(6) + timedelta(days=1)) == []
 
 
+def test_a_repeat_only_takes_away() -> None:
+    """Batch 412 (Decision #539): a repeat is sent only where it fits inside today's session
+    in both work power and time at work. Today's sweet spot here is sharper but shorter than
+    his last one (2 × 12 min at 86% after 2 × 35 min at 85%): it is above his last one, yet
+    the repeat would lengthen it, so the plan's session stands."""
+
+    sharper = _ss(86, 2, 12)
+    sessions = [replace(s, structured=sharper) if s.id == "s7" else s for s in _block({1, 2, 4})]
+    today = _week_start(7) + timedelta(days=3)
+    planned = dose(next(s for s in sessions if s.id == "s7"))
+    last = dose(next(s for s in sessions if s.id == "s4"))
+    assert planned is not None and last is not None
+    assert above(planned, last)
+    assert last.work_seconds > planned.work_seconds
+    assert floor_repeats(_weeks(), sessions, today) == []
+
+
+def test_a_repeat_that_fits_inside_is_still_sent() -> None:
+    # The same power as his last one with more work, or more of both: the repeat fits inside.
+    for longer in (_ss(85, 2, 40), _ss(86, 2, 40)):
+        sessions = [replace(s, structured=longer) if s.id == "s7" else s for s in _block({1, 2, 4})]
+        today = _week_start(7) + timedelta(days=3)
+        assert [r.repeat_of.id for r in floor_repeats(_weeks(), sessions, today)] == ["s4"]
+
+
 def test_floor_line_words() -> None:
     assert floor_line(KIND_VO2, date(2026, 3, 10), 3) == (
         "Today's VO₂ repeats your last one (10 Mar) instead of stepping up: you've missed "
