@@ -1333,13 +1333,17 @@ class ExecutableCoachingService:
                 raise
             live.planned_workout_id = workout.id
             live.planned_workout_version = workout.version
-            proposal.status = STATUS_PUSHED
-            proposal.pushed_at_utc = _utcnow()
-            proposal.intervals_event_id = live.intervals_event_id
+            # Batch 335's rule, as Approve & upload follows it: the live event row delivered
+            # the edit, so the edit's own proposal stays approved and names that row. It
+            # never claims a push of its own (two rows once said they pushed one event),
+            # and the autopush and same-day send skip it.
+            consumed_ir = dict(proposal.structured_workout_ir or {})
+            consumed_ir[DELIVERED_BY_KEY] = str(live.id)
+            proposal.structured_workout_ir = consumed_ir
             proposal.last_error = None
             await self.session.commit()
-            await self.session.refresh(proposal)
-            delivered = proposal
+            await self.session.refresh(live)
+            delivered = live
 
         self._record_action_audit(
             player,
