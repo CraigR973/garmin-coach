@@ -133,6 +133,9 @@ TIRED_TRANSFORMS: dict[str, tuple[int, float, str, str]] = {
 #: Batch 408: the origin of a ride that repeats his last completed hard session of its kind
 #: after a break (``executable_coaching.repeat_ir``).
 RETURN_FLOOR_ORIGIN = "return_floor"
+#: Batch 409: the origin of a ride capped one step up from his last one of its kind, while
+#: he is still working back after a break (``executable_coaching.repeat_ir``).
+RETURN_STEP_ORIGIN = "return_step"
 
 #: Batch 335: every origin :func:`adjust_ir_for_verdict` writes. Each is one morning's
 #: decision about one day's ride, so a swap or move never carries it to another day.
@@ -144,6 +147,8 @@ MORNING_TRANSFORM_ORIGINS: frozenset[str] = frozenset(
         "red_endurance_hold",
         # Batch 408: today's hard session repeating his last one after a break.
         RETURN_FLOOR_ORIGIN,
+        # Batch 409: today's hard session one step up from his last one, after a break.
+        RETURN_STEP_ORIGIN,
         *(origin for _, _, origin, _ in TIRED_TRANSFORMS.values()),
     }
 )

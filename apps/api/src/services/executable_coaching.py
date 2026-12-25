@@ -63,7 +63,7 @@ from src.services.move_provenance import (
     MoveProvenance,
 )
 from src.services.plan_protections import dose_refusal, vo2_work_minutes
-from src.services.return_floor_line import due_repeats
+from src.services.return_floor_line import due_repeats, due_steps
 from src.services.structured_workout_builder import (
     classify_bike_workout_steps,
     is_indoor_bike_workout,
@@ -82,6 +82,7 @@ from src.services.verdict_scaling import (
     MIN_POWER_PCT,
     MORNING_TRANSFORM_ORIGINS,
     RETURN_FLOOR_ORIGIN,
+    RETURN_STEP_ORIGIN,
     TIRED_TRANSFORMS,
     TRANSFORM_TIRED_TEMPO,
     TRANSFORM_TIRED_ZONE2,
@@ -188,6 +189,7 @@ def _proposal_content_matches_workout(
         "red_substitution",
         "red_endurance_hold",
         RETURN_FLOOR_ORIGIN,
+        RETURN_STEP_ORIGIN,
     }
     if str(ir.get("origin") or "") not in automatic_origins:
         return True
@@ -258,7 +260,8 @@ class MorningContext:
     seen: frozenset[str] = frozenset()
     rest_day: bool = False
     #: Batch 408: today's rides that repeat his last completed one of their kind after a
-    #: break, by planned workout id (``return_floor_line.due_repeats``).
+    #: break, by planned workout id (``return_floor_line.due_repeats``); Batch 409: and the
+    #: rides capped one step up from it (``due_steps``, whose items carry ``stepOfId``).
     repeats: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
 
     def repeat_for(self, workout: PlannedWorkout) -> Mapping[str, Any] | None:
@@ -314,11 +317,27 @@ class LiveRideCheck:
 
 
 def stored_repeats(packet: Any) -> dict[str, Mapping[str, Any]]:
-    """``{planned workout id: stored repeat}`` for a morning's due repeats (Batch 408)."""
+    """``{planned workout id: stored repeat or step}`` for a morning's due repeats (Batch
+    408) and steps (Batch 409): each carries another session's steps today."""
 
     if not isinstance(packet, Mapping):
         return {}
-    return {str(item["plannedWorkoutId"]): item for item in due_repeats(packet)}
+    return {
+        str(item["plannedWorkoutId"]): item for item in [*due_repeats(packet), *due_steps(packet)]
+    }
+
+
+def _is_step(repeat: Mapping[str, Any]) -> bool:
+    return repeat.get("stepOfId") is not None
+
+
+def carried_id(repeat: Mapping[str, Any] | None) -> str | None:
+    """The planned workout whose steps today's ride carries: the step's or the repeat's."""
+
+    if repeat is None:
+        return None
+    value = repeat.get("stepOfId") if _is_step(repeat) else repeat.get("repeatOfId")
+    return str(value) if value is not None else None
 
 
 def repeat_ir(
@@ -328,10 +347,12 @@ def repeat_ir(
     *,
     verdict: str | None,
 ) -> dict[str, Any]:
-    """Today's ride carrying his last completed session's steps (Batch 408).
+    """Today's ride carrying his last completed session's steps (Batch 408), or the plan's
+    session one step up from it (Batch 409).
 
     The ride keeps today's identity (its planned workout and version, its date), so the
-    delivery rail treats it as today's ride; only the work changes.
+    delivery rail treats it as today's ride; only the work changes. A step keeps the
+    plan's own name for that session.
     """
     ir = dict(base_ir)
     ir["steps"] = [dict(step) for step in repeat_source_ir.get("steps") or []]
@@ -339,8 +360,12 @@ def repeat_ir(
         repeat_source_ir.get("totalDurationSec")
         or sum(int(step.get("durationSec", 0)) for step in ir["steps"])
     )
-    ir["name"] = f"Repeat: {repeat_source_ir.get('name') or repeat.get('repeatOfTitle')}"
-    ir["origin"] = RETURN_FLOOR_ORIGIN
+    if _is_step(repeat):
+        ir["name"] = str(repeat_source_ir.get("name") or repeat.get("stepOfTitle"))
+        ir["origin"] = RETURN_STEP_ORIGIN
+    else:
+        ir["name"] = f"Repeat: {repeat_source_ir.get('name') or repeat.get('repeatOfTitle')}"
+        ir["origin"] = RETURN_FLOOR_ORIGIN
     ir["adjustment"] = {
         "verdict": verdict or "Unknown",
         "changed": True,
@@ -351,6 +376,22 @@ def repeat_ir(
 
 
 def _repeat_note(repeat: Mapping[str, Any], base_ir: Mapping[str, Any]) -> dict[str, Any]:
+    if _is_step(repeat):
+        # Batch 409: the Today card shows ``repeatLine``, the return's line, a step's too.
+        return {
+            "stepOf": {
+                "plannedWorkoutId": repeat.get("stepOfId"),
+                "workoutDate": repeat.get("stepOfDate"),
+                "title": repeat.get("stepOfTitle"),
+            },
+            "lastOf": {
+                "plannedWorkoutId": repeat.get("lastId"),
+                "workoutDate": repeat.get("lastDate"),
+                "title": repeat.get("lastTitle"),
+            },
+            "repeatLine": repeat.get("line"),
+            "repeatBasisName": base_ir.get("name"),
+        }
     return {
         "repeatOf": {
             "plannedWorkoutId": repeat.get("repeatOfId"),
@@ -511,9 +552,11 @@ class ExecutableCoachingService:
             repeats = context.repeat_for(workout) is not None
             if transform is None and not repeats:
                 continue
-            tag = _regen_tag(workout, transform or RETURN_FLOOR_ORIGIN)
+            carried = context.repeat_for(workout)
+            origin = RETURN_STEP_ORIGIN if carried and _is_step(carried) else RETURN_FLOOR_ORIGIN
+            tag = _regen_tag(workout, transform or origin)
             if repeats:
-                tag = f"{RETURN_FLOOR_ORIGIN}+{tag}"
+                tag = f"{origin}+{tag}"
             if await self._already_recorded(player.id, AUDIT_TYPE_PROPOSED, tag, subject_date):
                 continue
             if await self._deliberately_acted(player.id, workout):
@@ -546,8 +589,14 @@ class ExecutableCoachingService:
                 subject_date=subject_date,
                 verdict=verdict,
                 summary=(
-                    f"{transform or RETURN_FLOOR_ORIGIN} regeneration proposed for "
-                    f"{workout.title}." + (" It repeats his last one." if repeats else "")
+                    f"{transform or origin} regeneration proposed for {workout.title}."
+                    + (
+                        " It is one step up from his last one."
+                        if carried and _is_step(carried)
+                        else " It repeats his last one."
+                        if repeats
+                        else ""
+                    )
                 ),
             )
             created.append(proposal)
@@ -2245,10 +2294,11 @@ class ExecutableCoachingService:
         workout: PlannedWorkout,
         ftp_watts: int,
     ) -> dict[str, Any] | None:
-        """The steps of the session today's ride repeats (Batch 408), or ``None``."""
-        repeat = context.repeat_for(workout)
+        """The steps of the session today's ride repeats (Batch 408), or of the step it is
+        capped at (Batch 409), or ``None``."""
+        carried = carried_id(context.repeat_for(workout))
         try:
-            source_id = uuid.UUID(str(repeat.get("repeatOfId"))) if repeat else None
+            source_id = uuid.UUID(carried) if carried else None
         except ValueError:
             source_id = None
         if source_id is None:

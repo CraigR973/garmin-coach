@@ -28,21 +28,28 @@ from fastapi import HTTPException
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.models.coaching import Analysis, PlanBlock, PlannedWorkout
+from src.models.coaching import Analysis, PlanBlock, PlannedWorkout, WorkoutDeliveryProposal
 from src.models.profile import Profile
 from src.services.daily_loop import ANALYSIS_TYPE_MORNING
 from src.services.holiday_pause import HolidayPauseService
 from src.services.return_after_break import (
+    COMPLETED,
     KEY_KINDS,
+    PLAN_SOURCES,
     RETURN_SOURCE,
+    Dose,
     FloorRepeat,
     Offer,
     Session,
+    StepCap,
     Week,
     current_block,
     floor_repeats,
     return_offer,
+    ridden_dose,
+    step_caps,
 )
+from src.services.workout_delivery import STATUS_PUSHED
 
 AUDIT_TYPE_APPLIED: Final = "return_restructure"
 AUDIT_TYPE_DISMISSED: Final = "return_offer_dismissed"
@@ -120,6 +127,97 @@ async def load_floor_repeats(
 
     weeks, sessions = await load_plan(db, user_id, today)
     return floor_repeats(weeks, sessions, today) if weeks else []
+
+
+async def load_plan_own(db: AsyncSession, user_id: uuid.UUID, weeks: list[Week]) -> list[Session]:
+    """The block's progression (Batch 409): the plan's own key sessions as the block was
+    written, active or not, the latest version of each where the plan was written again."""
+
+    if not weeks:
+        return []
+    rows = (
+        await db.execute(
+            select(PlannedWorkout).where(
+                PlannedWorkout.user_id == user_id,
+                PlannedWorkout.source.in_(tuple(PLAN_SOURCES)),
+                PlannedWorkout.workout_type.in_(tuple(KEY_KINDS)),
+                PlannedWorkout.workout_date >= weeks[0].start,
+                PlannedWorkout.workout_date <= weeks[-1].end,
+            )
+        )
+    ).scalars()
+    latest: dict[tuple[date, str], PlannedWorkout] = {}
+    for row in rows:
+        key = (row.workout_date, row.workout_type)
+        held = latest.get(key)
+        if held is None or row.version > held.version:
+            latest[key] = row
+    return [_session(row) for row in latest.values()]
+
+
+async def load_ridden(
+    db: AsyncSession, user_id: uuid.UUID, sessions: list[Session]
+) -> dict[str, Dose | None]:
+    """What he rode of each completed key session that was delivered (Batch 409): the
+    newest pushed ride for its row, a morning's easing taken back off (``ridden_dose``)."""
+
+    completed = {s.id: s for s in sessions if s.status == COMPLETED}
+    if not completed:
+        return {}
+    proposals = (
+        await db.execute(
+            select(WorkoutDeliveryProposal)
+            .where(
+                WorkoutDeliveryProposal.user_id == user_id,
+                WorkoutDeliveryProposal.status == STATUS_PUSHED,
+                WorkoutDeliveryProposal.planned_workout_id.in_(
+                    [uuid.UUID(sid) for sid in completed]
+                ),
+            )
+            .order_by(WorkoutDeliveryProposal.created_at)
+        )
+    ).scalars()
+    delivered: dict[str, Mapping[str, Any]] = {}
+    for proposal in proposals:
+        ir = proposal.structured_workout_ir
+        if isinstance(ir, Mapping):
+            delivered[str(proposal.planned_workout_id)] = ir  # the newest wins
+    carried: set[uuid.UUID] = set()
+    for ride in delivered.values():
+        adjustment = ride.get("adjustment")
+        for key in ("stepOf", "repeatOf"):
+            item = adjustment.get(key) if isinstance(adjustment, Mapping) else None
+            source_id = item.get("plannedWorkoutId") if isinstance(item, Mapping) else None
+            try:
+                carried.add(uuid.UUID(str(source_id)))
+            except ValueError:
+                continue
+    sources: dict[str, Session] = {}
+    if carried:
+        rows = (
+            await db.execute(
+                select(PlannedWorkout).where(
+                    PlannedWorkout.user_id == user_id, PlannedWorkout.id.in_(carried)
+                )
+            )
+        ).scalars()
+        sources = {str(row.id): _session(row) for row in rows}
+    return {
+        sid: ridden_dose(completed[sid], ir, sources)
+        for sid, ir in delivered.items()
+        if sid in completed
+    }
+
+
+async def load_step_caps(db: AsyncSession, user_id: uuid.UUID, today: date) -> list[StepCap]:
+    """Today's key sessions capped one step up from his last one (``step_caps``)."""
+
+    weeks, sessions = await load_plan(db, user_id, today)
+    if not weeks:
+        return []
+    plan = await load_plan_own(db, user_id, weeks)
+    ridden = await load_ridden(db, user_id, sessions)
+    return step_caps(weeks, sessions, plan, today, ridden)
 
 
 def _graded_floor(packet: Any) -> Any:

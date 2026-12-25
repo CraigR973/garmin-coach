@@ -158,7 +158,7 @@ def test_the_prompt_tells_the_brief_never_to_write_it() -> None:
     assert "Today's call included" in rule
     assert "word for word" not in rule
     assert morning_analysis.READINESS_TREND_RULE in morning_analysis.SYSTEM_PROMPT
-    assert morning_analysis.PROMPT_VERSION == "morning-analysis-v73-2026-12-24"
+    assert morning_analysis.PROMPT_VERSION == "morning-analysis-v74-2026-12-25"
 
 
 @pytest.mark.asyncio

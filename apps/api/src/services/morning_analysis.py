@@ -215,7 +215,8 @@ from src.services.readiness_factors import readiness_factors
 from src.services.recorded_disruptions import MORNING_LOOKBACK_DAYS, load_recorded_disruptions
 from src.services.return_floor_line import DUE_ACTIONS as RETURN_FLOOR_DUE_ACTIONS
 from src.services.return_floor_line import PACKET_KEY as RETURN_FLOOR_PACKET_KEY
-from src.services.return_restructure import load_floor_repeats
+from src.services.return_floor_line import STEP_PACKET_KEY as RETURN_STEP_PACKET_KEY
+from src.services.return_restructure import load_floor_repeats, load_step_caps
 from src.services.sleep_scoring import (
     age_adjusted_sleep_score as compute_age_adjusted_sleep_score,
 )
@@ -465,7 +466,11 @@ def _normalize_verdict_status(value: Any) -> str | None:
 # repeats it (returnFloor, the app's own line in the call), and the brief says the repeat as
 # the app does (RETURN_FLOOR_RULE); and a day's Body Battery drain is explained by that day's
 # stress, not the night's (item 8137a579). Self-healing, as v72 was: nothing is withdrawn.
-PROMPT_VERSION = "morning-analysis-v73-2026-12-24"
+# Batch 409 (Craig's option a, 25 Dec): once the floor is over, a hard session above the next
+# step from what he rode is capped at that step (returnStep, the app's own line in the call),
+# and the brief says the step as the app does (RETURN_STEP_RULE). Self-healing, as v73 was:
+# nothing is withdrawn, and the next generation of any morning writes v74.
+PROMPT_VERSION = "morning-analysis-v74-2026-12-25"
 ANALYSIS_TYPE = "morning"
 # Batch 231: the packet used to hand the model a sentence calling the twelfth
 # of thirteen drivers "the strongest measured lever". The packet no longer says
@@ -568,6 +573,16 @@ session, today's session is the repeat: describe the repeat and any easing of it
 plan's harder session, and never argue the session back up to the plan's dose or call the
 repeat optional. You may say why in the app's own count of missed hard weeks; never count
 them yourself. When returnFloor is empty or absent, say nothing about a repeat."""
+
+RETURN_STEP_RULE = """returnStep lists each of today's hard sessions capped one step up from
+his last one of its kind, while he works back after a break: plannedWorkoutId, sessionTitle
+(the plan's session), stepOfTitle and stepOfDate (the plan's session at that step, which he
+rides today), lastTitle and lastDate (his last one of the kind) and line (the app's own
+sentence). The app places that line in "Today's call" itself: never restate it, and never
+write it yourself. Where it lists a session, today's session is the step: describe the step
+and any easing of it, never the plan's harder session, and never argue the session back up
+to the plan's dose or call the step optional. When returnStep is empty or absent, say
+nothing about a step."""
 
 DAY_STRESS_RULE = """A day's Body Battery drain, or what a day cost, is explained only by that
 same day's figures: yesterdayLoad.wholeDayCost.allDayStressAvg is the day's own stress. Never
@@ -830,6 +845,7 @@ frames describe one night, so never present them as two measurements of it.
 {MORNING_PLAIN_WORDS_RULE}
 {HRV_USUAL_RULE}
 {RETURN_FLOOR_RULE}
+{RETURN_STEP_RULE}
 {DAY_STRESS_RULE}
 knowledgeBase.trainingSchedule describes the user's usual routine only;
 never use it as evidence that a session happened this week or assign a completed
@@ -1397,6 +1413,21 @@ class MorningAnalysisService:
             if (row := await self.session.get(PlannedWorkout, uuid.UUID(repeat.repeat_of.id)))
             is not None
         }
+        # Batch 409: once the floor is over, a hard session above the next step from what he
+        # rode is capped at that step, on a morning that still rides it hard.
+        repeated = {repeat.session.id for repeat in due_floor}
+        due_steps = [
+            cap
+            for cap in await load_step_caps(self.session, player.id, subject_date)
+            if cap.session.id not in repeated
+            and ride_actions.get(cap.session.id) in RETURN_FLOOR_DUE_ACTIONS
+        ]
+        return_step = [cap.to_packet() for cap in due_steps]
+        step_sources = {
+            cap.session.id: row
+            for cap in due_steps
+            if (row := await self.session.get(PlannedWorkout, uuid.UUID(cap.step.id))) is not None
+        }
         # Batch 221: persist the exact REM library selection before it is shown,
         # then reuse that immutable weekly assignment on every surface. The
         # current cached driver report is the same evidence Daily Loop uses.
@@ -1607,7 +1638,7 @@ class MorningAnalysisService:
             [] if rest_day["isRestDay"] or requires_bike_rest else planned_workouts
         )
         verdict["verdictAdjustment"] = graded_verdict_adjustment_packet(
-            graded, actionable_workouts, repeats=floor_sources
+            graded, actionable_workouts, repeats=floor_sources, steps=step_sources
         )
         verdict["todayActions"] = build_today_actions(
             verdict=verdict,
@@ -1686,6 +1717,7 @@ class MorningAnalysisService:
             "restDay": rest_day,
             "recordedDisruptions": recorded_disruptions.to_packet(),
             RETURN_FLOOR_PACKET_KEY: return_floor,
+            RETURN_STEP_PACKET_KEY: return_step,
             DUMBBELL_PACKET_KEY: [
                 {
                     "plannedWorkoutId": str(row.id),

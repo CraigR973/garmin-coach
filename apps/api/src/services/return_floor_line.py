@@ -18,6 +18,18 @@ The brief carries it after the call's first line, past those two lines and befor
 dumbbell line, placed after the one repair call so the repair never trims or moves it.
 ``brief_check`` reads the call without it, because the model was not asked to write it.
 
+**The step** (Batch 409): once the floor is over, a key session above the next step of the
+block's progression from what he last rode is capped at that step
+(``return_after_break.step_caps``), stored under :data:`STEP_PACKET_KEY`, with its own line
+in the words Craig signed off in his overnight brief of 24 Dec 2026::
+
+    Today's VO₂ is one step up from your last one (9 Mar), not the plan's: you're still
+    working back.
+
+It is due on the same mornings as a repeat (:data:`DUE_ACTIONS`) and goes wherever the
+repeat's line goes: :func:`floor_lines` gives both, and :data:`FLOOR_LINE_PATTERN` matches
+both, so the brief, Home, the Today card and the brief check treat them alike.
+
 Pure: no database, no model call.
 """
 
@@ -33,13 +45,17 @@ from src.services.verdict_grading import ACTION_AS_PLANNED, ACTION_EASE_HARD, AC
 
 #: The stored morning's key: today's key sessions that repeat his last completed one.
 PACKET_KEY: Final = "returnFloor"
+#: Batch 409: today's key sessions capped one step up from his last one.
+STEP_PACKET_KEY: Final = "returnStep"
 #: What the graded verdict can leave a repeated session as, and still ride it hard.
 DUE_ACTIONS: Final = frozenset({ACTION_AS_PLANNED, ACTION_EASE_HARD, ACTION_MOVE_OR_HOLD})
 
-#: The line as the app writes it, for taking a copy out of a brief whatever it says.
+#: The lines as the app writes them, a repeat's and a step's, for taking a copy out of a
+#: brief whatever it says.
 FLOOR_LINE_PATTERN: Final = re.compile(
-    r"^Today's (?:VO₂|sweet spot) repeats your last one \([^)\n]*\) instead of stepping up: "
-    r"you've missed [^\n]* hard weeks?\.[ \t]*$",
+    r"^Today's (?:VO₂|sweet spot) (?:repeats your last one \([^)\n]*\) instead of stepping "
+    r"up: you've missed [^\n]* hard weeks?\.|is one step up from your last one \([^)\n]*\), "
+    r"not the plan's: you're still working back\.)[ \t]*$",
     re.MULTILINE,
 )
 
@@ -51,7 +67,17 @@ def _mapping(value: Any) -> Mapping[str, Any]:
 def due_repeats(packet: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     """The stored repeats this morning still rides (module docstring)."""
 
-    stored = packet.get(PACKET_KEY)
+    return _due(packet, PACKET_KEY)
+
+
+def due_steps(packet: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """The stored steps this morning still rides (Batch 409)."""
+
+    return _due(packet, STEP_PACKET_KEY)
+
+
+def _due(packet: Mapping[str, Any], key: str) -> list[Mapping[str, Any]]:
+    stored = packet.get(key)
     if not isinstance(stored, list):
         return []
     graded = _mapping(_mapping(packet.get("verdict")).get("graded"))
@@ -71,7 +97,9 @@ def due_repeats(packet: Mapping[str, Any]) -> list[Mapping[str, Any]]:
 
 
 def floor_lines(packet: Mapping[str, Any]) -> list[str]:
-    return [str(item["line"]) for item in due_repeats(packet)]
+    """The app's lines for today's repeats, then its steps (Batch 409)."""
+
+    return [str(item["line"]) for item in [*due_repeats(packet), *due_steps(packet)]]
 
 
 def strip_floor_line(markdown: str) -> str:
