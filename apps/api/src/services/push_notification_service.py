@@ -3,14 +3,15 @@
 send_notification() is the single entry point for all push delivery.
 It respects preferences (global_mute, quiet hours), calls pywebpush for each
 active PushSubscription, and auto-disables subscriptions that accumulate
-3 consecutive send failures.
+3 consecutive send failures. A caller may name quiet hours of its own
+(``quiet_default``) for when he has set none: What's changed does (Batch 411).
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time
 from functools import partial
 from typing import Any
 from uuid import UUID
@@ -44,17 +45,62 @@ def _local_now(timezone_name: str, now_utc: datetime | None = None) -> datetime:
     return now.astimezone(timezone).replace(tzinfo=None)
 
 
-def _is_quiet(prefs: NotificationPreferences, now: datetime) -> bool:
-    """Return True if local now falls within the configured quiet hours."""
-    if prefs.quiet_hours_start is None or prefs.quiet_hours_end is None:
-        return False
-    start = prefs.quiet_hours_start.time()
-    end = prefs.quiet_hours_end.time()
-    t = now.time()
+#: Quiet hours as two local times, start then end; an overnight window wraps midnight.
+QuietWindow = tuple[time, time]
+
+
+def _in_window(window: QuietWindow, t: time) -> bool:
+    start, end = window
     if start <= end:
         return start <= t < end
     # Overnight window (e.g. 23:00 – 07:00)
     return t >= start or t < end
+
+
+def quiet_window(
+    prefs: NotificationPreferences | None, default: QuietWindow | None = None
+) -> QuietWindow | None:
+    """His own quiet hours when he has set both ends, else the caller's default.
+
+    Batch 411: a row with no quiet hours is not a choice of none. Opening the settings
+    page writes one (``GET /notifications/preferences``), so treating a row as a choice
+    would end a caller's default the first time he looked.
+    """
+    if (
+        prefs is not None
+        and prefs.quiet_hours_start is not None
+        and prefs.quiet_hours_end is not None
+    ):
+        return prefs.quiet_hours_start.time(), prefs.quiet_hours_end.time()
+    return default
+
+
+def _is_quiet(prefs: NotificationPreferences, now: datetime) -> bool:
+    """Return True if local now falls within the configured quiet hours."""
+    window = quiet_window(prefs)
+    return window is not None and _in_window(window, now.time())
+
+
+async def _preferences(session: AsyncSession, user_id: UUID) -> NotificationPreferences | None:
+    result = await session.execute(
+        select(NotificationPreferences).where(NotificationPreferences.user_id == user_id)
+    )
+    prefs: NotificationPreferences | None = result.scalar_one_or_none()
+    return prefs
+
+
+async def is_quiet_for(
+    session: AsyncSession,
+    user_id: UUID,
+    *,
+    timezone_name: str,
+    at_utc: datetime,
+    quiet_default: QuietWindow | None = None,
+) -> bool:
+    """Were his quiet hours (or the caller's default) on at ``at_utc``, in his own zone?"""
+
+    window = quiet_window(await _preferences(session, user_id), quiet_default)
+    return window is not None and _in_window(window, _local_now(timezone_name, at_utc).time())
 
 
 def _send_push_sync(subscription_data: dict[str, Any], payload: str) -> None:
@@ -96,12 +142,14 @@ async def send_notification(
     timezone_name: str = "UTC",
     now_utc: datetime | None = None,
     kind: str | None = None,
+    quiet_default: QuietWindow | None = None,
 ) -> int:
     """Deliver a push notification to all active subscriptions for user_id.
 
     Returns the count of successfully sent pushes. Skips delivery when
     preferences block it. Auto-disables subscriptions after _FAIL_THRESHOLD
-    consecutive failures.
+    consecutive failures. ``quiet_default`` holds the push in those hours when he
+    has set no quiet hours of his own; his own, once set, are the ones that hold it.
     """
     if not settings.vapid_private_key or not settings.vapid_public_key:
         log.debug("VAPID keys not configured — skipping push", user_id=str(user_id))
@@ -111,16 +159,14 @@ async def send_notification(
     local_current = _local_now(timezone_name, now)
 
     # ── Check preferences ─────────────────────────────────────────────────────
-    prefs_result = await session.execute(
-        select(NotificationPreferences).where(NotificationPreferences.user_id == user_id)
-    )
-    prefs = prefs_result.scalar_one_or_none()
+    prefs = await _preferences(session, user_id)
 
     suppressed = False
     if prefs is not None:
-        suppressed = (
-            prefs.global_mute or _is_quiet(prefs, local_current) or not kind_enabled(prefs, kind)
-        )
+        suppressed = prefs.global_mute or not kind_enabled(prefs, kind)
+    window = quiet_window(prefs, quiet_default)
+    if window is not None and _in_window(window, local_current.time()):
+        suppressed = True
 
     if suppressed:
         log.debug("notification suppressed by preferences", user_id=str(user_id))

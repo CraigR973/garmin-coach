@@ -108,6 +108,7 @@ from src.services.workout_delivery import (
     build_zwo_xml,
     delivered_elsewhere,
     expand_structured_steps,
+    retained_change_ir,
 )
 
 if TYPE_CHECKING:
@@ -1073,17 +1074,23 @@ class ExecutableCoachingService:
 
         if live is not None:
             # A restructure re-versioned the slot — re-sync the existing event in
-            # place so Zwift never carries a stale or duplicate session.
-            delivered = await self.rail.replace_event(proposal=live, ir=delivery_ir, commit=False)
+            # place so Zwift never carries a stale or duplicate session. A change kept
+            # as failed for this version (an interval edit saved while intervals.icu was
+            # down) is what goes, as Mark saved it; it is then resolved onto this event,
+            # never pushed beside it: the live row is the delivery.
+            retained = retained_change_ir(
+                await self.rail.retained_failure(workout=workout, excluding=live)
+            )
+            delivered = await self.rail.replace_event(
+                proposal=live, ir=retained or delivery_ir, commit=False
+            )
             live.planned_workout_id = workout.id
             live.planned_workout_version = workout.version
-            retried = await self.rail.mark_retry_delivered(
+            await self.rail.mark_retry_delivered(
                 workout=workout,
                 delivered=live,
                 commit=False,
             )
-            if retried is not None:
-                delivered = retried
             audit_type = AUDIT_TYPE_REPLACED
             summary = (
                 f"Re-synced Zwift event for {workout.title} ({workout.workout_date.isoformat()})."

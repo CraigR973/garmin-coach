@@ -87,6 +87,8 @@ MAX_AGE: dict[str, timedelta] = {
     "improvement-items-retention": timedelta(days=2),
     # Batch 391.5, Sundays 19:00 London: a missing digest is itself a signal.
     "weekly-ops-digest": timedelta(days=9),
+    # Batch 411, daily 07:15 London: what What's changed's quiet hours held overnight.
+    "whats-changed-morning": timedelta(days=2),
 }
 
 

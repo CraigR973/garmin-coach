@@ -3114,7 +3114,9 @@ async def test_interval_edit_failed_replace_persists_intent_then_reconciles(
         delivered = await service.reconcile_deliveries(user, start_date=day, end_date=day)
 
         assert len(delivered) == 1
-        assert delivered[0].id == failed_edit.id
+        # The live event's row carries the edit; the failed row names it rather than
+        # claiming the same event (test_delivery_retry_one_record).
+        assert delivered[0].id == live.id
         assert delivered[0].status == STATUS_PUSHED
         assert delivered[0].intervals_event_id == "evt_123"
         assert delivered[0].planned_workout_id == edited.id
@@ -3124,7 +3126,7 @@ async def test_interval_edit_failed_replace_persists_intent_then_reconciles(
         assert [event_id for event_id, _ in fake.updates] == ["evt_123"]
         latest = await service.rail.latest_delivered_for_workout(user_id, edited.id)
         assert latest is not None
-        assert latest.id == failed_edit.id
+        assert latest.id == live.id
         assert (
             await session.scalar(
                 select(WorkoutDeliveryProposal).where(
