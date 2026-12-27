@@ -24,10 +24,11 @@ gauge as the readiness verdict. "Mark" is also the user (DECISIONS #89).
 glow, arc) in one place. After any tweak, regenerate with Node 24:
 
 ```
-~/.nvm/versions/node/v24.21.0/bin/node apps/web/generate-icons.mjs
+nvm use
+node apps/web/generate-icons.mjs
 ```
 
-(The default `node` on this machine is v14 and cannot run the resvg rasterizer.)
+(An older Node cannot run the resvg rasterizer.)
 
 ## Variants
 

@@ -45,8 +45,9 @@ device tokens provisioned by single-use activation links.
 
 ## Bash discipline
 - **Never `cd`** (sandbox blocks it; a blocked `cd` surfaces as a misleading ENOSPC error). Use absolute paths.
-- Python is **3.12** (`~/.local/bin/python3.12`). System `python3` is 3.7 — too old (garth/pyhiveapi need ≥3.10). The api venv (`apps/api/.venv`) is created during setup.
-- Validated data-source spikes (throwaway, NOT in this repo): `~/garmin-spike/spike.py` (Garmin), `~/garmin-spike/hive_spike.py` (Hive), venv `~/garmin-spike/.venv`. **Real sample JSON in `~/garmin-spike/out/` + `out_hive/` is the canonical reference for field shapes.**
+- Python is **3.12**: `python3.12` on PATH (Homebrew's, on Craig's Apple-silicon Mac since 27 Dec 2026). Never the system `python3` — too old (garth/pyhiveapi need ≥3.10). The api venv (`apps/api/.venv`) is created during setup.
+- Node is **24**: `nvm use` reads `.nvmrc`; pnpm comes from corepack.
+- Validated data-source spikes (throwaway, NOT in this repo): `~/garmin-spike/spike.py` (Garmin), `~/garmin-spike/hive_spike.py` (Hive); their venv was not kept, so make one to run them. **Real sample JSON in `~/garmin-spike/out/` + `out_hive/` is the canonical reference for field shapes.**
 
 ## Data sources (all validated 18–19 Jun 26)
 - **Garmin** `garminconnect` — email+pw, garth token cache persists ~1yr (no re-MFA).
