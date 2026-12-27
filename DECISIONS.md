@@ -3381,3 +3381,15 @@ Merge and deploy follow the close-out gate; no paid call, nothing regenerated (C
 - **Effect now:** none. A read-only replay of the running block against production gives the same result on every morning with the change and without it.
 - **No prompt change.** `returnFloor` lists fewer sessions; RETURN_FLOOR_RULE describes only what is listed.
 - **Rejected:** a repeat cut to the plan's time at work (it would no longer be the session he rode, and the line says it is); a load figure combining power and time (a new measure, for a case his plan does not contain).
+
+### 27 Dec 2026 — A wrong name in a read becomes his own
+
+540. **Craig's "yes to all" (27 Dec, ask 2): a ride, walk, strength or stretching read that calls him by somebody else's first name is put right in code before it is stored.** The nightly review found a stored ride read that did. The name was in the model's first draft and in nothing the model was sent. The two steps a read already had look for the app's own words (Decision #490) and for dates in figures (Batch 404.6), never for a name.
+
+- **The check** (`read_names.put_right_names`, called last in `PostActivityReadRunner`): a common first name that is not his, that neither the prompt nor the information sent with it holds, and that stands on its own, is replaced by his own first name. What it replaced is kept with the read (`raw_response.wrongNames`), beside the model's own draft.
+- **His name goes in; the wrong one is not just taken out.** That reads right wherever it stood: at the start, at the end, as a possessive, after a dash. Taking it out needs a rule for each place.
+- **A list of names, not a rule about capital letters.** In past reads the words that stand where a name would are weekdays and ordinary words, so a rule without a list would have put his name into correct sentences. The list leaves out every name that is also a word, a place or something a coach might write (Amber, June, Ben, Arnold). Run over every stored read, brief and review, the check changes none of them.
+- **Not covered:** an uncommon name, or one that is also a word; the nightly review still reads every stored read. The morning brief, the reviews and the chat have no such check, and no stored brief or review holds a wrong name.
+- **The stored read** was put right by hand the same day on Craig's word: the name taken out and nothing else, with the sentence as it was kept in the row (`raw_response.operatorEdit`).
+- **No prompt change, no model call, no alert:** a name put right before he sees it needs nothing from Craig.
+- **Rejected:** a line in the prompts (they already name him, and a new version needs a paid check, for one slip in all the stored reads); a repair by the model (a paid call to change one word); an alert instead of a correction (he would see the wrong name first).

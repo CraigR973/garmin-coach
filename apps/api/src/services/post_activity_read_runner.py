@@ -60,6 +60,7 @@ from src.services.post_activity_state import (
     mark_post_activity_generation,
     prepare_post_activity_generation,
 )
+from src.services.read_names import put_right_names
 from src.services.recorded_disruptions import load_for_session
 from src.services.session_clock import session_prompt_view
 from src.services.workload_budget import workload_slot
@@ -301,6 +302,16 @@ class PostActivityReadRunner[ResultT](ABC):
             output_markdown, dates = plain_dates(output_markdown)
             if dates:
                 raw_response["plainDates"] = dates
+
+            # Decision #540: a first name that is not his, and that nothing it was sent holds,
+            # becomes his own. Last, so it covers the text that is stored, repaired or not.
+            output_markdown, wrong_names = put_right_names(
+                output_markdown,
+                his_name=player.display_name,
+                given=(self.system_prompt, user_prompt),
+            )
+            if wrong_names:
+                raw_response["wrongNames"] = wrong_names
 
             analysis = Analysis(
                 user_id=player.id,

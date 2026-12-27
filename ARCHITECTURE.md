@@ -913,6 +913,14 @@ when a figure is missing. The post-ride prompt is `post-workout-analysis-v20`: i
 no longer calls its own input "the packet" and carries `PACKET_FIELD_NAMES_RULE`
 like every other Mark-facing read prompt.
 
+**A wrong name in a read after exercise (Decision #540, 27 Dec 2026).**
+`services/read_names.py` puts right a common first name that is not his, that
+nothing the read was sent holds, and that stands on its own: his own first name goes
+in its place. `PostActivityReadRunner` calls it last, after the words repair and
+`plain_dates`, so it covers the text that is stored for all four reads (ride, walk,
+strength, flexibility). What it replaced is kept in `raw_response.wrongNames`. Pure:
+no model call and no alert.
+
 **Batch 380 — claims checked before they are made (chat v32, Decisions #486–#487;
 live 8 Nov, PR #441, `f45e3dd`; acceptance on Mark's natural answers pending).**
 `CHECKED_CLAIM_RULE` has the coach
