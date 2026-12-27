@@ -6,9 +6,9 @@ Provision Garmin Coach from zero without rediscovering the Phase 0b traps.
 
 Use repo-root commands with absolute paths; do not rely on system Node or Python.
 
-- Node: `~/.nvm/versions/node/v24.21.0/bin/node` (Node 24 since Batch 309; Vercel discontinued 20.x)
+- Node: 24, through nvm (`nvm use` reads `.nvmrc`; Node 24 since Batch 309; Vercel discontinued 20.x)
 - pnpm: `pnpm@9.15.0`
-- Python: `~/.local/bin/python3.12`
+- Python: `python3.12` (`brew install python@3.12`)
 - CLIs: `gh`, `supabase`, `railway`, `vercel`
 
 Install missing CLIs before starting the deploy loop:
@@ -18,7 +18,7 @@ brew install gh supabase/tap/supabase railway
 pnpm add -g vercel
 ```
 
-If `vercel` resolves through system Node v14, run it through an nvm Node (the CLI itself runs on 20 or 24) or install it under that prefix.
+If `vercel` resolves through another Node, run `nvm use` first (the CLI itself runs on 20 or 24).
 
 ## Supabase
 

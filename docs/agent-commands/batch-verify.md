@@ -12,13 +12,14 @@ Verify that a completed batch meets its acceptance criteria before closeout.
 1. Read `STATUS.md`, `AGENTS.md`, `docs/phase-batches.md`, and the current diff.
 2. Find the target batch row and turn its acceptance criteria into a checklist.
 3. Inspect the implementation against every checklist item.
-4. Run the relevant verification commands:
+4. Run the relevant verification commands (the frontend ones need Node 24: `nvm use` first
+   if `node -v` says otherwise):
    - Backend: `PYTHONPATH=/Users/craigrobinson/garmin-coach/apps/api /Users/craigrobinson/garmin-coach/apps/api/.venv/bin/python -m pytest`
    - Backend lint: `PYTHONPATH=/Users/craigrobinson/garmin-coach/apps/api /Users/craigrobinson/garmin-coach/apps/api/.venv/bin/python -m ruff check /Users/craigrobinson/garmin-coach/apps/api`
    - Backend type check: `PYTHONPATH=/Users/craigrobinson/garmin-coach/apps/api /Users/craigrobinson/garmin-coach/apps/api/.venv/bin/python -m mypy /Users/craigrobinson/garmin-coach/apps/api/src`
-   - Frontend: `PATH="$HOME/.nvm/versions/node/v24.21.0/bin:$PATH" pnpm --dir /Users/craigrobinson/garmin-coach/apps/web test`
-   - Frontend build: `PATH="$HOME/.nvm/versions/node/v24.21.0/bin:$PATH" pnpm --dir /Users/craigrobinson/garmin-coach/apps/web build`
-   - Frontend lint: `PATH="$HOME/.nvm/versions/node/v24.21.0/bin:$PATH" pnpm --dir /Users/craigrobinson/garmin-coach/apps/web lint`
+   - Frontend: `pnpm --dir /Users/craigrobinson/garmin-coach/apps/web test`
+   - Frontend build: `pnpm --dir /Users/craigrobinson/garmin-coach/apps/web build`
+   - Frontend lint: `pnpm --dir /Users/craigrobinson/garmin-coach/apps/web lint`
 5. For frontend-visible batches, inspect the Vercel preview or local app in a
    browser and record what was checked.
 6. **Ask the JSONB question once, here, rather than remembering it.** For every

@@ -13,7 +13,7 @@ living, editable state** so he never writes one again.
 
 ## 1. Stack (inherited from WC2026, gutted of the football domain)
 
-- **Backend:** FastAPI + async SQLAlchemy + asyncpg, Postgres (Supabase), Alembic, APScheduler, pywebpush. Python **3.12** (`~/.local/bin/python3.12` — system `python3` is 3.7).
+- **Backend:** FastAPI + async SQLAlchemy + asyncpg, Postgres (Supabase), Alembic, APScheduler, pywebpush. Python **3.12** (`python3.12` on PATH; the system `python3` is too old).
 - **Frontend:** React 18 + Vite + Tailwind + shadcn/ui + recharts + react-hook-form + react-query. PWA (workbox) so it installs on his phone.
 - **Shared:** `packages/shared` (Zod schemas + TS types) — swap WC scoring for fitness types.
 - **Auth:** **passwordless device tokens only** — a one-time activation link mints
