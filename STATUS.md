@@ -6,6 +6,19 @@
 
 ## Now
 
+**27 Dec — A wrong name in a read after exercise is put right before he sees it ([PR #516](https://github.com/CraigR973/garmin-coach/pull/516), `26a7ca56`, Decision #540; no batch), and the project has moved to Craig's new Mac.** The nightly review found a stored ride read that called him by somebody else's first name; the model had made it up. The runner shared by the ride, walk, strength and stretching reads now replaces a common first name that is not his, that nothing the read was sent holds and that stands on its own, with his own, as the last step before the read is stored. No prompt change, no model call, no migration. Craig's "yes to all" (27 Dec) to five asks.
+- *The stored read:* the wrong name was taken out of that one read by hand and nothing else changed; the sentence as it was is kept in the row (`raw_response.operatorEdit`). Its other faults stay as they were, filed in the queue.
+- *Replay (read-only):* the model's own draft of that read comes out right through the new code, and no stored read, brief or review changes.
+- *Merge:* 13:36 GMT, every check green on both waves; no loop PR open, the lane's last merge 19 Dec. The docs PR before it ([PR #515](https://github.com/CraigR973/garmin-coach/pull/515), `cc0e4d35`, 13:25 GMT) took the old Mac's Python and Node paths out of the live docs.
+- *Gate:* pytest 4,810 passed, 0 skipped on a throwaway PostgreSQL; ruff, format and mypy clean; `pnpm -r test` 65 + 745, web build, lint 0 errors.
+- *Production:* both hosts serve `26a7ca56`, readiness `db: ok`, daily-loop and coach messages 401, web `/` and `/login` 200, `/health/jobs` ok.
+- *Queue:* the name fault (85725f30) moved to `shipped` at 13:38 GMT, so Sunday's push tells him. fe52d431, ec7d2a50 and ab385c68, which the 27 Dec fix run handed to Craig as needing a prompt change, are dismissed: Batch 407 had already fixed all three, shown by running today's code on the stored briefs they came from.
+- *Read back:* the first two scheduled `whats-changed-morning` runs (26 and 27 Dec, 07:15) succeeded; nothing was held and nothing was sent.
+- *The new Mac (Apple silicon, since 27 Dec):* the old Intel one runs nothing of this project now. No worktrees and no Codex automations came across, so the Sunday digest is read back by hand. Batch 338's work in progress is a local branch here, `handover/batch-338-private`: never push it without Craig's go.
+- *Local database tests there:* two settings give 0 failures; without them four tests fail, on unchanged `main` too. (1) Give the throwaway database the schema path the app sets on every connection (`ALTER DATABASE … SET search_path TO coach, public`), or `test_generation_requests` fails every time: it sets the path on one pooled connection and is handed another. (2) Make classic `age` keys (`age-keygen -pq=false`): Homebrew's `age` 1.4 makes a newer kind that the app refuses, which fails three backup tests. A real new backup key needs the same flag.
+
+**Next** — tonight, 27 Dec: the first v17 weekly review (18:00), the ops digest (19:00; `/health/digest` ok by 20:15) and the nightly reviewer (21:30; `/health/review` ok by 22:15). The fix run at 12:00 on 28 Dec has the rest of the queue. The brief, the reviews and the chat have no wrong-name check (Decision #540). f0c6f47e and Batch 338 stay with Craig.
+
 **25 Dec (evening) — Batch 412 is live ([PR #512](https://github.com/CraigR973/garmin-coach/pull/512), `4cc24645`, Decision #539): after a break, the floor's repeat only takes away.** Batch 408's floor now sends a repeat only where it fits inside today's session in both work power and time at work (`fits_inside`, shared with Batch 409's cap); where it does not, the plan's session stands. In that one case (today's session sharper but shorter than his last one) he rides less time at work than the repeat but more power than he last rode, after a break, so it is not only more caution: Craig gave his go on that account the same evening ("close out first"). No prompt change, no new words, no migration.
 - *Merge:* 19:04 GMT, after updating onto main (two docs conflicts: Decision #538 and Batch 411's row kept before 412's); every check green on both waves; no loop PR open, the lane's last merge 19 Dec.
 - *Gate:* pytest 4,735 passed, 0 skipped on a throwaway PostgreSQL; ruff, format and mypy clean; `pnpm -r test` 65 + 745, web build, lint 0 errors.
@@ -3179,6 +3192,8 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 
 ## Log
 
+- **27 Dec — A wrong name in a read after exercise becomes his own** (PR #516, `26a7ca56`, Decision #540): the ride, walk, strength and stretching reads; the one stored read put right by hand.
+- **27 Dec — Moved to Craig's new Mac** (PR #515, `cc0e4d35`): the old Python and Node paths are out of the live docs.
 - **25 Dec — Shipped Batch 412** (PR #512, `4cc24645`, Decision #539): after a break, the floor's repeat only takes away; merged on Craig's go on the corrected account.
 - **25 Dec — Shipped Batch 411** (PR #511, `e1424fa3`, Decision #538): What's changed keeps quiet hours (22:00–07:00 when he has set none) and tells him at 07:15 London what they held.
 - **25 Dec — Fixed the recovery path's double delivery record** (PR #510, `bd3578f1`): a failed change resent through the live row leaves one pushed row.
@@ -5425,14 +5440,14 @@ still pending after soak. See `docs/reviews/auth-simplification-plan.md`.
    delivery (would write a real event to Mark's calendar).
 
 ## Gotchas
-- Python is **3.12** (`~/.local/bin/python3.12`); api venv at `apps/api/.venv`.
-- Node.js: use `~/.nvm/versions/node/v20.20.2/bin/node` + pnpm (system node v14).
+- Python is **3.12** (`python3.12` on PATH); api venv at `apps/api/.venv`.
+- Node.js is **24** (`nvm use` reads `.nvmrc`) + pnpm through corepack.
 - `TokenResponse.player` and `PlayerInfo` schema class names in `routers/auth.py` are intentionally kept unchanged — the frontend `AuthContext.tsx` reads `data.player.*` and changing the field names would break the auth flow.
 - `ActorType.player` and `ActionType.player_pin_reset` enum values in `models/notification.py` are intentionally unchanged — they are stored DB enum strings; renaming would require a DB enum migration + data migration.
 - DB Postgres enum type `player_role` (for the `role` column on `profiles`) is unchanged — only the Python class was renamed to `UserRole`. The `Enum(UserRole, name="player_role", create_type=False)` constructor keeps the DB type name.
 - Pre-existing mypy error: `pyhiveapi import-not-found` in `services/environment_sync.py:107` — not introduced by Batch 11; no `type: ignore` covers it because mypy doesn't infer `import-not-found` from a bare comment.
 - Railway service `api` is connected to GitHub `CraigR973/garmin-coach`, branch `main`. Push to `main` deploys production backend; `railway up --service api` is break-glass.
-- Vercel project `garmin-coach` is connected to GitHub `CraigR973/garmin-coach`, production branch `main`, Node `20.x`. Push to `main` deploys production frontend; PR/branch pushes create previews.
+- Vercel project `garmin-coach` is connected to GitHub `CraigR973/garmin-coach`, production branch `main`, Node `24.x`. Push to `main` deploys production frontend; PR/branch pushes create previews.
 - Production web API wiring is intentionally same-origin: `VITE_API_URL=""`, calls go to `/api/*`, and root `vercel.json` rewrites to Railway. Do not set it to the Railway URL unless deliberately switching to cross-origin.
 - Vercel previews currently proxy `/api/*` to the production Railway API/DB, so use previews for visual review and avoid mutating real data there.
 - Supabase pooler: **session mode (port 5432)** only — asyncpg named prepared statements conflict in transaction mode (port 6543).
