@@ -3393,3 +3393,14 @@ Merge and deploy follow the close-out gate; no paid call, nothing regenerated (C
 - **The stored read** was put right by hand the same day on Craig's word: the name taken out and nothing else, with the sentence as it was kept in the row (`raw_response.operatorEdit`).
 - **No prompt change, no model call, no alert:** a name put right before he sees it needs nothing from Craig.
 - **Rejected:** a line in the prompts (they already name him, and a new version needs a paid check, for one slip in all the stored reads); a repair by the model (a paid call to change one word); an alert instead of a correction (he would see the wrong name first).
+
+### 27 Dec 2026 — The wrong-name check covers the brief and the reviews
+
+541. **Craig's "Yes, add it" (27 Dec): the morning brief and the weekly and monthly reviews get the wrong-name check the reads after exercise have (Decision #540).** No stored brief or review had the fault. But Mark reads the brief every day, and nothing there looked for a wrong name.
+
+- **Where it runs:** last, just before each is stored. In the brief that is after the repair and after the lines the app writes itself, and before the brief's own check, so what is checked is what he reads. What it replaced is kept with the text (`raw_response.wrongNames`).
+- **For the brief, the whole morning counts as given, not only what the model was sent.** The app writes some of its lines itself, from parts of the morning the model is not sent. A name in there, such as one in a session's title, is not a slip.
+- **Replayed over every stored brief and review, read-only:** none changes.
+- **The chat still has no such check:** Craig's choice.
+- **No prompt change, no model call, no alert, no migration.**
+- **In the same PR, four tests that failed on Craig's new Mac are fixed in their set-up; no app code changed for them.** (1) The shared test engine now sets the schema on every connection, as the app does. One test set it on its own connection and was then handed another. (2) The backup tests ask for a classic `age` key. age 1.4 makes a post-quantum one by default, which the app refuses. A real new backup key needs the same option (`docs/runbooks/scheduled-jobs-cron.md`).

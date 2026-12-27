@@ -211,6 +211,7 @@ from src.services.plain_words_repair import (
 )
 from src.services.post_walk_analysis import active_recovery_walk_context
 from src.services.prompt_metadata import prompt_system_hash
+from src.services.read_names import put_right_names
 from src.services.readiness_factors import readiness_factors
 from src.services.recorded_disruptions import MORNING_LOOKBACK_DAYS, load_recorded_disruptions
 from src.services.return_floor_line import DUE_ACTIONS as RETURN_FLOOR_DUE_ACTIONS
@@ -1963,6 +1964,7 @@ class MorningAnalysisService:
         cannot disagree with the colour Mark was already shown.
         """
         user_id = player.id
+        his_name = player.display_name
         stored = await self.latest_analysis(user_id, subject_date, fresh=True)
         if stored is None:
             raise MorningAnalysisError("No graded morning is stored for this date.")
@@ -2026,6 +2028,13 @@ class MorningAnalysisService:
             output_markdown, repaired = await finish_brief(
                 context_packet, generation.output_markdown, call=repair
             )
+            # Decision #541: last, so a name the repair put in is put right too. The app's own
+            # lines come from the whole morning, which holds more than the model is sent.
+            output_markdown, wrong_names = put_right_names(
+                output_markdown,
+                his_name=his_name,
+                given=(SYSTEM_PROMPT, user_prompt, json.dumps(context_packet, default=str)),
+            )
             leaks = brief_wording_leaks(output_markdown)
             if leaks:
                 log.warning(
@@ -2039,6 +2048,8 @@ class MorningAnalysisService:
             # Batch 407: a corrected usual HRV is recorded even with no repair call.
             if repaired["attempted"] or repaired.get("hrvUsualCorrected"):
                 raw_response["plainWordsRepair"] = repaired
+            if wrong_names:
+                raw_response["wrongNames"] = wrong_names
             # Batch 318: the brief is checked against the morning it was written from. A
             # miss reaches Craig and is stored with the brief; it never blocks it.
             check = check_brief(context_packet, output_markdown)

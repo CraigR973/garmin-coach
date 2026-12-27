@@ -121,6 +121,7 @@ from src.services.provenance import (
 from src.services.provenance import (
     window as provenance_window,
 )
+from src.services.read_names import put_right_names
 from src.services.recorded_disruptions import (
     REVIEW_LOOKBACK_DAYS,
     RecordedDisruptions,
@@ -1170,6 +1171,12 @@ class ReviewService:
             output_markdown, repaired = await repair_statistics_words(output_markdown, call=repair)
             if repaired["attempted"]:
                 raw_response["plainWordsRepair"] = repaired
+        # Decision #541: last, so a name the repair put in is put right too.
+        output_markdown, wrong_names = put_right_names(
+            output_markdown, his_name=player.display_name, given=(SYSTEM_PROMPT, user_prompt)
+        )
+        if wrong_names:
+            raw_response["wrongNames"] = wrong_names
         leaks = review_wording_leaks(output_markdown)
         if leaks:
             log.warning(

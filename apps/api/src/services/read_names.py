@@ -1,9 +1,12 @@
-"""Somebody else's name in a read, put right before he sees it (Decision #540).
+"""Somebody else's name in what the coach wrote, put right before he sees it (Decision #540).
 
 The nightly review found a stored ride read that called him by another person's name. Nothing
 the read was given held it and the repair step had not touched it: the model made it up. The
 steps between the model and the stored read looked for the app's own words and for dates in
 figures, never for a name.
+
+The four reads after exercise, the morning brief and the weekly and monthly reviews
+(Decision #541) call this last, just before they are stored. The chat does not.
 
 A name becomes his own only when all three hold, because a wrong correction is worse than a
 missed one:
