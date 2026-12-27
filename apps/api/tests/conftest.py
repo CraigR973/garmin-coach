@@ -44,9 +44,19 @@ DATABASE_URL = os.environ.get("DATABASE_URL")
 
 @pytest_asyncio.fixture(loop_scope="session", scope="session")
 async def db_engine() -> AsyncIterator[AsyncEngine]:
+    """The engine every Postgres-backed test shares, with the schema set on every connection.
+
+    ``src/database.py`` sets it the same way. A test that sets it on its own session sets it
+    on one connection: a commit gives that connection back, and the pool may hand the session
+    another that never had it. One test passed in CI and failed on a Mac for that reason.
+    """
     if not DATABASE_URL:
         pytest.skip("DATABASE_URL not set — Postgres-backed tests skipped")
-    engine = create_async_engine(DATABASE_URL, future=True)
+    engine = create_async_engine(
+        DATABASE_URL,
+        future=True,
+        connect_args={"server_settings": {"search_path": "coach,public"}},
+    )
     try:
         yield engine
     finally:

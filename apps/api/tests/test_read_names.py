@@ -1,29 +1,38 @@
-"""A name that is not his is put right before he sees a read after exercise (27 Dec 2026).
+"""A name that is not his is put right before he sees what the coach wrote (27 Dec 2026).
 
 A stored ride read called him by somebody else's name. Nothing the read was given held that
-name: it was the model's own slip, and nothing looked for one before the read was stored.
+name: it was the model's own slip, and nothing looked for one before the read was stored. The
+four reads after exercise came first (Decision #540), then the morning brief and the weekly
+and monthly reviews (Decision #541).
 
-Every name, sentence and session here is invented. The stored-read tests failed on ``main``
+Every name, sentence and session here is invented. The stored-text tests failed on ``main``
 first: the wrong name was stored as the model wrote it.
 """
 
 from __future__ import annotations
 
+import json
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, async_sessionmaker
 
-from src.models.coaching import Activity, ManualEntry
+from src.models.coaching import Activity, Analysis, ManualEntry, PlannedWorkout
 from src.models.profile import Profile, UserRole
+from src.services import morning_analysis, reviews
+from src.services.dumbbell_line import PACKET_KEY as DUMBBELL_PACKET_KEY
+from src.services.morning_analysis import build_morning_user_prompt
+from src.services.plain_words_repair import OUTCOME_REPAIRED, RepairCall
 from src.services.post_flexibility_analysis import PostFlexibilityAnalysisService
 from src.services.post_strength_analysis import PostStrengthAnalysisService
 from src.services.post_walk_analysis import PostWalkAnalysisService
 from src.services.post_workout_analysis import PostWorkoutAnalysisService
 from src.services.read_names import FIRST_NAMES, put_right_names
+from src.services.reviews import PERIOD_MONTHLY, PERIOD_WEEKLY, ReviewService
+from tests.test_batch_302_stored_morning import DAY, _stored, _writing_service
 
 #: The four reads after exercise, with the kind of session each is written for.
 READS = [
@@ -51,16 +60,20 @@ class _Writes:
         )
 
 
-async def _session_done(
-    session: AsyncSession, activity_type: str, notes: str | None = None
-) -> tuple[Profile, Activity]:
-    player = Profile(
+def _walter() -> Profile:
+    return Profile(
         id=uuid.uuid4(),
         display_name="Walter",
         role=UserRole.admin,
         timezone="Europe/London",
         is_active=True,
     )
+
+
+async def _session_done(
+    session: AsyncSession, activity_type: str, notes: str | None = None
+) -> tuple[Profile, Activity]:
+    player = _walter()
     session.add(player)
     await session.flush()
     activity = Activity(
@@ -91,7 +104,7 @@ async def _session_done(
     return player, activity
 
 
-# -- What is stored ---------------------------------------------------------------------------
+# -- What is stored: the reads after exercise --------------------------------------------------
 
 
 @pytest.mark.asyncio
@@ -141,6 +154,157 @@ async def test_a_read_with_no_wrong_name_is_stored_as_written(db_conn: AsyncConn
 
         assert result.analysis.output_markdown == text
         assert "wrongNames" not in result.analysis.raw_response
+
+
+# -- What is stored: the morning brief ---------------------------------------------------------
+
+CALL = "## Today's call\nGreen light · Recovered\n\n"
+
+
+async def _brief_stored(
+    monkeypatch: pytest.MonkeyPatch,
+    text: str,
+    *,
+    given: dict[str, Any] | None = None,
+    repair: RepairCall | None = None,
+) -> Analysis:
+    morning = _stored(context_packet={**_stored().context_packet, **(given or {})})
+    service, _session, _claims = _writing_service(monkeypatch, morning)
+    await service.write_brief(_walter(), DAY, client=_Writes(text), repair_call=repair)
+    return morning
+
+
+@pytest.mark.asyncio
+async def test_a_stored_brief_never_calls_him_by_another_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    brief = await _brief_stored(monkeypatch, CALL + "Keep today easy, Deborah.")
+
+    assert brief.output_markdown == CALL + "Keep today easy, Walter."
+    assert brief.raw_response["wrongNames"] == ["Deborah"]
+
+
+@pytest.mark.asyncio
+async def test_a_name_the_repair_puts_in_the_brief_is_put_right_too(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def repair(_system_prompt: str, _user_prompt: str) -> str:
+        return CALL + "Keep today easy, Deborah. The ride is on as planned."
+
+    brief = await _brief_stored(
+        monkeypatch, CALL + "Keep today easy. The packet has the ride as planned.", repair=repair
+    )
+
+    assert brief.raw_response["plainWordsRepair"]["outcome"] == OUTCOME_REPAIRED
+    assert brief.output_markdown == CALL + "Keep today easy, Walter. The ride is on as planned."
+    assert brief.raw_response["wrongNames"] == ["Deborah"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "given",
+    [
+        pytest.param({"recentNotes": "Slept fine.\nDeborah came to stay."}, id="his note"),
+        # The app writes some lines itself, from parts of the morning the model is not sent.
+        pytest.param({DUMBBELL_PACKET_KEY: [{"title": "Deborah's circuit"}]}, id="the app's own"),
+    ],
+)
+async def test_a_name_the_morning_holds_stays_in_the_brief(
+    monkeypatch: pytest.MonkeyPatch, given: dict[str, Any]
+) -> None:
+    text = CALL + "Deborah's circuit can wait a day."
+    brief = await _brief_stored(monkeypatch, text, given=given)
+
+    assert brief.output_markdown == text
+    assert "wrongNames" not in brief.raw_response
+
+
+def test_the_model_is_not_sent_everything_the_app_writes_from() -> None:
+    # Why the brief's whole morning counts as given, and not only what the model was sent.
+    packet = {**_stored().context_packet, DUMBBELL_PACKET_KEY: [{"title": "Deborah's circuit"}]}
+    assert "Deborah" not in build_morning_user_prompt(packet)
+    assert "Deborah" in json.dumps(packet, default=str)
+
+
+# -- What is stored: the weekly and monthly reviews --------------------------------------------
+
+#: An ordinary week and month with nothing in them: what the model writes is all that matters.
+AS_OF = date(2026, 1, 14)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("period", [PERIOD_WEEKLY, PERIOD_MONTHLY])
+async def test_a_stored_review_never_calls_him_by_another_name(
+    db_conn: AsyncConnection, period: str
+) -> None:
+    session_factory = async_sessionmaker(bind=db_conn, expire_on_commit=False)
+    async with session_factory() as session:
+        player = _walter()
+        session.add(player)
+        await session.commit()
+
+        result = await ReviewService(session).run(
+            player, period, as_of=AS_OF, client=_Writes("**Trends**\n- A calm spell, Deborah.")
+        )
+
+        assert result.review.output_markdown == "**Trends**\n- A calm spell, Walter."
+        assert result.review.raw_response["wrongNames"] == ["Deborah"]
+
+
+@pytest.mark.asyncio
+async def test_a_name_the_repair_puts_in_a_review_is_put_right_too(
+    db_conn: AsyncConnection,
+) -> None:
+    async def repair(_system_prompt: str, _user_prompt: str) -> str:
+        return "**Trends**\n- Deborah, your usual sleep held."
+
+    session_factory = async_sessionmaker(bind=db_conn, expire_on_commit=False)
+    async with session_factory() as session:
+        player = _walter()
+        session.add(player)
+        await session.commit()
+
+        result = await ReviewService(session).run(
+            player,
+            PERIOD_WEEKLY,
+            as_of=AS_OF,
+            client=_Writes("**Trends**\n- Your median sleep held."),
+            repair_call=repair,
+        )
+
+        assert result.review.raw_response["plainWordsRepair"]["outcome"] == OUTCOME_REPAIRED
+        assert result.review.output_markdown == "**Trends**\n- Walter, your usual sleep held."
+        assert result.review.raw_response["wrongNames"] == ["Deborah"]
+
+
+@pytest.mark.asyncio
+async def test_a_name_in_next_weeks_plan_stays_in_the_review(db_conn: AsyncConnection) -> None:
+    text = "**Next week**\n- Deborah's Loop is on Tuesday."
+    session_factory = async_sessionmaker(bind=db_conn, expire_on_commit=False)
+    async with session_factory() as session:
+        player = _walter()
+        session.add(player)
+        await session.flush()
+        session.add(
+            PlannedWorkout(
+                user_id=player.id,
+                workout_date=date(2026, 1, 20),
+                version=1,
+                title="Deborah's Loop",
+                workout_type="bike_endurance",
+                status="planned",
+                is_active=True,
+                planned_duration_min=60,
+            )
+        )
+        await session.commit()
+
+        result = await ReviewService(session).run(
+            player, PERIOD_WEEKLY, as_of=AS_OF, client=_Writes(text)
+        )
+
+        assert result.review.output_markdown == text
+        assert "wrongNames" not in result.review.raw_response
 
 
 # -- The check itself --------------------------------------------------------------------------
@@ -235,7 +399,9 @@ def test_a_name_that_is_also_a_word_is_never_listed(word: str) -> None:
     assert word not in FIRST_NAMES
 
 
-def test_no_listed_name_is_in_what_the_four_reads_are_told() -> None:
-    for service in (param.values[0] for param in READS):
-        text = service.system_prompt
-        assert put_right_names(text, his_name="Walter", given=()) == (text, []), service
+def test_no_listed_name_is_in_what_the_coach_is_told() -> None:
+    told = [param.values[0].system_prompt for param in READS]
+    told += [morning_analysis.SYSTEM_PROMPT, reviews.SYSTEM_PROMPT]
+    told.append(build_morning_user_prompt(_stored().context_packet))
+    for text in told:
+        assert put_right_names(text, his_name="Walter", given=()) == (text, []), text[:80]

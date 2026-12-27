@@ -41,8 +41,15 @@ def cluster_directories(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
 
 @pytest.fixture
 def age_keys(tmp_path: Path) -> tuple[Path, str]:
+    """A classic key pair: the only kind the app takes (``validate_recipient``).
+
+    age 1.4 makes a post-quantum pair unless told not to. CI's older age makes only the
+    classic kind and refuses the option, so it is asked again without it.
+    """
     key = tmp_path / "identity"
-    subprocess.run(["age-keygen", "-o", str(key)], check=True, capture_output=True)
+    make = ["age-keygen", "-o", str(key)]
+    if subprocess.run([*make, "-pq=false"], capture_output=True).returncode != 0:
+        subprocess.run(make, check=True, capture_output=True)
     recipient = subprocess.run(
         ["age-keygen", "-y", str(key)], check=True, capture_output=True, text=True
     ).stdout.strip()
