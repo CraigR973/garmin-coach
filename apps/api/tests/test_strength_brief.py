@@ -206,6 +206,9 @@ def test_strength_brief_is_read_only_not_in_recovery_chain() -> None:
         "recent_sessions",
         "trend",
         "trend_reason",
+        # Batch 413: his dumbbell sessions alone, for how often he lifts.
+        "loaded_last_fortnight",
+        "loaded_fortnight_before",
     }
     actual_attrs = {f.name for f in result.__dataclass_fields__.values()}  # type: ignore[attr-defined]
     assert actual_attrs == allowed_attrs, (

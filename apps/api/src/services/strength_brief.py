@@ -88,6 +88,10 @@ class StrengthBriefResult:
     recent_sessions: list[StrengthSession]
     trend: str  # "increasing" | "stable" | "decreasing" | "insufficient_data"
     trend_reason: str
+    #: Batch 413: the loaded sessions alone, in the last fortnight and in the one before.
+    #: ``trend`` and its reason count his circuits too, so neither says how often he lifts.
+    loaded_last_fortnight: int = 0
+    loaded_fortnight_before: int = 0
 
 
 # ---------------------------------------------------------------------------
@@ -200,6 +204,8 @@ def compute_strength_rollup(
         recent_sessions=list(recent_sessions),
         trend=trend,
         trend_reason=trend_reason,
+        loaded_last_fortnight=sum(is_loaded_session(s.activity_name) for s in recent_half),
+        loaded_fortnight_before=sum(is_loaded_session(s.activity_name) for s in prior_half),
     )
 
 

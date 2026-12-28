@@ -142,7 +142,7 @@ def _say(key: str, value: float) -> str:
     return str(int(value)) if key in WHOLE_NUMBER_METRICS else f"{value:.1f}"
 
 
-def _position(value: float, usual: float, low: float, high: float) -> str:
+def range_position(value: float, usual: float, low: float, high: float) -> str:
     """Where a reading sits, by the rule the table on the same page uses.
 
     Inside the printed range; just outside it, by no more than 3% of his usual (at least
@@ -178,7 +178,7 @@ def metric_position(packet: Mapping[str, Any], key: str) -> str | None:
     low, high = _printed(key, row.get("lowerQuartile")), _printed(key, row.get("upperQuartile"))
     if value is None or usual is None or low is None or high is None or not low < high:
         return None
-    return _position(value, usual, low, high)
+    return range_position(value, usual, low, high)
 
 
 def _day_label(value: Any) -> str | None:
@@ -242,7 +242,7 @@ def _metric_line(packet: Mapping[str, Any], row: Mapping[str, Any], call: str = 
     low, high = _printed(key, row.get("lowerQuartile")), _printed(key, row.get("upperQuartile"))
     if low is not None and high is not None and low < high:
         line += (
-            f" and {_position(value, usual, low, high)} your usual range of "
+            f" and {range_position(value, usual, low, high)} your usual range of "
             f"{_say(key, low)}–{_say(key, high)}{unit}"
         )
     line += "."

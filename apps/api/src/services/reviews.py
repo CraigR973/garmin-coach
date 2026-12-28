@@ -24,15 +24,16 @@ Reviews are human/API-triggered (#71): ``preview`` assembles the packet and
 never writes; ``run`` generates the narrative and records it, idempotent per
 period. The narrative respects the data-quality guardrails carried in the packet
 (no L/R balance, SpO2/HRV reliability window, wrist-HR strength excluded from
-recovery, ignore the broken Duration column). No new migration — outputs land in
-the existing ``analyses`` table.
+recovery). No new migration — outputs land in the existing ``analyses`` table.
+
+Batch 413: a weekly review is given the week morning by morning (``review_week``), and
+is read back against it once written (``review_check``).
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
-import re
 import uuid
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -58,6 +59,7 @@ from src.models.coaching import (
     WeatherDaily,
 )
 from src.models.profile import Profile
+from src.services.admin_alerts import KIND_BRIEF_CHECK, admin_alert
 from src.services.anthropic_text import (
     configured_effort,
     configured_thinking,
@@ -128,6 +130,21 @@ from src.services.recorded_disruptions import (
     day_words,
     load_recorded_disruptions,
 )
+from src.services.review_check import (
+    REVIEW_CHECK_KEY,
+    read_back,
+    repair_review,
+    review_wording_leaks,
+)
+from src.services.review_week import (
+    KeySessionRollup,
+    causes_by_morning,
+    early_warning_packet,
+    key_session_packet,
+    key_session_rollup,
+    strength_packet,
+    week_by_morning,
+)
 from src.services.sleep_scoring import age_adjusted_sleep_score_for_row
 from src.services.strength_brief import StrengthBriefResult, StrengthBriefService
 from src.services.symptom_check import (
@@ -139,14 +156,9 @@ from src.services.symptom_check import (
 )
 from src.services.tonight_advice import AdviceNight, review_summary
 from src.services.training_week import TrainingWeekService
-from src.services.verdict_grading import (
-    RECOVERY_CLASS_TYPES,
-    classify_planned_workout,
-    is_test_workout,
-)
+from src.services.verdict_grading import RECOVERY_CLASS_TYPES, is_test_workout
 from src.services.week_ahead import WeekAheadService
 from src.services.workload_budget import workload_slot
-from src.services.workout_completion import WORKOUT_STATUS_COMPLETED
 
 log: structlog.stdlib.BoundLogger = structlog.get_logger(__name__)
 
@@ -181,8 +193,16 @@ log: structlog.stdlib.BoundLogger = structlog.get_logger(__name__)
 # not. Unfiltered: nothing withdrawn or regenerated; Sunday's job writes the next at v16.
 # Batch 407.8 (Decision #534): the weekly packet gains symptomHold, a symptom that still
 # held on his latest morning, and the week ahead waits on it (REVIEW_SYMPTOM_HOLD_RULE).
-PROMPT_VERSION = "reviews-v17-2026-12-16"
-PACKET_VERSION = 4
+# Batch 413 (Decision #542): the weekly packet gains weekByMorning (each morning, and each
+# measure across them) and loses the half-to-half comparison, which was read as a run through
+# the week; his dumbbell sessions carry their own rate, apart from his circuits; key sessions
+# go by the plan's own type, each with its state; causes are in plain words; the evening
+# advice is the next mornings' own averages; and the note about an old spreadsheet's Duration
+# column, which no review reads, is no longer sent. The written review is read back against
+# the packet (``review_check``). Unfiltered: nothing is withdrawn or regenerated; the next
+# Sunday's review is the first at v18.
+PROMPT_VERSION = "reviews-v18-2026-12-28"
+PACKET_VERSION = 5
 
 PERIOD_WEEKLY = "weekly"
 PERIOD_MONTHLY = "monthly"
@@ -218,14 +238,16 @@ him."""
 #: Batch 347: the plain words v26 gave the chat (Decision #426). The 18 Oct 2026 review
 #: still showed Mark an internal field name, quartiles, "n=" counts and a percentage over
 #: samples; the instruction to cite "sample counts" on every trend claim was the source.
-REVIEW_PLAIN_WORDS_RULE = """Write to Mark in plain training words. The span from a
+REVIEW_PLAIN_WORDS_RULE = """Write to Mark in plain training words, and as "you" from start
+to finish, the Bottom line included: the packet and these rules name him in the third
+person, but the review never calls him "he", "his" or "Mark". The span from a
 personalBaselines lowerQuartile to its upperQuartile is his usual range: say "below your
 usual range" or "higher than usual for you", never quartiles, percentiles, medians or
 standard deviations. Say in words how many mornings, nights or rides a figure rests on
 ("over four mornings"), never "n=" or "samples", and give a change as a plain figure
 ("about 3% lower across 23 rides"). Say what a count or a status found rather than its
-label: "one morning the plan held as written", never heldDays or an early-warning status.
-Never write deterministic, verdict, UTC, Green, Amber or Red."""
+label: "one morning the plan held as written", never heldDays.
+Never write deterministic, verdict, divergence, conforming, UTC, Green, Amber or Red."""
 
 #: Batch 319: how the review reads the progress signal. Batch 367.2–.3: the note no longer
 #: offers a test or a step up, and a drift inside its line is steady.
@@ -239,16 +261,72 @@ word for word as its own sentence; it changes nothing, so never say the plan or 
 has changed, and never suggest a test or a step up from it. When it is false, do not
 suggest more."""
 #: Batch 320: what each cautious morning advised for that night, and whether it helped.
+#: Batch 413: the next mornings' own averages, not a difference between changes.
 TONIGHT_ADVICE_REVIEW_RULE = """tonightAdvice, when present, is what this week's cautious
 mornings advised for that night (byAdvice), how many nights he said he did it, and, only
-when comparable is true, difference: how much better or worse the next morning's sleep
-score and HRV moved on the nights he did it than on the nights he did not. Give only that
-difference, never either side's own change: each side starts from a cautious morning, so
-both tend to bounce back. Report it in one or two sentences as what
-happened this week, and say plainly that it is weak evidence: a few nights, his own
-answer, and many other things change night to night. Never say the advice works or does
-not, and never recommend from it alone. When comparable is false, say only how many
-nights were advised and answered."""
+when comparable is true, nextMornings: the average sleep score and HRV on the mornings after
+the nights he did it (didIt) and after the nights he did not (didNot), each with its number
+of nights. When comparable is true, report it in one or two sentences as what happened this
+week, giving both averages as they are with both numbers of nights, never a difference
+worked out from them, and say plainly that it is weak evidence: a few nights, his own answer,
+and many other things change night to night. Never say the advice works or does not, and
+never recommend from it alone. When comparable is false, say only how many nights were
+advised and answered."""
+
+#: Batch 413: the review had averages and two halves of a week, and told him a measure "kept
+#: falling" in a week that had turned days before.
+REVIEW_WEEK_RULE = """weekByMorning, in a weekly review, is the week itself and the only
+source for how a reading moved across it. mornings lists every morning in order; measures
+gives each measure's average, his own usual range for it and where the average sits against
+that range (averageSits), with its lowest, highest and latest morning. For each measure worth
+a line, say where the week's average sat against his usual range, then how the week moved,
+from the mornings themselves: the low or the high with its weekday, and what came after it.
+Say a measure kept falling or kept rising only when its latestRun says so, and only from
+latestRun's since; when latestRun is null it went up and down or hardly moved, so never write
+that it kept sliding, drifted lower or climbed through the week. Give each usual range beside
+its own measure and exactly as usualRange has it, never the bottom of one with the top of
+another. His usual HRV range is a range of weekly averages, so it is the week's average that
+sits inside or outside it, never one night. trendEvidence, in a monthly review, compares the
+two halves of the month: say what each half averaged, never that a reading kept moving."""
+
+#: Batch 413: sits beside KNOWN_DISRUPTION_RULE, which the morning brief shares word for word.
+#: Five of the seven reviews from 1 Nov to 27 Dec 2026 told him nothing on record explained a
+#: dip or a cautious morning, three of them while naming a cause the app had stored.
+REVIEW_CAUSES_RULE = """rollup.cautiousDays.byCause says on how many cautious mornings each
+thing was off, and in a weekly review whatWasOff names it for each morning. Explain a
+cautious morning, or a run of them, first by what was off on it, the most frequent first:
+"training load was off on four of the five". Training load, his sleep, how he felt and a
+symptom he reported are reasons; HRV and resting heart rate are how his body took them. When
+a disruption on record covers those mornings it is still the most likely cause behind them:
+say both. When none does, raise the dip by what was off, never by saying that no holiday,
+travel or illness covers it. "not recorded" means the app kept no cause for that morning.
+Never write that nothing on record explains a reading or a morning, that it is unexplained or
+that it has no clear cause: when neither whatWasOff nor recordedDisruptions says why a reading
+moved, say how it moved and leave it there."""
+
+#: Batch 413: an easy ride with sprints was counted as a missed threshold session.
+REVIEW_KEY_SESSIONS_RULE = """rollup.keySessions counts his key sessions up to the day of the
+review, by the plan's own type: VO2, sweet spot, long rides and any test. An easy ride with
+sprints is not one, and there is no "threshold-type" session. Say how many he completed of
+how many were planned. In a weekly review sessions lists each with its day and state: done
+(riddenMin against plannedMin), skipped, not done, still to come, or not in yet. Name each
+one skipped or not done, by its day, with rodeThatDayMin, when it is there, as what he rode
+that day instead. Not in yet is planned for the day you are writing on, whose ride may not
+have come through, and is in neither count: say how long he rode that day when
+rodeThatDayMin is there, otherwise that it is not in yet, and never that he missed it."""
+
+#: Batch 413: the all-strength rate counted his circuits, and reached him as dumbbell work.
+REVIEW_STRENGTH_RULE = """strengthBrief.loaded is his dumbbell sessions and
+strengthBrief.circuits his bodyweight circuits; never add the two together or give a rate for
+both. How often he lifts is loaded's own figures: lastFourWeeks, and perWeekLastFortnight
+against perWeekFortnightBefore. In a weekly review daysThisWeek lists the days he did each
+kind (use no other days), and plannedThisWeek and plannedNextWeek the dumbbell sessions his
+plan asks for. Call the circuits movement maintenance, never strength building."""
+
+#: Batch 413: a review left out an early warning that had fired, and nothing noticed.
+REVIEW_EARLY_WARNING_RULE = """When insights.earlyWarning.fired is true, say so in one plain
+sentence under Worth watching, calling it an early warning and naming the readings in
+falling: a sign to watch, never a diagnosis. When it is false, never mention it."""
 
 #: Batch 407.8: the 13 Dec review walked through the week ahead while a fever's floor and
 #: its follow-up still held, because the packet never carried them. More caution only.
@@ -265,6 +343,14 @@ app's own words where it gives them (reason, planLine), and present no session i
 as going ahead as written. Never say when it will clear, and never decide for him whether
 it has."""
 
+#: Batch 413: with a no-training floor and Home's follow-up both open, a trial review said
+#: training "stays easy" until it cleared. Stated apart from the rule above, whose words
+#: Craig signed off in Batch 407. More caution only.
+REVIEW_SYMPTOM_FLOOR_RULE = """When symptomHold.kind is floor, its own words (planLine, or
+reason when there is no planLine) are all it allows until he says the symptom has gone, even
+when openFollowUps shows Home is asking about it too. Where they say no training, never write
+that training or riding stays easy or light until then: it does not happen at all."""
+
 SYSTEM_PROMPT = f"""You are CheckMark, a private endurance and sleep coach \
 writing a periodic training-block review.
 Use only the supplied deterministic rollup packet. Follow every data-quality \
@@ -280,19 +366,16 @@ still a concern once recordedDisruptions is taken into account, never a dip a \
 recorded disruption explains (that belongs under Trends, with its cause); when \
 nothing is, say so in one line. Never mention left/right power balance. \
 Treat wrist-HR strength sessions as excluded from recovery/verdict decisions. \
-strengthBrief.loadedSessions4w and circuitSessions4w count his loaded dumbbell sessions \
-and his bodyweight circuits apart: give his strength frequency from the loaded ones, and \
-call the circuits movement maintenance, never strength building. \
-Ignore the broken sleep Duration column. When a figure rests on few mornings or \
+When a figure rests on few mornings or \
 nights, or coverage is incomplete, say so rather than overstating a trend. Treat \
 sourceState and \
 zeroInterpretation fields as binding: never say strength has stopped, planned \
 sessions were zero, or adherence was poor when the packet says the source was \
 absent or not tracked. Recommendations must be concrete and actionable for the \
 coming period. Interpret readiness, HRV, and resting HR against \
-personalBaselines before using alarming words such as eroding. Any trend claim \
-must give the packet's from-to numbers and say in words how many mornings or \
-nights they rest on. Respect \
+personalBaselines before using alarming words such as eroding. Any claim that \
+something rose or fell must give the packet's own figures and say in words how many \
+mornings or nights they rest on. Respect \
 trainingSchedule rest days before recommending an additional recovery day, but \
 treat trainingSchedule as the usual routine only — never as evidence that a \
 session happened or that it happened on a nominal weekday. For a weekly review, \
@@ -306,22 +389,25 @@ hardest, which previous night protects it, whether the week is build/recovery/\
 taper/consolidation, and what the week's own mix targets still need. A \
 recovery, taper, or consolidation week is deliberate structure; any target=0 \
 bucket is not a shortfall. Read weekAhead.periodisation when it is available. \
-When focusBuildRun is present, state its exact position — for example, week 5 \
-of an unbroken build run — and name the missing recovery week behind any \
-unacknowledged divergence. Treat an acknowledged divergence as deliberate and \
+focusWeek is where the coming week stands: say it as "week 3 of your 8-week plan, the \
+first of three build weeks", from planWeek, planWeeks, weekOfRun, runWeeks and kind, and \
+never call planWeek a week of the block. When focusBuildRun is present, state its exact \
+position — for example, week 5 of an unbroken build run — and name the missing recovery \
+week behind any unacknowledged divergence. Treat an acknowledged divergence as deliberate and \
 do not re-raise it as a concern. Describe structural consistency, never claim \
 that periodisation alone caused a recovery change. This forward guidance is \
 explanatory only: never \
 directly propose, approve, move, skip, or change a workout, and never alter the \
 deterministic Green/Amber/Red verdict or safety floors. When trainingWeekSoFar \
 is absent, use the deterministic rollup for history and still never reconstruct \
-it from trainingSchedule. rollup.keySessions says how many of the period's key \
-sessions (VO2, threshold-type and long rides) his plan held and how many he completed, \
-and rollup.cautiousDays how many mornings were Amber or Red and which domains of the \
-graded verdict caused them. Report both plainly — they measure whether caution is \
-costing him training — and never name a domain rollup.cautiousDays does not list; a \
-recorded disruption that covers those mornings may be named as the likely reason \
-those domains were off.
+it from trainingSchedule. rollup.keySessions and rollup.cautiousDays together measure \
+whether caution is costing him training: report both plainly.
+
+{REVIEW_WEEK_RULE}
+
+{REVIEW_KEY_SESSIONS_RULE}
+
+{REVIEW_STRENGTH_RULE}
 
 {REVIEW_MORNINGS_RULE}
 
@@ -331,10 +417,15 @@ those domains were off.
 
 {KNOWN_DISRUPTION_RULE}
 
+{REVIEW_CAUSES_RULE}
+
+{REVIEW_EARLY_WARNING_RULE}
+
 {PROGRESS_SIGNAL_RULE}
 {TONIGHT_ADVICE_REVIEW_RULE}
 
 {REVIEW_SYMPTOM_HOLD_RULE}
+{REVIEW_SYMPTOM_FLOOR_RULE}
 
 {CROSS_SURFACE_AGREEMENT_RULE}"""
 
@@ -492,15 +583,6 @@ class VerdictRollup:
 
 
 @dataclass(frozen=True)
-class KeySessionRollup:
-    """Key sessions the plan held and he completed (Batch 296.6)."""
-
-    planned: int
-    completed: int
-    by_kind: dict[str, dict[str, int]]
-
-
-@dataclass(frozen=True)
 class CautiousDayRollup:
     """Amber and Red mornings, by what caused them (Batch 296.6)."""
 
@@ -546,6 +628,10 @@ class ReviewRollup:
     # Batch 296.6: filled by ``ReviewService`` from the plan and the morning reads.
     key_sessions: KeySessionRollup | None = None
     cautious_days: CautiousDayRollup | None = None
+    # Batch 413: the days themselves and the morning read he was given on each, for the
+    # weekly packet's ``weekByMorning``.
+    days: tuple[ReviewDay, ...] = ()
+    morning_reads: Mapping[date, Any] = field(default_factory=dict)
 
 
 # ---------------------------------------------------------------------------
@@ -817,48 +903,19 @@ def compute_review_rollup(
     )
 
 
-def key_session_rollup(workouts: Sequence[PlannedWorkout]) -> KeySessionRollup:
-    """Key sessions planned and completed, by kind (Batch 296.6)."""
-
-    by_kind: dict[str, dict[str, int]] = {}
-    for workout in workouts:
-        session = classify_planned_workout(workout)
-        if not session.is_key:
-            continue
-        kind = "vo2" if session.has_vo2 else "threshold" if session.is_hard else "long"
-        counts = by_kind.setdefault(kind, {"planned": 0, "completed": 0})
-        counts["planned"] += 1
-        if workout.status == WORKOUT_STATUS_COMPLETED:
-            counts["completed"] += 1
-    return KeySessionRollup(
-        planned=sum(counts["planned"] for counts in by_kind.values()),
-        completed=sum(counts["completed"] for counts in by_kind.values()),
-        by_kind=by_kind,
-    )
-
-
 def cautious_day_rollup(mornings: Iterable[Any]) -> CautiousDayRollup:
-    """Amber and Red mornings by the graded domains that caused them (Batch 296.6)."""
+    """Amber and Red mornings, by what was off on them (Batches 296.6 and 413)."""
 
-    by_cause: dict[str, int] = {}
-    cautious = held = 0
-    for row in mornings:
-        colour = (row.verdict or "").strip().lower()
-        if colour == "green" and str(row.held).lower() == "true":
-            held += 1
-        if colour not in {"amber", "red"}:
-            continue
-        cautious += 1
-        if row.engine != "graded":
-            by_cause["ladder"] = by_cause.get("ladder", 0) + 1
-            continue
-        if row.floor:
-            by_cause["floor"] = by_cause.get("floor", 0) + 1
-        for domain in row.domains if isinstance(row.domains, list) else []:
-            if isinstance(domain, dict) and domain.get("rating") in {"mild", "marked"}:
-                name = str(domain.get("domain"))
-                by_cause[name] = by_cause.get(name, 0) + 1
-    return CautiousDayRollup(cautious_days=cautious, held_days=held, by_cause=by_cause)
+    reads = list(mornings)
+    colours = [(row.verdict or "").strip().lower() for row in reads]
+    return CautiousDayRollup(
+        cautious_days=sum(colour in {"amber", "red"} for colour in colours),
+        held_days=sum(
+            colour == "green" and str(row.held).lower() == "true"
+            for colour, row in zip(colours, reads, strict=True)
+        ),
+        by_cause=causes_by_morning(reads),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -935,29 +992,6 @@ def build_review_user_prompt(context_packet: Mapping[str, Any]) -> str:
         "Rollup packet JSON:\n"
         f"{json.dumps(context_packet, ensure_ascii=True, sort_keys=True, default=str)}"
     )
-
-
-#: Batch 347: what REVIEW_PLAIN_WORDS_RULE and the renamed section keep from Mark, as
-#: patterns over a written review. Checked after generation and logged, never blocking:
-#: a review is paid for once and delivered to his thread, so a word slipping through is
-#: for Craig to see in the logs, not a reason to withhold the week.
-_REVIEW_WORDING_LEAKS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("concerns_heading", re.compile(r"^\s*(?:#+\s*)?\*{0,2}concerns\b", re.I | re.M)),
-    ("quartile_or_percentile", re.compile(r"\b(?:quartiles?|percentiles?)\b", re.I)),
-    ("standard_deviation", re.compile(r"\bstandard deviations?\b", re.I)),
-    ("sample_count", re.compile(r"\bn\s*=\s*\d|\bsamples?\b", re.I)),
-    # camelCase, as packet keys are written; mmHg is a unit, not a key.
-    ("field_name", re.compile(r"\b(?!mmHg\b)[a-z]{2,}(?:[A-Z][a-z0-9]+)+\b")),
-    ("colour", re.compile(r"\b(?:green|amber|red)\b(?!\s+flags?\b)", re.I)),
-    ("internal_call_term", re.compile(r"\b(?:deterministic|verdicts?)\b", re.I)),
-    ("utc", re.compile(r"\bUTC\b")),
-)
-
-
-def review_wording_leaks(output_markdown: str) -> tuple[str, ...]:
-    """Which of the words a review must not show Mark appear in ``output_markdown``."""
-
-    return tuple(name for name, pattern in _REVIEW_WORDING_LEAKS if pattern.search(output_markdown))
 
 
 def review_bottom_line(output_markdown: str) -> str:
@@ -1058,6 +1092,16 @@ class ReviewService:
             )
             if period == PERIOD_WEEKLY
             else None
+        )
+        # Batch 413: the plan's own key sessions as they stand on the day the review speaks
+        # from, with how long he rode for each.
+        rollup = replace(
+            rollup,
+            key_sessions=key_session_rollup(
+                await self._planned_sessions(player.id, period_start, period_end),
+                as_of=min(period_end, end_anchor),
+                training_week=training_week,
+            ),
         )
 
         packet = _build_packet(
@@ -1163,12 +1207,19 @@ class ReviewService:
                 user_prompt=user_prompt,
             )
         # Batch 369.2: one repair call if a statistics word slipped in (the production
-        # client only, unless a test passes its own).
+        # client only, unless a test passes its own). Batch 413: a weekly review is read back
+        # against its packet, and the same one call is asked to mend what it got wrong.
         repair = repair_call or (anthropic_repair_call if client is None else None)
         output_markdown = generation.output_markdown
         raw_response = dict(generation.raw_response)
         if repair is not None:
-            output_markdown, repaired = await repair_statistics_words(output_markdown, call=repair)
+            output_markdown, repaired = await (
+                repair_review(
+                    preview.packet, output_markdown, call=repair, prompt_text=SYSTEM_PROMPT
+                )
+                if period == PERIOD_WEEKLY
+                else repair_statistics_words(output_markdown, call=repair)
+            )
             if repaired["attempted"]:
                 raw_response["plainWordsRepair"] = repaired
         # Decision #541: last, so a name the repair put in is put right too.
@@ -1187,6 +1238,21 @@ class ReviewService:
                 prompt_version=PROMPT_VERSION,
                 leaks=list(leaks),
             )
+        if period == PERIOD_WEEKLY:
+            # What is left goes to Craig and is stored with the review; it is never held back.
+            check, misses = read_back(preview.packet, output_markdown, prompt_text=SYSTEM_PROMPT)
+            raw_response[REVIEW_CHECK_KEY] = check
+            if misses:
+                admin_alert(
+                    log,
+                    "weekly_review_check_missed",
+                    kind=KIND_BRIEF_CHECK,
+                    artifact="weekly_review",
+                    user_id=str(player.id),
+                    subject_date=preview.period_start.isoformat(),
+                    prompt_version=PROMPT_VERSION,
+                    misses=list(misses),
+                )
         analysis = Analysis(
             user_id=player.id,
             activity_id=None,
@@ -1347,10 +1413,9 @@ class ReviewService:
         return replace(
             rollup,
             cross_surface_agreement=evaluate_agreement([bedroom] if bedroom else []),
-            key_sessions=key_session_rollup(
-                await self._planned_sessions(player.id, period_start, period_end)
-            ),
             cautious_days=cautious_day_rollup(mornings.values()),
+            days=tuple(days),
+            morning_reads=mornings,
         )
 
     async def _progress_signal(self, user_id: uuid.UUID, as_of: date) -> dict[str, Any]:
@@ -1452,8 +1517,8 @@ class ReviewService:
         """Each night in the period a morning advised something for (Batch 320).
 
         The advice is the latest stored morning's for its day; the answer is the next
-        morning's check-in; the change is the next morning's sleep score and overnight HRV
-        against the morning that gave the advice.
+        morning's check-in; the readings are that next morning's sleep score and overnight
+        HRV (Batch 413: the readings themselves, not their change).
         """
 
         advice = Analysis.context_packet["tonightAdvice"]
@@ -1503,24 +1568,16 @@ class ReviewService:
         sleeps = {row.calendar_date: row for row in await self._sleeps(user_id, days[0], days[-1])}
         metrics = index_morning_by_date(await self._daily_metrics(user_id, days[0], days[-1]))
 
-        def _change(first: Any, second: Any) -> float | None:
-            if first is None or second is None:
-                return None
-            return float(second) - float(first)
+        def _next(rows: Mapping[date, Any], day: date, name: str) -> float | None:
+            return _as_float(getattr(rows.get(day + timedelta(days=1)), name, None))
 
         return [
             AdviceNight(
                 given_on=day,
                 key=key,
                 answer=answers.get(day),
-                sleep_score_change=_change(
-                    getattr(sleeps.get(day), "score", None),
-                    getattr(sleeps.get(day + timedelta(days=1)), "score", None),
-                ),
-                hrv_change_ms=_change(
-                    getattr(metrics.get(day), "hrv_last_night_avg_ms", None),
-                    getattr(metrics.get(day + timedelta(days=1)), "hrv_last_night_avg_ms", None),
-                ),
+                next_sleep_score=_next(sleeps, day, "score"),
+                next_hrv_ms=_next(metrics, day, "hrv_last_night_avg_ms"),
             )
             for day, key in sorted(given.items())
         ]
@@ -1824,7 +1881,11 @@ class ReviewService:
         if section and isinstance(section.content, dict):
             rules = section.content.get("rules")
             if isinstance(rules, list):
-                return [rule for rule in rules if isinstance(rule, dict)]
+                return [
+                    rule
+                    for rule in rules
+                    if isinstance(rule, dict) and rule.get("id") not in _GUARDRAILS_NOT_SENT
+                ]
         return []
 
     async def _profile_age_sex(self, user_id: uuid.UUID) -> tuple[int | None, str | None]:
@@ -1847,6 +1908,11 @@ class ReviewService:
 # Packet serialization
 # ---------------------------------------------------------------------------
 
+
+#: Batch 413: this rule is about a column of an old spreadsheet, which no review reads. Sent
+#: with every packet, it was told back to Mark ("ignoring the broken duration figure") and
+#: could only put him off the sleep durations Garmin records.
+_GUARDRAILS_NOT_SENT: Final = frozenset({"ignore_excel_duration"})
 
 #: Batch 407.8: what a symptom leaves holding on a morning with no floor of its own. A
 #: very high blood pressure is that morning's reading alone, so the week does not wait on it.
@@ -1916,6 +1982,17 @@ def _build_packet(
     week_ahead: Mapping[str, Any] | None = None,
     recorded_disruptions: RecordedDisruptions | None = None,
 ) -> dict[str, Any]:
+    weekly = rollup.period == PERIOD_WEEKLY
+    bands = baseline_band_packet(
+        baselines,
+        keys={
+            "readiness_score",
+            "hrv_7_day_avg_ms",
+            "resting_heart_rate_bpm",
+            "age_adjusted_sleep_score",
+            "sleep_score",
+        },
+    )
     return {
         "packetType": "deep_review",
         "packetVersion": PACKET_VERSION,
@@ -1929,20 +2006,15 @@ def _build_packet(
             "displayName": player.display_name,
             "timezone": player.timezone,
         },
-        "rollup": rollup_packet(rollup),
+        "rollup": _model_rollup(rollup),
+        # Batch 413: the week itself, morning by morning, with each measure across them.
+        "weekByMorning": (
+            week_by_morning(rollup.days, rollup.morning_reads, bands) if weekly else None
+        ),
         # Batch 272: every figure checked against its other derivation, and which
         # ones failed. The prompt treats a failed figure as unreliable.
         "crossSurfaceAgreement": rollup.cross_surface_agreement,
-        "personalBaselines": baseline_band_packet(
-            baselines,
-            keys={
-                "readiness_score",
-                "hrv_7_day_avg_ms",
-                "resting_heart_rate_bpm",
-                "age_adjusted_sleep_score",
-                "sleep_score",
-            },
-        ),
+        "personalBaselines": bands,
         "trainingSchedule": dict(training_schedule or {}),
         "trainingWeekSoFar": (
             dict(training_week_so_far) if training_week_so_far is not None else None
@@ -1953,17 +2025,17 @@ def _build_packet(
         "recordedDisruptions": (
             recorded_disruptions.to_packet() if recorded_disruptions is not None else None
         ),
-        "strengthBrief": _strength_packet(strength),
+        "strengthBrief": (
+            strength_packet(strength, training_week=training_week_so_far, week_ahead=week_ahead)
+            if weekly
+            else strength_packet(strength)
+        ),
         "insights": {
             # Batch 319: no FTP is proposed here any more. Watts per heartbeat across every
             # ride moved with the session mix (295 W on 29 Jun, 272 W on 31 Aug); his
             # fitness is read from fixed-power rides only (progressSignal), and his FTP is
             # set by the ramp test.
-            "earlyWarning": {
-                "status": early_warning.status,
-                "fired": early_warning.fired,
-                "degradingMetrics": early_warning.degrading_metrics,
-            },
+            "earlyWarning": early_warning_packet(early_warning),
         },
         "dataQualityGuardrails": guardrails,
         "prompt": {
@@ -1983,14 +2055,36 @@ def _build_packet(
                 "surface_long_build_run_position_and_missing_recovery_reason",
                 "never_reference_left_right_power_balance",
                 "exclude_wrist_hr_strength_from_recovery",
-                "ignore_broken_sleep_duration_column",
-                "flag_low_sample_counts",
+                "say_how_the_week_moved_from_its_own_mornings",
+                "explain_a_cautious_morning_by_what_was_off",
+                "say_when_a_figure_rests_on_few_mornings",
             ],
         },
     }
 
 
+def _model_rollup(rollup: ReviewRollup) -> dict[str, Any]:
+    """The rollup as the review is sent it.
+
+    The Reviews screen shows how the two halves of the period compared. A weekly review is
+    not sent that comparison (Batch 413): three mornings against four was told to Mark as a
+    slide through the week, and ``weekByMorning`` has the mornings themselves.
+    """
+
+    packet = rollup_packet(rollup)
+    if rollup.period != PERIOD_WEEKLY:
+        return packet
+    for name in ("sleep", "recovery"):
+        packet[name] = {
+            key: value
+            for key, value in packet[name].items()
+            if key not in {"trend", "trendEvidence"}
+        }
+    return packet
+
+
 def rollup_packet(rollup: ReviewRollup) -> dict[str, Any]:
+    weekly = rollup.period == PERIOD_WEEKLY
     return {
         "coverage": {
             "expectedDays": rollup.day_count,
@@ -2059,15 +2153,7 @@ def rollup_packet(rollup: ReviewRollup) -> dict[str, Any]:
         },
         # Batch 296.6: whether caution is costing him training.
         "keySessions": (
-            {
-                "planned": rollup.key_sessions.planned,
-                "completed": rollup.key_sessions.completed,
-                "byKind": rollup.key_sessions.by_kind,
-                "meaning": (
-                    "Key sessions are VO2, threshold-type and long rides in his plan this "
-                    "period; completed means an executed activity completed the session."
-                ),
-            }
+            key_session_packet(rollup.key_sessions, each=weekly)
             if rollup.key_sessions is not None
             else None
         ),
@@ -2077,10 +2163,10 @@ def rollup_packet(rollup: ReviewRollup) -> dict[str, Any]:
                 "heldDays": rollup.cautious_days.held_days,
                 "byCause": rollup.cautious_days.by_cause,
                 "meaning": (
-                    "Mornings that were Amber or Red, counted once per domain of the "
-                    "graded verdict that was off; floor is a reported symptom or an "
-                    "off-the-bike signal; ladder counts mornings decided before the "
-                    "graded verdict. heldDays were Green with the targets held."
+                    "total is the mornings that were some fatigue or still recovering. "
+                    "byCause is on how many of them each thing was off, so one morning can "
+                    "count under two. heldDays were recovered mornings with the day's "
+                    "targets held."
                 ),
             }
             if rollup.cautious_days is not None
@@ -2111,31 +2197,6 @@ def rollup_packet(rollup: ReviewRollup) -> dict[str, Any]:
                 ),
             },
         },
-    }
-
-
-def _strength_packet(strength: StrengthBriefResult) -> dict[str, Any]:
-    source_state = (
-        "tracked_strength_activity_present"
-        if strength.window_12w.session_count > 0
-        else "no_tracked_strength_activity"
-    )
-    return {
-        "trend": strength.trend,
-        "trendReason": strength.trend_reason,
-        "sessions4w": strength.window_4w.session_count,
-        # Batch 368.3: loaded sessions and bodyweight circuits, counted apart.
-        "loadedSessions4w": strength.window_4w.loaded_sessions,
-        "circuitSessions4w": strength.window_4w.circuit_sessions,
-        "sessionsPerWeek4w": strength.window_4w.sessions_per_week,
-        "sessions12w": strength.window_12w.session_count,
-        "sourceState": source_state,
-        "zeroInterpretation": (
-            "No tracked strength activities were found in the 12-week lookback; do not "
-            "describe this as strength training stopped."
-            if source_state == "no_tracked_strength_activity"
-            else None
-        ),
     }
 
 

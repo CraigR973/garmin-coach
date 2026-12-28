@@ -2,7 +2,7 @@
 
 320.2 one thing for tonight from the domain that made the morning cautious, with how
 strong its evidence is; 320.3 a one-tap "did it" at the next check-in, and the weekly
-review's next-morning change labelled weak evidence; HS332-02 the REM experiment calls no
+review's next mornings labelled weak evidence; HS332-02 the REM experiment calls no
 direction when its two arms sit in different weeks of the year. Each failed on the base
 branch first.
 """
@@ -93,27 +93,31 @@ def _night(day: int, answer: str | None, sleep: float, hrv: float) -> AdviceNigh
         given_on=date(2026, 10, day),
         key=ADVICE_SLEEP,
         answer=answer,
-        sleep_score_change=sleep,
-        hrv_change_ms=hrv,
+        next_sleep_score=sleep,
+        next_hrv_ms=hrv,
     )
 
 
 def test_the_review_compares_only_with_two_nights_each_way_and_always_says_weak() -> None:
-    few = review_summary([_night(19, FOLLOWED, 4, 2), _night(20, NOT_FOLLOWED, -2, -1)])
-    assert (few["comparable"], few["difference"], few["evidence"]) == (False, None, "weak")
+    few = review_summary([_night(19, FOLLOWED, 84, 52), _night(20, NOT_FOLLOWED, 78, 49)])
+    assert (few["comparable"], few["nextMornings"], few["evidence"]) == (False, None, "weak")
     enough = review_summary(
         [
-            _night(19, FOLLOWED, 4, 2),
-            _night(20, FOLLOWED, 6, 0),
-            _night(21, NOT_FOLLOWED, -2, -1),
-            _night(22, NOT_FOLLOWED, 0, -3),
-            _night(23, None, 9, 9),  # unanswered: never counted either way
+            _night(19, FOLLOWED, 84, 52),
+            _night(20, FOLLOWED, 87, 49),
+            _night(21, NOT_FOLLOWED, 78, 50),
+            _night(22, NOT_FOLLOWED, 80, 47),
+            _night(23, None, 99, 70),  # unanswered: never counted either way
         ]
     )
     assert enough["comparable"] is True
-    # Batch 367.4 (ST363-08d): only the difference between the two sides.
-    assert enough["difference"] == {"sleepScore": 6.0, "hrvMs": 3.0}
-    assert "followed" not in enough and "notFollowed" not in enough
+    # Batch 413: each side's next mornings as they were, with its nights; never a change, nor
+    # the difference between two changes, which the review read as one between the mornings.
+    assert enough["nextMornings"] == {
+        "didIt": {"nights": 2, "averageSleepScore": 85.5, "averageHrvMs": 50.5},
+        "didNot": {"nights": 2, "averageSleepScore": 79.0, "averageHrvMs": 48.5},
+    }
+    assert "difference" not in enough
     assert (enough["nightsAdvised"], enough["nightsAnswered"]) == (5, 4)
     assert "never as proof" in enough["meaning"]
 
@@ -121,7 +125,9 @@ def test_the_review_compares_only_with_two_nights_each_way_and_always_says_weak(
 def test_the_review_is_told_it_is_weak_evidence_and_the_version_moved() -> None:
     assert "weak evidence" in reviews.TONIGHT_ADVICE_REVIEW_RULE
     assert reviews.TONIGHT_ADVICE_REVIEW_RULE in reviews.SYSTEM_PROMPT
-    assert reviews.PROMPT_VERSION == "reviews-v17-2026-12-16"
+    rule = " ".join(reviews.TONIGHT_ADVICE_REVIEW_RULE.split())
+    assert "never a difference worked out from them" in rule
+    assert reviews.PROMPT_VERSION == "reviews-v18-2026-12-28"
 
 
 # -- HS332-02: the season is not the lever ----------------------------------------------------
@@ -226,5 +232,4 @@ async def test_on_postgres_last_nights_advice_is_asked_and_the_week_reports_it(
             (first, ADVICE_SLEEP, FOLLOWED)
         ]
         # The seeded days score 82 every night; HRV runs 46, 47, 48.
-        assert nights[0].sleep_score_change == 0
-        assert nights[0].hrv_change_ms is not None
+        assert (nights[0].next_sleep_score, nights[0].next_hrv_ms) == (82, 47)
