@@ -75,8 +75,8 @@ class Settings(BaseSettings):
     dreo_token: str = ""
     dreo_region: str = ""
     dreo_device_sn: str = ""
-    weather_latitude: float = 55.6045
-    weather_longitude: float = -4.5249
+    weather_latitude: float = 55.61
+    weather_longitude: float = -4.5
     weather_timezone: str = "Europe/London"
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-sonnet-5"
@@ -234,7 +234,7 @@ class Settings(BaseSettings):
     piper_voice_model_path: str = "/app/voices/en_GB-northern_english_male-medium.onnx"
     piper_voice_config_path: str = "/app/voices/en_GB-northern_english_male-medium.onnx.json"
     intervals_api_key: str = ""
-    intervals_athlete_id: str = "i618709"
+    intervals_athlete_id: str = ""
     intervals_base_url: str = "https://intervals.icu/api/v1"
 
     # Web Push

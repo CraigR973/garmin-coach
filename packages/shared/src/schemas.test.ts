@@ -182,10 +182,10 @@ describe('v1 shared schemas', () => {
       displayName: 'Mark',
       role: 'admin',
       timezone: 'Europe/London',
-      garminUserProfilePk: 9048542,
-      hiveHomeId: 'aa1fbb37-6b65-4622-b609-5d75534fafd3',
-      latitude: 55.6045,
-      longitude: -4.5249,
+      garminUserProfilePk: 900001001,
+      hiveHomeId: 'fixture-home',
+      latitude: 55.61,
+      longitude: -4.5,
     });
 
     expect(parsed.role).toBe('admin');
@@ -653,8 +653,8 @@ describe('v1 shared schemas', () => {
       userId,
       calendarDate: '2026-06-18',
       source: 'open_meteo',
-      latitude: 55.6045,
-      longitude: -4.5249,
+      latitude: 55.61,
+      longitude: -4.5,
       tempHighC: 17.8,
       tempLowC: 8.9,
       overnightLowC: 8.4,

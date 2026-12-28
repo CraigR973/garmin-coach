@@ -715,8 +715,8 @@ async def test_production_stores_the_graded_colour_and_the_replay_reproduces_it(
             display_name="Graded Colour",
             role=UserRole.admin,
             timezone="Europe/London",
-            latitude=55.6045,
-            longitude=-4.5249,
+            latitude=55.61,
+            longitude=-4.5,
             is_active=True,
         )
         session.add(player)

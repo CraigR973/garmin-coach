@@ -52,12 +52,13 @@ device tokens provisioned by single-use activation links.
 ## Data sources (all validated 18–19 Jun 26)
 - **Garmin** `garminconnect` — email+pw, garth token cache persists ~1yr (no re-MFA).
 - **Hive** `pyhiveapi` (sync) — account uses AWS Cognito **SMS_MFA**, so headless operation resumes from a cached Cognito **refresh token** (`HIVE_TOKENSTORE_B64`, seeded once via `scripts/bootstrap_hive_tokenstore.py`), *not* a password login (DECISIONS #59; since #434 the app never attempts one, and the blob records its Cognito client); live indoor temp from `API(token).getAll()`.
-- **Weather** Open-Meteo (keyless), Kilmarnock lat 55.6045 / long -4.5249.
+- **Weather** Open-Meteo (keyless), Kilmarnock lat 55.61 / long -4.5.
 
 ## Conventions
 - `/api/v1/` prefix · `{data, meta, errors}` envelope · snake_case DB / camelCase JSON · UTC `*_utc` columns · IANA timezone per user.
 - Branches `feat/`/`fix/`/`chore/`; Conventional Commits; small, well-described commits (`git log` is a handoff).
 - Tests ship with every change.
+- **This repo is public.** Nothing of Mark's goes in it, in code, tests, docs, commits or PRs: no sentence or figure of his, no session date, no account number, no place finer than the town. Tests and examples use invented ones (Decision #543; `tests/test_batch_338_nobodys_data.py` checks what a test can). Real samples stay in `~/garmin-spike`.
 
 ## Commands (once the api venv + web deps exist)
 - Backend test: `PYTHONPATH=apps/api apps/api/.venv/bin/python -m pytest -c apps/api/pyproject.toml` (the explicit config keeps `asyncio_mode=auto` when invoked from the repo root).

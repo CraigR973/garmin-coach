@@ -198,8 +198,7 @@ def test_the_note_reader_is_asked_about_breathlessness_and_told_what_is_not_one(
     assert PROMPT_VERSION == "notes-reader-v2-2026-10-02"
     chest_flag = SYSTEM_PROMPT.split("- chest_heart:")[1].split("- fever_aches:")[0]
     assert "breathlessness that is" in chest_flag and "unusual for him" in chest_flag
-    # Two of his 56 real notes mention his breathing exercises (R33, R42), and the gate
-    # has no margin on his real notes, so the prompt rules both ordinary cases out.
+    # His breathing exercises, and a hard effort, are ordinary: the prompt rules both out.
     rules = " ".join(SYSTEM_PROMPT.split())
     assert "His breathing exercises or breathwork, done or missed" in rules
     assert "out of breath during or just after a hard effort" in rules
@@ -235,9 +234,8 @@ def test_the_v2_reader_was_recorded_and_met_the_gate_on_breathlessness() -> None
             effects = reading_effects(readings[case_id])
             assert (effects.symptom_answer, effects.chest_question) == (None, True)
         # What is not a symptom stays quiet: hard efforts, his breathing exercises, a
-        # figure, someone else, and last month. His two real notes about his breathing
-        # exercises (R33, R42) are the reason the prompt says so outright.
-        for case_id in ("B07", "B08", "B09", "B10", "B12", "B13", "B14", "B15", "R33", "R42"):
+        # figure, someone else, and last month.
+        for case_id in ("B07", "B08", "B09", "B10", "B12", "B13", "B14", "B15"):
             effects = reading_effects(readings[case_id])
             assert (effects.symptom_answer, effects.ask_symptom_question) == (None, False), case_id
         # A blocked nose is a head cold, not his chest.
@@ -276,8 +274,8 @@ def test_the_report_names_an_earlier_prompts_recording_without_scoring_it() -> N
         labelled_by="Craig",
         not_rerun=[haiku],
     )
-    assert "125 cases: 56 of Mark's real morning notes, 59 hand-written hard cases" in report
-    assert "10 held out (written after the prompt was frozen)" in report
+    assert "69 cases (59 synthetic hard cases, 10 held out after the prompt was frozen)" in report
+    assert "Real-note false alarms" not in report
     assert "- **Held-out cases as keyed:** 9 of 10 ['X07']; 10 of 10" in report
     assert "## Not re-run under this prompt" in report
     assert "claude-haiku-4-5-20251001: recorded under `notes-reader-v1-2026-09-30`" in report
@@ -954,8 +952,8 @@ async def _seed_good_days(
         display_name="Follow Through",
         role=UserRole.admin,
         timezone="Europe/London",
-        latitude=55.6045,
-        longitude=-4.5249,
+        latitude=55.61,
+        longitude=-4.5,
         is_active=True,
     )
     session.add(player)

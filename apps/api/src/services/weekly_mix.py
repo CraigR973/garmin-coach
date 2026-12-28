@@ -147,9 +147,8 @@ class MixBucketStatus:
     """Per-bucket accounting for one week.
 
     ``basis`` is Batch 217: one readable sentence saying how ``target`` and
-    ``done`` were reached. On 2026-08-15 Mark challenged this exact figure —
-    *"Not sure where you're getting this from 'VO2 has 1 of a 2-session target
-    done' - There is only ever 1 vo2 session in my weekly mix"* — and the coach
+    ``done`` were reached. Mark once asked where a target of two VO2 sessions came
+    from, when his week only ever holds one, and the coach
     could only say the app had recorded a 2 and that the 2 looked wrong. It
     could not say that ``target`` is a count of his own week's sessions rather
     than a standing quota, which is the whole of what he was asking.

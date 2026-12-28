@@ -174,7 +174,7 @@ ingestion source.
 Required Railway variables:
 
 - `INTERVALS_API_KEY`
-- `INTERVALS_ATHLETE_ID=i618709`
+- `INTERVALS_ATHLETE_ID` (no default since Batch 338: unset, the rail is off)
 - `INTERVALS_BASE_URL=https://intervals.icu/api/v1`
 
 Operational notes:

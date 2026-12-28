@@ -24,7 +24,6 @@ from sqlalchemy.ext.asyncio import AsyncConnection, async_sessionmaker
 from src.garmin_history_backfill import run_backfill
 from src.models.coaching import DAILY_METRIC_PHASE_MORNING, Activity, DailyMetric, Sleep
 from src.models.profile import Profile, UserRole
-from src.seeds import MARK_GARMIN_USER_PROFILE_PK
 from src.services.garmin_identity import (
     GarminAccountUnbound,
     GarminIdentityMismatch,
@@ -41,9 +40,10 @@ from src.services.garmin_sync import (
 )
 from src.services.job_runs import JobStatus
 from src.services.morning_pipeline import sync_garmin_daily
+from tests.garmin_fixture_ids import GARMIN_TEST_PROFILE_PK
 
 FIXTURES = Path(__file__).parent / "fixtures" / "garmin"
-MARK = MARK_GARMIN_USER_PROFILE_PK
+MARK = GARMIN_TEST_PROFILE_PK
 SOMEONE_ELSE = 1234567
 DAY = date(2026, 6, 18)
 

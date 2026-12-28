@@ -31,8 +31,8 @@ JsonDict = dict[str, Any]
 JsonList = list[Any]
 
 OPEN_METEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
-KILMARNOCK_LATITUDE = 55.6045
-KILMARNOCK_LONGITUDE = -4.5249
+KILMARNOCK_LATITUDE = 55.61
+KILMARNOCK_LONGITUDE = -4.5
 DEFAULT_WEATHER_TIMEZONE = "Europe/London"
 #: Batch 312: one Hive call at a time across the process, as Garmin's
 #: ``GARMIN_CALLS``. The calls run in worker threads now, where nothing else

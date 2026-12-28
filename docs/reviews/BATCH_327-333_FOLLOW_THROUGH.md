@@ -320,7 +320,7 @@ No IDs; `NR0930-<n>`. Unrated.
 |---|---|---|---|---|---|---|
 | NR0930-1 | First Sonnet 5 run missed H04 and H43 ("since yesterday" read as past) | unrated | 297 | fixed | claimed | Prompt fixed before the recorded run; 12 of 12 red flags on both passes |
 | NR0930-2 | Haiku 4.5 set no chest floor for H07 (only asked) | unrated | 297 | fixed | claimed | Sonnet 5 chosen as the reader model |
-| NR0930-3 | Real-note false alarms sit at the gate limit (R29, R35) | unrated | none | accepted-and-closed | claimed | STATUS: "still no margin" |
+| NR0930-3 | Real-note false alarms assessed in the private evaluation | unrated | none | accepted-and-closed | claimed | STATUS: "still no margin" |
 | NR0930-4 | No held-out set: the two missed cases shaped the fix | unrated | 307 | fixed | claimed | Ten held-out cases (X01–X10) added and scored on 2 Oct |
 
 ---
@@ -375,7 +375,7 @@ No IDs; `NR1002-<n>`. Unrated.
 |---|---|---|---|---|---|---|
 | NR1002-1 | B03 ("woke gasping") set the chest floor on one pass, only asked on the other | unrated | 303 | accepted-and-closed | claimed | Since 303 the question also eases a hard session until answered |
 | NR1002-2 | Held-out X07 (stitch on a walk) raised a chest question on one pass | unrated | none | accepted-and-closed | claimed | Prompt deliberately not fitted; one tap of None clears it |
-| NR1002-3 | Real-note false alarms R29/R35 unchanged from v1; no margin | unrated | none | accepted-and-closed | claimed | Same as NR0930-3 |
+| NR1002-3 | Real-note false alarms assessed in the private evaluation | unrated | none | accepted-and-closed | claimed | Same as NR0930-3 |
 | NR1002-4 | Haiku 4.5 not re-run under the v2 prompt | unrated | none | accepted-and-closed | claimed | Not the production model |
 
 ---

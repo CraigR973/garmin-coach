@@ -369,16 +369,17 @@ def test_every_recorded_response_still_fits_the_schema() -> None:
                 assert case_id
 
 
-def test_the_eval_cases_are_the_ones_craig_labelled() -> None:
+def test_the_public_eval_and_recordings_only_use_synthetic_cases() -> None:
     cases = load_cases(EVAL_CASES)
-    # 100 at Batch 297; Batch 303 added B01-B15 and the held-out X01-X10 (Craig, 2 Oct).
-    assert len(cases) == 125
-    assert sum(case.source == "real" for case in cases) == 56
+    assert len(cases) == 69
+    assert {case.source for case in cases} == {"hard", "held_out"}
     by_id = {case.id: case for case in cases}
     # Craig, 30 Sep: Home asks after hay fever too.
     assert by_id["H42"].labels["head_cold"]["state"] == "unclear"
-    # Batch 212's bedroom notes are keyed as nothing.
-    assert by_id["R22"].labels == {} and by_id["R23"].labels == {}
+    assert set(_production_recording()["cases"]) == set(by_id)
+    for path in RECORDED.glob("*.json"):
+        recording = json.loads(path.read_text(encoding="utf-8"))
+        assert set(recording["cases"]) <= set(by_id)
 
 
 # -- on Postgres: one reading per version, reused, retried, and harmless when it fails ----
@@ -406,8 +407,8 @@ async def _seed(session: Any, notes: str) -> tuple[Profile, ManualEntry]:
         display_name="Notes Reader",
         role=UserRole.admin,
         timezone="Europe/London",
-        latitude=55.6045,
-        longitude=-4.5249,
+        latitude=55.61,
+        longitude=-4.5,
         is_active=True,
     )
     session.add(player)

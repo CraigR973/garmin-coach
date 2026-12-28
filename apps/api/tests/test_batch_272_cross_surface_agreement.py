@@ -541,8 +541,8 @@ async def test_the_morning_packet_carries_the_check(db_conn: AsyncConnection) ->
             display_name="Agreement Morning",
             role=UserRole.admin,
             timezone=LONDON,
-            latitude=55.6045,
-            longitude=-4.5249,
+            latitude=55.61,
+            longitude=-4.5,
             is_active=True,
         )
         session.add(player)

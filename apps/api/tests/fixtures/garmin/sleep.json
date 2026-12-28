@@ -1,31 +1,31 @@
 {
-  "avgOvernightHrv": 55.0,
-  "bodyBatteryChange": 66,
   "dailySleepDTO": {
     "calendarDate": "2026-06-18",
-    "sleepStartTimestampGMT": 1781737464000,
-    "sleepEndTimestampGMT": 1781761704000,
-    "deepSleepSeconds": 3720,
-    "lightSleepSeconds": 15960,
-    "remSleepSeconds": 3780,
-    "awakeSleepSeconds": 780,
+    "sleepStartTimestampGMT": 1781736600000,
+    "sleepEndTimestampGMT": 1781759700000,
+    "deepSleepSeconds": 3900,
+    "lightSleepSeconds": 13800,
+    "remSleepSeconds": 4800,
+    "awakeSleepSeconds": 600,
     "unmeasurableSleepSeconds": 0,
-    "averageSpO2Value": 96.0,
-    "lowestSpO2Value": 86,
-    "averageRespirationValue": 11.0,
-    "avgSleepStress": 11.0,
+    "averageSpO2Value": 96.5,
+    "lowestSpO2Value": 90,
+    "averageRespirationValue": 14.25,
+    "avgSleepStress": 15.5,
     "sleepScores": {
       "overall": {
-        "value": 79,
+        "value": 71,
         "qualifierKey": "FAIR"
       },
       "remPercentage": {
-        "value": 16,
-        "qualifierKey": "FAIR"
+        "value": 21,
+        "qualifierKey": "GOOD"
       }
     }
   },
+  "avgOvernightHrv": 51.6,
+  "bodyBatteryChange": 46,
   "hrvStatus": "BALANCED",
-  "restingHeartRate": 45,
-  "restlessMomentsCount": 45
+  "restingHeartRate": 53,
+  "restlessMomentsCount": 19
 }

@@ -55,8 +55,8 @@ async def _packet(
             display_name=f"Tomorrow Test {user_id.hex[:8]}",
             role=UserRole.admin,
             timezone="Europe/London",
-            latitude=55.6045,
-            longitude=-4.5249,
+            latitude=55.61,
+            longitude=-4.5,
             is_active=True,
         )
         session.add(player)

@@ -5,12 +5,10 @@ date and workout *category* alone, and flipped the row to ``completed`` without
 ever testing whether the two described the same session. Mark surfaced both halves
 of that on 22 September 2026:
 
-* **the bike** — a Zone-2 ride at 63% FTP with a maximum heart rate of 125 flipped
-  ``VO₂ (5 × 2:30 @ 119%)`` to completed;
+* **the bike** — an easy Zone-2 ride flipped a VO₂ session to completed;
 * **the strength session** — a ``Daily Bodyweight Workout`` flipped
-  ``Dumbbells (full-body)`` to completed, which he flagged himself at 10:16:
-  *"Note this wasn't dumbbell workout (which I will switch to later in week,
-  possibly tomorrow) but daily Bodyweight workout"*.
+  ``Dumbbells (full-body)`` to completed, which he pointed out himself: it was the daily
+  circuit, and the dumbbells were still to come.
 
 **The two cases need different evidence and one rule does not cover both**
 (Decision #343). Both are deliberately one-sided: the cost of a false positive is

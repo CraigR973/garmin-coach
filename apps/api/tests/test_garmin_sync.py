@@ -17,7 +17,6 @@ from src.models.coaching import (
 )
 from src.models.coaching import Activity, ActivityTimeSeries, DailyMetric, Sleep
 from src.models.profile import Profile, UserRole
-from src.seeds import MARK_GARMIN_USER_PROFILE_PK
 from src.services.garmin_sync import (
     GarminActivityPayloads,
     GarminConnectClient,
@@ -32,6 +31,7 @@ from src.services.garmin_sync import (
     parse_metric_descriptor_keys,
     parse_sleep_fields,
 )
+from tests.garmin_fixture_ids import GARMIN_TEST_ACTIVITY_ID, GARMIN_TEST_PROFILE_PK
 
 FIXTURES = Path(__file__).parent / "fixtures" / "garmin"
 
@@ -57,48 +57,48 @@ def daily_payloads() -> GarminDailyPayloads:
 def test_parse_daily_metric_fields_from_representative_garmin_fixtures() -> None:
     fields = parse_daily_metric_fields(date(2026, 6, 18), daily_payloads())
 
-    assert fields["readiness_score"] == 12
+    assert fields["readiness_score"] == 43
     assert fields["readiness_level"] == "POOR"
-    assert fields["readiness_sleep_score"] == 79
-    assert fields["recovery_time_min"] == 4317
-    assert fields["acute_load"] == 1074
+    assert fields["readiness_sleep_score"] == 71
+    assert fields["recovery_time_min"] == 690
+    assert fields["acute_load"] == 342.5
     assert fields["training_status"] == "PRODUCTIVE_9"
-    assert fields["hrv_last_night_avg_ms"] == 55
-    assert fields["hrv_weekly_avg_ms"] == 49
+    assert fields["hrv_last_night_avg_ms"] == 51
+    assert fields["hrv_weekly_avg_ms"] == 54
     assert fields["hrv_status"] == "BALANCED"
     assert fields["hrv_baseline_low_ms"] == 43
-    assert fields["hrv_baseline_high_ms"] == 56
-    assert fields["resting_heart_rate_bpm"] == 45
-    assert fields["stress_avg"] == 28
-    assert fields["body_battery_charged"] == 66
-    assert fields["body_battery_drained"] == 67
-    assert fields["body_battery_end"] == 26
-    assert fields["weight_kg"] == pytest.approx(75.349)
-    assert fields["vo2max"] == pytest.approx(53.6)
-    assert fields["raw_payload"]["training_readiness"]["recoveryTime"] == 4317
+    assert fields["hrv_baseline_high_ms"] == 61
+    assert fields["resting_heart_rate_bpm"] == 56
+    assert fields["stress_avg"] == 21
+    assert fields["body_battery_charged"] == 51
+    assert fields["body_battery_drained"] == 17
+    assert fields["body_battery_end"] == 69
+    assert fields["weight_kg"] == pytest.approx(73.5)
+    assert fields["vo2max"] == pytest.approx(47.25)
+    assert fields["raw_payload"]["training_readiness"]["recoveryTime"] == 690
 
 
 def test_parse_sleep_fields_from_representative_garmin_fixture() -> None:
     fields = parse_sleep_fields(load_fixture("sleep.json"))
 
     assert fields["calendar_date"] == date(2026, 6, 18)
-    assert fields["sleep_start_utc"] == datetime(2026, 6, 17, 23, 4, 24)
-    assert fields["sleep_end_utc"] == datetime(2026, 6, 18, 5, 48, 24)
-    assert fields["score"] == 79
+    assert fields["sleep_start_utc"] == datetime(2026, 6, 17, 22, 50)
+    assert fields["sleep_end_utc"] == datetime(2026, 6, 18, 5, 15)
+    assert fields["score"] == 71
     # age_adjusted_score is no longer baked at sync (was a flat +4). It is a real
     # age-band recompute needing profile age/sex, done at analysis time and
     # written back to the row there (Batch 61 #135), so sync omits it entirely.
     assert "age_adjusted_score" not in fields
     assert fields["qualifier"] == "FAIR"
-    assert fields["duration_sec"] == 24240
-    assert fields["rem_sleep_sec"] == 3780
-    assert fields["average_spo2_pct"] == 96
-    assert fields["lowest_spo2_pct"] == 86
-    assert fields["average_respiration"] == 11
-    assert fields["resting_heart_rate_bpm"] == 45
-    assert fields["avg_overnight_hrv_ms"] == 55
+    assert fields["duration_sec"] == 23100
+    assert fields["rem_sleep_sec"] == 4800
+    assert fields["average_spo2_pct"] == 96.5
+    assert fields["lowest_spo2_pct"] == 90
+    assert fields["average_respiration"] == 14.25
+    assert fields["resting_heart_rate_bpm"] == 53
+    assert fields["avg_overnight_hrv_ms"] == 51
     assert fields["hrv_status"] == "BALANCED"
-    assert fields["restless_moments_count"] == 45
+    assert fields["restless_moments_count"] == 19
 
 
 def test_parse_activity_summary_and_timeseries_channels() -> None:
@@ -109,27 +109,27 @@ def test_parse_activity_summary_and_timeseries_channels() -> None:
     summary = parse_activity_summary_fields(activity)
     rows = parse_activity_timeseries_fields(details)  # type: ignore[arg-type]
 
-    assert summary["garmin_activity_id"] == 23294062909
-    assert summary["garmin_activity_uuid"] == "5b98f253-751f-412a-9180-b6c5a6bfa5a0"
+    assert summary["garmin_activity_id"] == GARMIN_TEST_ACTIVITY_ID
+    assert summary["garmin_activity_uuid"] == "00000000-0000-4000-8000-000000000011"
     assert summary["activity_type"] == "indoor_cycling"
-    assert summary["start_utc"] == datetime(2026, 6, 18, 11, 0, 5)
-    assert summary["avg_power_watts"] == 221
-    assert summary["normalized_power_watts"] == 234
-    assert summary["aerobic_training_effect"] == pytest.approx(4.7)
-    assert summary["avg_cadence_rpm"] == pytest.approx(85)
+    assert summary["start_utc"] == datetime(2026, 6, 18, 14, 30)
+    assert summary["avg_power_watts"] == 158
+    assert summary["normalized_power_watts"] == 172
+    assert summary["aerobic_training_effect"] == pytest.approx(2.6)
+    assert summary["avg_cadence_rpm"] == pytest.approx(87.25)
     assert summary["exclude_from_recovery"] is False
     assert parse_metric_descriptor_keys(details) == expected_channels  # type: ignore[arg-type]
 
     assert len(rows) == 2
     assert rows[0]["sample_index"] == 0
-    assert rows[0]["timestamp_utc"] == datetime(2026, 6, 18, 11, 0, 5)
-    assert rows[0]["power_watts"] == 56
-    assert rows[0]["heart_rate_bpm"] == 68
-    assert rows[0]["cadence_rpm"] == 73
-    assert rows[1]["respiration"] == 32
-    assert rows[1]["performance_condition"] == -1
+    assert rows[0]["timestamp_utc"] == datetime(2026, 6, 18, 14, 30)
+    assert rows[0]["power_watts"] == 160
+    assert rows[0]["heart_rate_bpm"] == 128
+    assert rows[0]["cadence_rpm"] == 86
+    assert rows[1]["respiration"] == 26.25
+    assert rows[1]["performance_condition"] == -2
     assert rows[1]["available_stamina"] == 95
-    assert rows[1]["potential_stamina"] == 95
+    assert rows[1]["potential_stamina"] == 97
 
 
 def _force_tty(monkeypatch: pytest.MonkeyPatch, *, interactive: bool) -> None:
@@ -400,7 +400,7 @@ async def test_garmin_sync_upserts_without_duplicate_rows(db_conn: AsyncConnecti
     activity_payloads = GarminActivityPayloads(
         summaries=load_fixture("activities.json"),  # type: ignore[arg-type]
         details_by_activity_id={
-            23294062909: load_fixture("activity_details.json"),  # type: ignore[dict-item]
+            GARMIN_TEST_ACTIVITY_ID: load_fixture("activity_details.json"),  # type: ignore[dict-item]
         },
     )
 
@@ -409,7 +409,7 @@ async def test_garmin_sync_upserts_without_duplicate_rows(db_conn: AsyncConnecti
             Profile(
                 id=user_id,
                 display_name="Garmin Sync Test",
-                garmin_user_profile_pk=MARK_GARMIN_USER_PROFILE_PK,
+                garmin_user_profile_pk=GARMIN_TEST_PROFILE_PK,
                 role=UserRole.admin,
                 timezone="Europe/London",
                 is_active=True,
@@ -487,7 +487,7 @@ async def test_completed_july_31_resync_settles_beside_the_wake_snapshot(
                 "drained": 1,
                 "startTimestampLocal": "2026-07-31T00:00:00.0",
                 "endTimestampLocal": "2026-07-31T08:44:00.0",
-                "bodyBatteryValuesArray": [[1785452400000, 12], [1785480240000, 92]],
+                "bodyBatteryValuesArray": [[1785477600000, 24], [1785480240000, 86]],
             }
         ],
     )
@@ -501,7 +501,7 @@ async def test_completed_july_31_resync_settles_beside_the_wake_snapshot(
             Profile(
                 id=user_id,
                 display_name="July 31 daily repair",
-                garmin_user_profile_pk=MARK_GARMIN_USER_PROFILE_PK,
+                garmin_user_profile_pk=GARMIN_TEST_PROFILE_PK,
                 role=UserRole.admin,
                 timezone="Europe/London",
                 is_active=True,
@@ -529,15 +529,15 @@ async def test_completed_july_31_resync_settles_beside_the_wake_snapshot(
     assert set(by_phase) == {MORNING, SETTLED}
 
     settled = by_phase[SETTLED]
-    assert settled.stress_avg == 28
-    assert settled.body_battery_drained == 70
-    assert settled.body_battery_end == 16
+    assert settled.stress_avg == 32
+    assert settled.body_battery_drained == 57
+    assert settled.body_battery_end == 27
 
     # The wake snapshot is no longer collateral damage of the repair.
     morning = by_phase[MORNING]
     assert morning.stress_avg == 12
     assert morning.body_battery_drained == 1
-    assert morning.body_battery_end == 92
+    assert morning.body_battery_end == 86
 
 
 @pytest.mark.asyncio
@@ -572,7 +572,7 @@ async def test_sync_activities_strips_raw_metrics_for_high_volume_types(
             Profile(
                 id=user_id,
                 display_name="Strip Test",
-                garmin_user_profile_pk=MARK_GARMIN_USER_PROFILE_PK,
+                garmin_user_profile_pk=GARMIN_TEST_PROFILE_PK,
                 role=UserRole.admin,
                 timezone="Europe/London",
                 is_active=True,
@@ -628,7 +628,7 @@ async def test_sync_activities_keeps_captured_splits_in_raw_summary(
             Profile(
                 id=user_id,
                 display_name="Lap Capture Test",
-                garmin_user_profile_pk=MARK_GARMIN_USER_PROFILE_PK,
+                garmin_user_profile_pk=GARMIN_TEST_PROFILE_PK,
                 role=UserRole.admin,
                 timezone="Europe/London",
                 is_active=True,
@@ -686,7 +686,7 @@ async def test_repeat_poll_leaves_stored_samples_untouched(db_conn: AsyncConnect
             Profile(
                 id=user_id,
                 display_name="Repeat Poll Test",
-                garmin_user_profile_pk=MARK_GARMIN_USER_PROFILE_PK,
+                garmin_user_profile_pk=GARMIN_TEST_PROFILE_PK,
                 role=UserRole.admin,
                 timezone="Europe/London",
                 is_active=True,
@@ -754,7 +754,7 @@ async def test_details_payload_without_samples_does_not_wipe_stored_stream(
             Profile(
                 id=user_id,
                 display_name="Thin Details Test",
-                garmin_user_profile_pk=MARK_GARMIN_USER_PROFILE_PK,
+                garmin_user_profile_pk=GARMIN_TEST_PROFILE_PK,
                 role=UserRole.admin,
                 timezone="Europe/London",
                 is_active=True,
@@ -826,7 +826,7 @@ async def test_extended_session_rewrites_despite_equal_sample_count(
             Profile(
                 id=user_id,
                 display_name="Extended Session Test",
-                garmin_user_profile_pk=MARK_GARMIN_USER_PROFILE_PK,
+                garmin_user_profile_pk=GARMIN_TEST_PROFILE_PK,
                 role=UserRole.admin,
                 timezone="Europe/London",
                 is_active=True,

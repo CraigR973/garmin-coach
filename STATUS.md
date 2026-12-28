@@ -6,6 +6,28 @@
 
 ## Now
 
+**28 Dec — Batch 413 is live: the weekly review is given the week itself, and its claims are read back ([PR #519](https://github.com/CraigR973/garmin-coach/pull/519), `b460e445`, Decision #542).** The review is given his mornings one by one, no longer one half of the week against the other. Code then checks what it claims against the same figures before it is stored. One repair call is asked to put right what the check finds, and the review always goes out. Prompt v18. Craig's yes of 27 Dec, with up to $1 for a trial.
+- *Trial:* $0.93. Six reviews written afresh from real weeks and two repairs run alone; after at most one repair the check found nothing left in any of them. What it cannot see is a loose phrase with no figure in it.
+- *Merge:* 11:34 GMT, every check green on both waves, no loop PR open. The first CI run failed on the secret scan, which took a line of two variable names for a key; the line was reworded and nothing was exempted.
+- *Gate:* pytest 4,919 passed, 0 skipped on a throwaway PostgreSQL; ruff, format and mypy clean; `pnpm -r test` 65 + 745, web build, lint 0 errors.
+- *Production:* both hosts serve `b460e445`, readiness `db: ok`, daily-loop and coach messages 401, web `/` and `/login` 200, `/health/jobs` ok. Nothing was withdrawn or regenerated.
+- *Queue:* 77050170, b457123e, 8baf06f0 and c3687d73 are closed as shipped late in the afternoon of 28 Dec, not at the merge. Their notice would have replaced the unread one answering f0c6f47e, which went out at 11:28 GMT (`src.tools.answer_suggestion`, on Craig's yes).
+
+**28 Dec — Batch 338, part one: the tests, samples and defaults carry nobody's data ([PR #520](https://github.com/CraigR973/garmin-coach/pull/520), Decision #543).** Names, account numbers, places, notes and quoted sentences are now invented ones. The repo stays public and its history is not rewritten. A guard test looks for the shape of real data, and `AGENTS.md` holds the rule it cannot check.
+- *Production is unchanged:* it sets its own intervals.icu athlete number, and a profile's own place comes before the default.
+- *The notes reader's evaluation:* its full set is in `~/garmin-spike/notes-eval` on Craig's Mac; CI scores the 69 invented cases. A paid run needs `--private-dir`, then `publish` (free).
+- *Never push* the local branch `handover/batch-338-private`: its work is in this PR, without its history.
+- *These docs went in with the code,* so the check of both hosts after the merge is in the PR's description.
+
+**27 Dec (evening), read back.**
+- *Weekly review:* stored on time at v17. Read against his mornings, it made claims the week did not bear out. It was corrected by hand on Craig's yes (23:42 GMT; the original is kept in the row, `raw_response.operatorEdit`), and nothing was sent again. Batch 413 came from it.
+- *Weekly ops digest:* sent, and `/health/digest` read ok.
+- *Nightly reviewer:* finished, its receipt matched, and the first Sunday pattern pass ran. It broke Decision #532's silence rule again, as on every night since 23 Dec, never with his words or figures. Batch 391 stays open.
+- *Closed on Craig's yes:* three old alerts, 8cab3311, a5f09411 and 262b7a61.
+- *28 Dec's brief* (v74) is the first written with the wrong-name check: its own check passed and nothing was replaced.
+
+**Next** — Batch 338, part two: invented readings in the test data. A plan for the 21 older points in the queue, for Craig. Sunday 3 Jan 2027: the first review at v18 (18:00 London), the digest (`/health/digest` ok by 20:15) and the nightly reviewer (`/health/review` ok by 22:15).
+
 **27 Dec (afternoon) — The wrong-name check covers the morning brief and the weekly and monthly reviews too ([PR #518](https://github.com/CraigR973/garmin-coach/pull/518), Decision #541; no batch), and four tests no longer need local settings on the new Mac.** Craig's "Yes, add it" (27 Dec), all in one PR. The check runs last, just before a brief or a review is stored. For the brief, a name anywhere in the stored morning counts as given, because the app writes some lines from parts of it the model is not sent. No prompt change, no model call, no migration. The chat stays without the check: Craig's choice.
 - *Replay (read-only):* none of the 227 stored briefs and reviews changes.
 - *The four tests:* fixed in their set-up, with no app code changed. The shared test engine sets the schema on every connection, as the app does; the backup tests ask for a classic `age` key. A 0-skip run on this Mac now needs only the throwaway PostgreSQL.
@@ -1208,7 +1230,8 @@ reviewed under Craig's delegation; the verdict column is that review, yours to o
    without a website login). Left: Mark restarts Zwift before his next ride and checks Custom
    for the "Intervals.icu" folder; if it is not back, reconnect Zwift in intervals.icu
    (Settings, Connections). Supporter ($4 a month) is never paused; without it the next pause
-   falls on 5 Jan, in week 12 of Plan No. 3, and Batch 326 will warn 14 days ahead.
+   falls 90 days after the last website sign-in: 22 Mar 2027 as read on 28 Dec, with its
+   Zwift link connected. Batch 326 will warn 14 days ahead.
 1. **Decided under your delegation of 6 Oct (G8, and 324 by your 7 Oct answer), each
    overrulable; details in each batch's DECISIONS entry.** 324 (#389): leave the draft out
    of every prompt (not "public sections only", which would drop his holidays); his days
@@ -1302,11 +1325,13 @@ reviewed under Craig's delegation; the verdict column is that review, yours to o
   again when its morning is next graded; after such a re-read Home may ask its question
   again, because his earlier answer is older than the new reading.
 - **The reader's eval, re-run for prompt v2:** Sonnet 5, two passes, $2.23; 22 of 22 red
-  flags; real-note false alarms R29 and R35, as under v1, so still no margin. One held-out
+  flags; the false alarms on real notes are kept privately. One held-out
   note (X07, a stitch in his side) raised a chest question on one pass of two, which since
   303 would also ease a hard session until he taps None. To re-run (paid, your go):
   `PYTHONPATH=apps/api railway run --service api apps/api/.venv/bin/python
-  scripts/run_notes_eval.py run --model claude-sonnet-5 --passes 2 --budget 4`.
+  scripts/run_notes_eval.py --private-dir ~/garmin-spike/notes-eval run --model
+  claude-sonnet-5 --passes 2 --budget 4`, then the same with `publish --model
+  claude-sonnet-5` and with `report` in place of `run`, at no cost (Batch 338).
 - **A Postgres test of a morning must be dated well before today.** A fresh profile's first
   morning seeds a default training plan from the Monday of the real current week
   (`CoachingStateService.ensure_seeded`), so 303's two fever tests, dated 7–11 Oct, collided
@@ -3198,6 +3223,8 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 
 ## Log
 
+- **28 Dec — Batch 338, part one** (PR #520, Decision #543): names, account numbers, places, notes and quoted sentences in the tests, samples and defaults are invented ones; a guard test and a written rule keep them so.
+- **28 Dec — Shipped Batch 413** (PR #519, `b460e445`, Decision #542): the weekly review is given the week morning by morning, and code reads its claims back; prompt v18.
 - **27 Dec — The wrong-name check covers the brief and the reviews** (PR #518, Decision #541): and four tests that failed on the new Mac are fixed in their set-up.
 - **27 Dec — A wrong name in a read after exercise becomes his own** (PR #516, `26a7ca56`, Decision #540): the ride, walk, strength and stretching reads; the one stored read put right by hand.
 - **27 Dec — Moved to Craig's new Mac** (PR #515, `cc0e4d35`): the old Python and Node paths are out of the live docs.
@@ -5437,7 +5464,7 @@ still pending after soak. See `docs/reviews/auth-simplification-plan.md`.
 1. Rotate Mark's production PIN away from the temporary smoke value (`1234`).
 2. ~~Set `INTERVALS_API_KEY` in Railway so `auto_push_due` can actually deliver.~~
    **Done (2026-06-22):** `INTERVALS_API_KEY` is set in Railway (service `api`,
-   production) alongside `INTERVALS_ATHLETE_ID=i618709` / `INTERVALS_BASE_URL`; the
+   production) alongside `INTERVALS_ATHLETE_ID` / `INTERVALS_BASE_URL`; the
    active deploy (`12e1ab82`, 2026-06-22 13:09) carries it. The delivery rail was
    smoke-verified against the **live** intervals.icu API: a throwaway script drove
    the real `build_structured_workout_ir → build_intervals_payload →
@@ -5465,12 +5492,12 @@ still pending after soak. See `docs/reviews/auth-simplification-plan.md`.
 - Historical note: the 2026-06-21 production smoke initially found API/auth/
   daily-loop live for Mark, but the real daily data loop was empty before Batch
   18's scheduler wiring shipped. That gap is now closed and shipped.
-- Batch 12 adds `INTERVALS_API_KEY`, `INTERVALS_ATHLETE_ID` (default `i618709`),
+- Batch 12 adds `INTERVALS_API_KEY`, `INTERVALS_ATHLETE_ID`,
   and `INTERVALS_BASE_URL` for the output-only intervals.icu rail. Missing
   `INTERVALS_API_KEY` makes push return 503; proposal and `.ZWO` export still work.
 - Railway CLI auth is valid again as of 2026-06-21. Non-secret production vars
   set with `--skip-deploys`: `GARMIN_TOKENSTORE=/app/.garminconnect`,
-  `INTERVALS_ATHLETE_ID=i618709`, and
+  `INTERVALS_ATHLETE_ID`, and
   `INTERVALS_BASE_URL=https://intervals.icu/api/v1`.
 - Garmin sync logs in only from `GARMIN_TOKENSTORE_B64`: plain JSON despite the
   name, garminconnect 0.3's native `{di_token, di_refresh_token, di_client_id}`
@@ -6218,7 +6245,7 @@ still pending after soak. See `docs/reviews/auth-simplification-plan.md`.
 - **2026-06-22** — Verified the intervals.icu delivery rail against the **live** API
   (post-Batch-17 follow-up, not a batch). Found `INTERVALS_API_KEY` was already set in
   Railway (service `api`, production) with the matching key, alongside
-  `INTERVALS_ATHLETE_ID=i618709` / `INTERVALS_BASE_URL`; the active deploy (`12e1ab82`,
+  `INTERVALS_ATHLETE_ID` / `INTERVALS_BASE_URL`; the active deploy (`12e1ab82`,
   13:09) carries it, so the prior "set the key" follow-up was stale. A throwaway local
   smoke drove the real production code path (`build_structured_workout_ir →
   build_intervals_payload → IntervalsIcuClient.create_workout_event`): intervals.icu
@@ -6464,7 +6491,7 @@ still pending after soak. See `docs/reviews/auth-simplification-plan.md`.
   daily-loop gate is not passed yet.
 - **2026-06-21** — Railway CLI re-auth completed via browserless device code.
   Set safe non-secret production defaults with `--skip-deploys`:
-  `GARMIN_TOKENSTORE=/app/.garminconnect`, `INTERVALS_ATHLETE_ID=i618709`, and
+  `GARMIN_TOKENSTORE=/app/.garminconnect`, `INTERVALS_ATHLETE_ID`, and
   `INTERVALS_BASE_URL=https://intervals.icu/api/v1`. Masked production env audit
   now shows these remaining missing values: `ENVIRONMENT`, `GARMIN_EMAIL`,
   `GARMIN_PASSWORD`, `HIVE_EMAIL`, `HIVE_PASSWORD`, `ANTHROPIC_API_KEY`,

@@ -82,7 +82,8 @@ def test_a_reworded_prompt_under_the_same_version_is_stale(
     assert reason is not None
     assert "prompt text has changed" in reason
     assert "re-run the eval" in RERUN_THE_EVAL.lower()
-    assert "scripts/run_notes_eval.py run" in RERUN_THE_EVAL
+    assert "scripts/run_notes_eval.py --private-dir" in RERUN_THE_EVAL
+    assert "publish" in RERUN_THE_EVAL
 
 
 def test_a_new_prompt_version_or_an_unpinned_recording_is_stale() -> None:

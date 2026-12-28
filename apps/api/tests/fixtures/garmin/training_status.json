@@ -1,9 +1,9 @@
 {
   "mostRecentTrainingStatus": {
     "latestTrainingStatusData": {
-      "3508557070": {
+      "900003001": {
         "calendarDate": "2026-06-18",
-        "trainingStatus": 7,
+        "trainingStatus": 5,
         "trainingStatusFeedbackPhrase": "PRODUCTIVE_9",
         "primaryTrainingDevice": true
       }

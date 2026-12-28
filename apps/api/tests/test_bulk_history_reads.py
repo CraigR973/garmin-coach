@@ -702,7 +702,7 @@ def test_reaching_a_deferred_column_without_a_query_still_raises() -> None:
 
 _VALUE_SHAPES: list[Any] = [
     [],
-    [[1785452400000, 12]],
+    [[1785477600000, 24]],
     {},
     {"a": 1},
     "",
@@ -732,7 +732,7 @@ def _documents() -> list[Any]:
             "body_battery": {
                 "charged": 81,
                 "drained": 70,
-                "bodyBatteryValuesArray": [[1785452400000, 12]],
+                "bodyBatteryValuesArray": [[1785477600000, 24]],
                 "startTimestampLocal": "2026-07-31T00:00:00.0",
                 "endTimestampLocal": "2026-07-31T08:44:00.0",
             },
