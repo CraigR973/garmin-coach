@@ -1,8 +1,8 @@
 /**
  * Batch 335: what the app says about the ride Zwift holds when it is not the plan row's.
  *
- * On 10 Oct 2026 Home said "Sweet Spot … 58 min … Already in Zwift, ready to ride." while
- * Zwift held a 29-minute spin capped at 60%: an earlier morning's easing, carried by a swap.
+ * Home once said of a planned Sweet Spot "Already in Zwift, ready to ride." while Zwift held
+ * a spin of half its length, capped at 60%: an earlier morning's easing, carried by a swap.
  * The API now sends the live ride and how it stands against the day (`liveRide` on Home's
  * delivery, `zwiftRide` on Week's rows); these are the words for it.
  *

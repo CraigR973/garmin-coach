@@ -60,9 +60,9 @@ EVENING_NUDGE_WINDOW_MIN = 20
 GARMIN_FRESHNESS_HOUR = 8
 
 # Batch 366 (HS361-01): the bedroom is judged for the night he sleeps in, from 21:30 (the
-# app's night window), never from the 19:00 reading: on 11 of 13 "critical" evenings in
-# Oct the grade came from the first reading of the evening, and while he slept the room
-# averaged 20 °C or more on 1 of those nights. A warm room is advice, never `critical`;
+# app's night window), never from the 19:00 reading: on most "critical" evenings the
+# grade came from the first reading of the evening, and the room had cooled by the time he
+# slept. A warm room is advice, never `critical`;
 # it is warm from WARM_ROOM_C (24 °C) and cold below ROOM_FLOOR_C (18 °C). One bedroom
 # push an evening at most.
 THERMAL_FROM = time(21, 30)
@@ -922,8 +922,8 @@ class NudgeAlertService:
     ) -> bool:
         """Push one check-in invitation a day (Batch 87; Batch 366, UX362-02).
 
-        It was one per synced activity: on 1 Nov a 12-minute circuit and a 17-minute
-        walk synced after an outage each sent one before the ride's. Now a session other
+        It was one per synced activity: a short circuit and a short walk that synced
+        after an outage each sent one before the ride's. Now a session other
         than a ride sends none under 20 minutes, and the day's first check-in push is its
         only one.
         """

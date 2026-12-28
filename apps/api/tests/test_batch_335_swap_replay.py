@@ -1,12 +1,13 @@
 """Batch 335: a swap or move carries the planned ride, never another morning's easing.
 
-The replays drive the real services through the shapes CR327-01 found in production:
+The replays drive the real services through the shapes CR327-01 found in production, in an
+invented week:
 
-* 8 Oct 2026: Mark approved Thursday's Red recovery substitution of a Sweet Spot, then
-  swapped Thursday with Saturday. The 29-minute eased event went to Saturday under the
-  58-minute Sweet Spot row, and Saturday's own morning could not replace it.
-* 10 Oct: on Saturday he took Home's "Move it to Sunday"; the same event went on to Sunday.
-* 1 → 2 Aug: a Red substitution approved on 1 Aug and moved to 2 Aug.
+* Thursday's Red recovery substitution of a Sweet Spot is approved, then Thursday is
+  swapped with Saturday. The 29-minute eased event went to Saturday under the 58-minute
+  Sweet Spot row, and Saturday's own morning could not replace it.
+* On Saturday, Home's "Move it to Sunday" took the same event on to Sunday.
+* A Red substitution approved one day and moved to the next.
 
 Only the services' existing surface is used here, so each test fails on the code before
 this batch.
@@ -34,7 +35,7 @@ from src.services.workout_delivery import (
 )
 from tests.test_executable_coaching import _FakeIntervalsClient, _seed_profile
 
-THU, FRI, SAT, SUN = date(2026, 10, 8), date(2026, 10, 9), date(2026, 10, 10), date(2026, 10, 11)
+THU, FRI, SAT, SUN = date(2032, 6, 10), date(2032, 6, 11), date(2032, 6, 12), date(2032, 6, 13)
 
 SWEET_SPOT = {
     "format": "bike",
@@ -201,7 +202,7 @@ async def test_approve_then_swap_8_oct_carries_the_plan_and_frees_saturdays_morn
         brought = await _assert_plan_ride_on_zwift(session, service, user_id, THU)
         assert brought.title == "Easy Z2"
         # One cloud write per moved event: the move carried the plan ride with it.
-        sat_writes = [payload for _, payload in fake.updates if "2026-10-10" in str(payload)]
+        sat_writes = [payload for _, payload in fake.updates if "2032-06-12" in str(payload)]
         assert [payload["name"] for payload in sat_writes] == ["Sweet Spot (1 × 30 min @ 89%)"]
 
         # Saturday's own morning now decides Saturday's ride (it could not before).
@@ -215,7 +216,7 @@ async def test_approve_then_swap_8_oct_carries_the_plan_and_frees_saturdays_morn
 
 @pytest.mark.asyncio
 async def test_approve_then_move_1_to_2_aug_shape(db_conn: AsyncConnection) -> None:
-    friday, saturday = date(2026, 8, 1), date(2026, 8, 2)
+    friday, saturday = date(2032, 4, 3), date(2032, 4, 4)
     user_id = uuid.uuid4()
     ride = _sweet_spot(user_id, friday)
     await _seed(db_conn, ride)
@@ -261,8 +262,8 @@ async def test_a_carried_easing_moved_on_10_to_11_oct_arrives_as_the_plan(
                 workout_date=SAT,
                 provider="intervals_icu",
                 status=STATUS_PUSHED,
-                proposed_at_utc=datetime(2026, 10, 8, 9, 40),
-                pushed_at_utc=datetime(2026, 10, 8, 10, 7),
+                proposed_at_utc=datetime(2032, 6, 10, 9, 20),
+                pushed_at_utc=datetime(2032, 6, 10, 9, 55),
                 structured_workout_ir=carried,
                 intervals_payload=build_intervals_payload(carried),
                 zwo_xml="",
@@ -296,11 +297,11 @@ async def test_the_8_to_11_oct_sequence_ends_with_each_dates_plan_on_zwift(
         service = ExecutableCoachingService(session, intervals_client=fake)
         await service.reconcile_deliveries(user, start_date=THU, end_date=SUN)
 
-        # Thu 8 Oct: approve the Red substitution, then swap Thursday and Saturday.
+        # Thursday: approve the Red substitution, then swap Thursday and Saturday.
         await _approve_red(session, service, user, THU, thursday.id)
         await service.swap_day(user, planned_workout_id=thursday.id, target_date=SAT)
 
-        # Sat 10 Oct: Amber; he approves the eased Sweet Spot, then moves it to Sunday.
+        # Saturday: Amber; he approves the eased Sweet Spot, then moves it to Sunday.
         saturday_morning = _morning(user_id, SAT, "Amber")
         session.add(saturday_morning)
         await session.commit()
@@ -387,7 +388,7 @@ async def test_an_approved_change_is_approved_and_never_pushed_twice(
         assert consumed[0].structured_workout_ir["deliveredByProposalId"] == str(live.id)
 
         created_before = len(fake.payloads)
-        noon = datetime(2026, 10, 8, 12, 0)
+        noon = datetime(2032, 6, 10, 12, 0)
         assert await service.auto_push_due(user, now_utc=noon) == []
         sent = await service.send_today(user, planned_workout_id=thursday.id, now_utc=noon)
         assert sent.id == live.id

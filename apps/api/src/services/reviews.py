@@ -510,8 +510,8 @@ class ReviewThermalNight:
     day: date
     indoor_peak_c: float | None = None
     # Batch 268: this is ``weather_daily.overnight_low_c`` — the *outdoor* low,
-    # which the 20 Sep review narrated as Mark's bedroom ("avg overnight low
-    # 12.6 °C" against real bedroom lows of 17.1–18.6 °C). The name now says
+    # which one review narrated as Mark's bedroom, several degrees under its real
+    # lows. The name now says
     # which side of the window it was measured on.
     outdoor_overnight_low_c: float | None = None
     # ``"sleep"`` when the peak is bounded by the hours he was recorded asleep,
@@ -603,7 +603,7 @@ class ThermalRollup:
     # narrative to treat a fallback night as a measured one.
     nights_from_sleep_window: int
     nights_from_clock_fallback: int
-    # Batch 273: the working behind the two figures Mark disputed on 7-13 Sep -
+    # Batch 273: the working behind the two figures Mark disputed -
     # the average peak and the disruption count - carried beside them rather than
     # reconstructed from the narrative.
     provenance: list[dict[str, Any]] = field(default_factory=list)
@@ -2032,7 +2032,7 @@ def _build_packet(
         ),
         "insights": {
             # Batch 319: no FTP is proposed here any more. Watts per heartbeat across every
-            # ride moved with the session mix (295 W on 29 Jun, 272 W on 31 Aug); his
+            # ride moved with the session mix; his
             # fitness is read from fixed-power rides only (progressSignal), and his FTP is
             # set by the ramp test.
             "earlyWarning": early_warning_packet(early_warning),

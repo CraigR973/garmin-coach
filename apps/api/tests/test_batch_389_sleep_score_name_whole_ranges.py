@@ -1,8 +1,8 @@
 """Batch 389: one number called his sleep score, and his usual figures in whole numbers.
 
-The figures are the row's fixtures, not a stored morning: a night Garmin scores 63 that
-the age credit lifts to 71, and a sleep-score lower quartile of 69.75 over whole-number
-nights, which a brief would print as "your usual range of 69.75–83".
+The figures are invented: a night Garmin scores 61 that the age credit lifts to 69, and a
+sleep-score lower quartile of 67.75 over whole-number nights, which a brief would print as
+"your usual range of 67.75–81".
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ def _baseline(
     median: float,
     lower: float,
     upper: float,
-    mean: float = 76.6,
+    mean: float = 74.6,
     label: str = "Sleep score",
 ) -> MetricBaseline:
     return MetricBaseline(
@@ -65,7 +65,7 @@ def _baseline(
 
 
 def test_a_usual_range_rounds_inwards_and_the_usual_half_up() -> None:
-    assert whole_range("sleep_score", 69.75, 83.0) == (70, 83)
+    assert whole_range("sleep_score", 67.75, 81.0) == (68, 81)
     assert whole_range("sleep_score", 68.75, 82.25) == (69, 82)
     assert whole_range("body_battery_charge", 62.0, 72.5) == (62, 72)
     # A half rounds up, as he would round it (Python's round() gives 78 for 78.5).
@@ -79,10 +79,10 @@ def test_a_usual_range_rounds_inwards_and_the_usual_half_up() -> None:
 
 def test_other_metrics_keep_their_own_precision() -> None:
     assert "rem_sleep_pct" not in WHOLE_NUMBER_METRICS
-    assert whole_range("rem_sleep_pct", 6.785, 13.378) == (6.785, 13.378)
-    assert whole_usual("rem_sleep_pct", 9.79) == 9.79
+    assert whole_range("rem_sleep_pct", 8.615, 14.942) == (8.615, 14.942)
+    assert whole_usual("rem_sleep_pct", 11.72) == 11.72
     assert whole_usual("sleep_score", None) is None
-    assert whole_range("sleep_score", None, 83.0) == (None, 83)
+    assert whole_range("sleep_score", None, 81.0) == (None, 81)
 
 
 def test_every_whole_number_baseline_metric_is_listed() -> None:
@@ -119,71 +119,71 @@ def test_a_range_too_narrow_for_a_whole_number_rounds_half_up_and_stays_in_order
 
 
 def test_the_brief_reads_his_usual_sleep_range_in_whole_numbers() -> None:
-    """12 Nov's shape: Garmin 63 against a range of 69.75–83 and a usual of 77.5."""
+    """Garmin 61 against a range of 67.75–81 and a usual of 75.5."""
 
     row = _baseline_comparison(
-        _baseline("sleep_score", median=77.5, lower=69.75, upper=83.0), current=63
+        _baseline("sleep_score", median=75.5, lower=67.75, upper=81.0), current=61
     )
 
-    assert row["baselineMedian"] == 78
-    assert row["lowerQuartile"] == 70
-    assert row["upperQuartile"] == 83
-    # The difference is taken from the whole usual he reads: 63 against 78.
+    assert row["baselineMedian"] == 76
+    assert row["lowerQuartile"] == 68
+    assert row["upperQuartile"] == 81
+    # The difference is taken from the whole usual he reads: 61 against 76.
     assert row["deltaVsBaseline"] == -15
     # The mean is working, never given to him as his usual; it keeps its precision.
-    assert row["baselineMean"] == 76.6
+    assert row["baselineMean"] == 74.6
     for key in ("baselineMedian", "lowerQuartile", "upperQuartile"):
         assert float(row[key]).is_integer()
 
 
 def test_the_metrics_rows_carry_whole_figures_for_both_sleep_scores_and_rem_keeps_its_own() -> None:
     baselines = [
-        _baseline("sleep_score", median=77.5, lower=69.75, upper=83.0),
+        _baseline("sleep_score", median=75.5, lower=67.75, upper=81.0),
         _baseline(
             "age_adjusted_sleep_score",
-            median=82.5,
-            lower=75.75,
-            upper=87.0,
+            median=80.5,
+            lower=73.75,
+            upper=85.0,
             label="Age-adjusted sleep score",
         ),
-        _baseline("rem_sleep_pct", median=9.79, lower=6.785, upper=13.378, label="REM sleep"),
+        _baseline("rem_sleep_pct", median=11.72, lower=8.615, upper=14.942, label="REM sleep"),
     ]
-    sleep = Sleep(user_id=uuid.uuid4(), calendar_date=date(2026, 11, 12), score=63)
+    sleep = Sleep(user_id=uuid.uuid4(), calendar_date=date(2026, 11, 12), score=61)
 
-    rows = {row["metricKey"]: row for row in _metrics_vs_baselines(None, sleep, baselines, 71)}
+    rows = {row["metricKey"]: row for row in _metrics_vs_baselines(None, sleep, baselines, 69)}
 
     garmin = rows["sleep_score"]
     assert (garmin["currentValue"], garmin["lowerQuartile"], garmin["upperQuartile"]) == (
-        63,
-        70,
-        83,
+        61,
+        68,
+        81,
     )
     adjusted = rows["age_adjusted_sleep_score"]
-    assert adjusted["currentValue"] == 71
-    assert (adjusted["baselineMedian"], adjusted["lowerQuartile"]) == (83, 76)
+    assert adjusted["currentValue"] == 69
+    assert (adjusted["baselineMedian"], adjusted["lowerQuartile"]) == (81, 74)
     assert adjusted["deltaVsBaseline"] == -12
     rem = rows["rem_sleep_pct"]
-    assert (rem["lowerQuartile"], rem["upperQuartile"]) == (6.785, 13.378)
+    assert (rem["lowerQuartile"], rem["upperQuartile"]) == (8.615, 14.942)
 
 
 def test_the_coach_review_and_trends_bands_are_whole_too() -> None:
     bands = baseline_band_packet(
         [
-            _baseline("sleep_score", median=77.5, lower=68.75, upper=82.25),
-            _baseline("rem_sleep_pct", median=9.79, lower=6.785, upper=13.378),
+            _baseline("sleep_score", median=75.5, lower=66.75, upper=80.25),
+            _baseline("rem_sleep_pct", median=11.72, lower=8.615, upper=14.942),
         ]
     )
 
-    assert bands["sleep_score"]["lowerQuartile"] == 69
-    assert bands["sleep_score"]["upperQuartile"] == 82
-    assert bands["sleep_score"]["median"] == 78
-    assert bands["sleep_score"]["mean"] == 76.6
-    assert bands["rem_sleep_pct"]["lowerQuartile"] == 6.785
-    assert bands["rem_sleep_pct"]["median"] == 9.79
+    assert bands["sleep_score"]["lowerQuartile"] == 67
+    assert bands["sleep_score"]["upperQuartile"] == 80
+    assert bands["sleep_score"]["median"] == 76
+    assert bands["sleep_score"]["mean"] == 74.6
+    assert bands["rem_sleep_pct"]["lowerQuartile"] == 8.615
+    assert bands["rem_sleep_pct"]["median"] == 11.72
 
 
 def test_the_chronic_evidence_line_reads_a_whole_floor_and_counts_the_same_misses() -> None:
-    """A fractional floor of 44.75 is said as 45; the 43s still miss it and the 46s do not."""
+    """A fractional floor of 51.75 is said as 52; the 49s still miss it and the 54s do not."""
 
     whole_card, _ = _hrv_card()
     band = _HRV_BASELINE["hrv_7_day_avg_ms"]
@@ -191,8 +191,8 @@ def test_the_chronic_evidence_line_reads_a_whole_floor_and_counts_the_same_misse
         "hrv_7_day_avg_ms": BaselineBand(
             metric_key=band.metric_key,
             label=band.label,
-            lower_quartile=44.75,
-            upper_quartile=48.25,
+            lower_quartile=51.75,
+            upper_quartile=57.25,
             median=band.median,
             mean=band.mean,
             sample_count=band.sample_count,
@@ -200,7 +200,7 @@ def test_the_chronic_evidence_line_reads_a_whole_floor_and_counts_the_same_misse
     }
     card, _ = _hrv_card(baselines=fractional)
 
-    assert card.evidence[0] == "On 18 of 28 mornings the 7-day average missed personal floor 45."
+    assert card.evidence[0] == "On 15 of 28 mornings the 7-day average missed personal floor 52."
     assert card.evidence == whole_card.evidence
 
 
@@ -213,12 +213,12 @@ def _sleep_reading(domains: tuple[DomainRating, ...]) -> SignalReading:
 
 
 def test_an_age_adjusted_reading_says_which_score_it_is() -> None:
-    verdict = grade(_inputs(sleep_score=71, raw_offset=8))
+    verdict = grade(_inputs(sleep_score=69, raw_offset=8))
 
     reading = _sleep_reading(verdict.domains)
-    assert (reading.value, reading.garmin_score, reading.rating) == (71, 63, "mild")
-    assert reading.reason == "Age-adjusted sleep score 71 is fair."
-    assert "Sleep mild: Age-adjusted sleep score 71 is fair." in verdict.reasons
+    assert (reading.value, reading.garmin_score, reading.rating) == (69, 61, "mild")
+    assert reading.reason == "Age-adjusted sleep score 69 is fair."
+    assert "Sleep mild: Age-adjusted sleep score 69 is fair." in verdict.reasons
     # The packet's shape is unchanged: the reason line names the score.
     assert "garminScore" not in reading.to_packet()
     assert set(reading.to_packet()) == {
@@ -247,7 +247,7 @@ def test_garmins_own_number_keeps_the_plain_name() -> None:
     assert reading.reason == "Sleep score 72 is fair."
     assert verdict.summary == "One thing is a little off: a fair night's sleep (score 72)."
     # The raw-score pass is Garmin's number by definition.
-    assert _sleep_score(63, signal="sleep_score").reason == "Sleep score 63 is fair."
+    assert _sleep_score(61, signal="sleep_score").reason == "Sleep score 61 is fair."
     assert _sleep_score(None, signal="sleep_score", garmin_score=None).reason == "No sleep score."
 
 
@@ -255,11 +255,11 @@ def test_garmins_own_number_keeps_the_plain_name() -> None:
 
 
 def test_home_names_the_age_adjusted_score_with_garmins_beside_it() -> None:
-    verdict = grade(_inputs(sleep_score=71, raw_offset=8))
+    verdict = grade(_inputs(sleep_score=69, raw_offset=8))
 
     assert verdict.summary == (
-        "One thing is a little off: a fair night's sleep (age-adjusted score 71; "
-        "Garmin's score 63)."
+        "One thing is a little off: a fair night's sleep (age-adjusted score 69; "
+        "Garmin's score 61)."
     )
 
 
@@ -274,11 +274,11 @@ def test_a_very_poor_age_adjusted_night_reads_the_same_way() -> None:
 
 
 def test_a_fair_night_his_readiness_confirms_names_both_scores() -> None:
-    verdict = grade(_inputs(sleep_score=71, raw_offset=8, readiness="LOW"))
+    verdict = grade(_inputs(sleep_score=69, raw_offset=8, readiness="LOW"))
 
     assert verdict.summary == (
-        "One thing is clearly off: last night's sleep (age-adjusted score 71; Garmin's "
-        "score 63), which your readiness says left you less recovered than the score "
+        "One thing is clearly off: last night's sleep (age-adjusted score 69; Garmin's "
+        "score 61), which your readiness says left you less recovered than the score "
         "suggests."
     )
 
@@ -296,8 +296,8 @@ def test_the_phrase_follows_the_reading_it_is_given() -> None:
 @pytest.mark.parametrize(
     ("adjusted", "garmin", "readiness", "acwr"),
     [
-        (71, 63, "HIGH", 1.0),
-        (71, 63, "LOW", 1.0),
+        (69, 61, "HIGH", 1.0),
+        (69, 61, "LOW", 1.0),
         (57, 50, "HIGH", 1.0),
         (76, 68, "HIGH", 1.6),
         (80, 72, "LOW", 1.6),

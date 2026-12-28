@@ -16,10 +16,10 @@ vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: (...args: unknown[]) => toastError(...args) },
 }));
 
-const WORKOUT_ID = '1795a107-d43f-4985-a92e-f9f097842f28';
+const WORKOUT_ID = '3f6b0c52-8a1d-4e7b-9c44-5d2e7a90b816';
 
-/** Mark's 2026-09-08 exchange, as the turn now carries it. */
-const SEPTEMBER_EIGHTH: CoachIntervalChange = {
+/** A change agreed in the chat, as the turn now carries it. */
+const AGREED_CHANGE: CoachIntervalChange = {
   status: 'proposed',
   plannedWorkoutId: WORKOUT_ID,
   plannedWorkoutVersion: 1,
@@ -69,7 +69,7 @@ describe('CoachIntervalChangeCard', () => {
   });
 
   it('shows the numbers before the tap, not a promise about them', () => {
-    renderCard(SEPTEMBER_EIGHTH);
+    renderCard(AGREED_CHANGE);
 
     expect(screen.getByText('10 × 40s/20s @ 125%/55%')).toBeTruthy();
     expect(screen.getByText('10 × 35s/25s @ 125%/55%')).toBeTruthy();
@@ -78,7 +78,7 @@ describe('CoachIntervalChangeCard', () => {
   });
 
   it('confirms the agreed block through the interval-editor rail', async () => {
-    renderCard(SEPTEMBER_EIGHTH);
+    renderCard(AGREED_CHANGE);
 
     await userEvent.click(screen.getByRole('button', { name: /confirm & upload/i }));
 
@@ -107,7 +107,7 @@ describe('CoachIntervalChangeCard', () => {
 
   it('does not upload a coach change when the dose confirmation is cancelled', async () => {
     vi.mocked(window.confirm).mockReturnValue(false);
-    renderCard(SEPTEMBER_EIGHTH);
+    renderCard(AGREED_CHANGE);
 
     await userEvent.click(screen.getByRole('button', { name: /confirm & upload/i }));
 
@@ -117,7 +117,7 @@ describe('CoachIntervalChangeCard', () => {
   });
 
   it('says it is in Zwift only while rides reach Zwift', async () => {
-    renderCard(SEPTEMBER_EIGHTH, {
+    renderCard(AGREED_CHANGE, {
       state: 'paused',
       pauseDate: null,
       showLoginReminder: false,
@@ -135,7 +135,7 @@ describe('CoachIntervalChangeCard', () => {
   });
 
   it('says what happened where he is standing, not on another screen', async () => {
-    renderCard(SEPTEMBER_EIGHTH);
+    renderCard(AGREED_CHANGE);
 
     await userEvent.click(screen.getByRole('button', { name: /confirm & upload/i }));
 
@@ -147,7 +147,7 @@ describe('CoachIntervalChangeCard', () => {
 
   it('keeps the card when the confirm fails, so the change is not lost', async () => {
     apiFetchMock.mockRejectedValue(new Error('Planned workout not found'));
-    renderCard(SEPTEMBER_EIGHTH);
+    renderCard(AGREED_CHANGE);
 
     await userEvent.click(screen.getByRole('button', { name: /confirm & upload/i }));
 

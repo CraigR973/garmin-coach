@@ -148,7 +148,7 @@ async def test_generate_and_store_post_strength_analysis_is_lean_and_idempotent(
         ride = Activity(
             user_id=user_id,
             garmin_activity_id=222222,
-            activity_name="East Ayrshire Road Cycling",
+            activity_name="Riverside Road Cycling",
             activity_type="road_biking",
             start_utc=datetime(2026, 7, 1, 7, 30),
             duration_sec=3600,
@@ -385,26 +385,25 @@ async def test_pending_strength_bulk_lookup_has_bounded_queries_for_multi_activi
 async def test_the_packet_reads_heart_rate_against_his_own_range_for_the_workout(
     db_conn: AsyncConnection,
 ) -> None:
-    """Batch 288: 24 Sep's 84/96 against his ten earlier Daily Bodyweight sessions.
+    """Batch 288: a session read against the ten before it of the same workout.
 
-    The earlier sessions are his real ones; a weekly session peaking at 109 and a
-    later session the same evening must not enter the range, and neither must the
-    session being read.
+    A weekly session peaking higher and a later session the same evening must not enter
+    the range, and neither must the session being read.
     """
 
     session_factory = async_sessionmaker(bind=db_conn, expire_on_commit=False)
     user_id = uuid.uuid4()
     earlier = [
-        (datetime(2026, 9, 8, 7, 48), 86, 97),
-        (datetime(2026, 9, 9, 7, 53), 82, 93),
-        (datetime(2026, 9, 10, 7, 44), 81, 92),
-        (datetime(2026, 9, 14, 8, 6), 90, 100),
-        (datetime(2026, 9, 15, 8, 55), 83, 95),
-        (datetime(2026, 9, 17, 8, 46), 84, 94),
-        (datetime(2026, 9, 18, 8, 47), 83, 94),
-        (datetime(2026, 9, 20, 9, 6), 85, 100),
-        (datetime(2026, 9, 22, 8, 9), 86, 96),
-        (datetime(2026, 9, 23, 8, 1), 86, 98),
+        (datetime(2032, 3, 16, 8, 0), 104, 121),
+        (datetime(2032, 3, 18, 8, 0), 112, 131),
+        (datetime(2032, 3, 19, 8, 0), 100, 119),
+        (datetime(2032, 3, 21, 8, 0), 103, 122),
+        (datetime(2032, 3, 22, 8, 0), 98, 118),
+        (datetime(2032, 3, 23, 8, 0), 105, 125),
+        (datetime(2032, 3, 25, 8, 0), 101, 120),
+        (datetime(2032, 3, 26, 8, 0), 104, 123),
+        (datetime(2032, 3, 28, 8, 0), 99, 119),
+        (datetime(2032, 3, 29, 8, 0), 102, 121),
     ]
 
     async with session_factory() as session:
@@ -439,12 +438,14 @@ async def test_the_packet_reads_heart_rate_against_his_own_range_for_the_workout
             ]
         )
         session.add(
-            _strength(990_100, "Weekly Bodyweight Workout", datetime(2026, 9, 19, 7, 50), 91, 109)
+            _strength(990_100, "Weekly Bodyweight Workout", datetime(2032, 3, 27, 8, 0), 109, 136)
         )
         session.add(
-            _strength(990_101, "Daily Bodyweight Workout", datetime(2026, 9, 24, 18, 0), 120, 150)
+            _strength(990_101, "Daily Bodyweight Workout", datetime(2032, 3, 30, 18, 0), 120, 150)
         )
-        today = _strength(990_200, "Daily Bodyweight Workout", datetime(2026, 9, 24, 8, 12), 84, 96)
+        today = _strength(
+            990_200, "Daily Bodyweight Workout", datetime(2032, 3, 30, 8, 0), 103, 124
+        )
         session.add(today)
         await session.commit()
 
@@ -458,13 +459,13 @@ async def test_the_packet_reads_heart_rate_against_his_own_range_for_the_workout
         usual["averageHeartRate"]["usualLowBpm"],
         usual["averageHeartRate"]["usualHighBpm"],
     ) == (
-        81,
-        90,
+        98,
+        112,
     )
     assert usual["peakHeartRate"]["classification"] == "within_usual"
     assert (usual["peakHeartRate"]["usualLowBpm"], usual["peakHeartRate"]["usualHighBpm"]) == (
-        92,
-        100,
+        118,
+        131,
     )
     # The consistency read still counts every strength session, not just this workout.
     assert packet["consistency"]["sessions4w"] == 13

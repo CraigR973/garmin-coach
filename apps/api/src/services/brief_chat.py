@@ -229,8 +229,8 @@ _COULD_NOT_ANSWER = "The coach couldn't answer just now. Please try again in a m
 # meaning were known, a cause argued from when lows fell, and a weight complaint
 # left unpassed. UNFILTERED: nothing withdrawn, and no past answer is regenerated.
 # Batch 345: v27 leads with a recorded holiday, away night, illness, alcohol or late
-# meal as the likely cause of a dip that falls in its days (Mark's 12–19 Oct chats
-# argued the obvious holiday down), and lets him have a list he asks for (the plan
+# meal as the likely cause of a dip that falls in its days (the coach had argued an
+# obvious holiday down in his chats), and lets him have a list he asks for (the plan
 # builder shares this rule). UNFILTERED: nothing withdrawn or regenerated.
 # Batch 350: v28 gives the coach the earlier conversation (get_conversation; it sees
 # only the latest ten exchanges, and on 24 Oct told Mark his own 15 Oct exchange
@@ -261,7 +261,7 @@ _COULD_NOT_ANSWER = "The coach couldn't answer just now. Please try again in a m
 # Batch 407 (Decision #534): v34 says where Mark moves a session and that the chat cannot
 # (SWAP_PLACES_RULE; 8, 9 and 15 Dec it sent him to the week edit), and that on his easy
 # days back after a symptom the riding the app names is the most each day allows
-# (EASY_DAY_BACK_RULE; 15 Dec it gave two answers in three minutes). recentMornings now
+# (EASY_DAY_BACK_RULE; it once gave two answers in three minutes). recentMornings now
 # carries the move each morning offered (swapOffered). UNFILTERED: nothing withdrawn or
 # regenerated.
 # Batch 408: v35 names every measure that has a usual range from personalBaselines
@@ -292,8 +292,8 @@ CHAT_TODAYS_CALL_RULE = TODAYS_CALL_RULE.replace(
 )
 
 #: Batch 364 (AI358-01): the morning whose watch data has not come through. On 1 Nov 2026
-#: the coach told Mark to ride a 2-hour session as planned from no data, and that checking
-#: in "may trigger that read" 70 minutes after he had.
+#: the coach told Mark to ride a long session as planned from no data, and that checking
+#: in "may trigger that read" more than an hour after he had.
 NO_DATA_MORNING_RULE = """When todaysBrief.state is waiting_for_watch_data, last night's
 watch data has not reached the app. Say so plainly. Today's call was made without it and
 is already the careful one: give it in its own words, and never tell him that checking in

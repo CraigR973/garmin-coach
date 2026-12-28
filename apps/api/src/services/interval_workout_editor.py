@@ -87,8 +87,8 @@ def interval_editor_snapshot(
     are always copied without alteration when the edit is applied.
 
     Batch 215: the editor used to open pre-filled with :func:`scale_block` — the
-    *Amber* preset — on every morning including a Red one, so on 2026-08-08 the
-    brief said 22 minutes and the one-tap editor offered 37. When today's verdict is
+    *Amber* preset — on every morning including a Red one, so the brief could say
+    one length and the one-tap editor offer a longer one. When today's verdict is
     Amber or Red the pre-filled block is now that verdict's own adjustment instead.
     """
     structured = structured or {}

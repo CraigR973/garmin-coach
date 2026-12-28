@@ -73,8 +73,8 @@ def test_the_plan_ride_is_as_planned_even_after_an_ftp_change() -> None:
     row = _sweet_spot(uuid.uuid4(), SAT)
     live = _plan(row)
     live["origin"] = "as_planned"
-    # 20 Oct 2026: profile FTP 280 -> 267; every pushed event still records 280.
-    plan_now = build_structured_workout_ir(row, ftp_watts=267)
+    # A new FTP moves the profile from 280 to 262; every pushed event still records 280.
+    plan_now = build_structured_workout_ir(row, ftp_watts=262)
     assert live != plan_now
     assert classify_live_ride(live, plan_ir=plan_now, this_day=[]) == LIVE_RIDE_AS_PLANNED
 
@@ -140,8 +140,8 @@ async def _carried_red_on(
         workout_date=row.workout_date,
         provider="intervals_icu",
         status=STATUS_PUSHED,
-        proposed_at_utc=datetime(2026, 10, 8, 9, 40),
-        pushed_at_utc=datetime(2026, 10, 8, 10, 7),
+        proposed_at_utc=datetime(2032, 6, 10, 9, 20),
+        pushed_at_utc=datetime(2032, 6, 10, 9, 55),
         structured_workout_ir=carried,
         intervals_payload=build_intervals_payload(carried),
         zwo_xml="",
@@ -197,7 +197,7 @@ async def test_the_daily_check_puts_the_plan_back_once(db_conn: AsyncConnection)
 
 @pytest.mark.asyncio
 async def test_the_daily_check_finds_nothing_after_an_ftp_change(db_conn: AsyncConnection) -> None:
-    """Production on 27 Oct: every event says 280 W, the profile says 267."""
+    """After a new FTP, every event says 280 W and the profile says 262."""
     user_id = uuid.uuid4()
     rows = [_sweet_spot(user_id, THU), _easy_z2(user_id, SAT), _easy_z2(user_id, SUN, long=True)]
     await _seed(db_conn, *rows)
@@ -214,11 +214,11 @@ async def test_the_daily_check_finds_nothing_after_an_ftp_change(db_conn: AsyncC
                 section="profile",
                 version=1,
                 is_active=True,
-                content={"ftpWatts": 267},
+                content={"ftpWatts": 262},
             )
         )
         await session.commit()
-        assert await service.rail._ftp_watts(user_id) == 267
+        assert await service.rail._ftp_watts(user_id) == 262
 
         assert await service.check_live_rides(user, start_date=THU, end_date=SUN) == []
         assert len(fake.updates) == 0
@@ -249,7 +249,7 @@ async def test_the_daily_check_leaves_this_days_changes_and_missing_events(
         await service.edit_today(user, planned_workout_id=friday.id, duration_scale_pct=80)
         # A later check-in reads Thursday again as Green: what he approved still stands.
         later = _morning(user_id, THU, "Green")
-        later.generated_at_utc = datetime(2026, 10, 8, 14, 0)
+        later.generated_at_utc = datetime(2032, 6, 10, 14, 0)
         session.add(later)
         await session.commit()
         writes = len(fake.updates)
@@ -320,7 +320,7 @@ async def test_home_gets_the_live_ride_for_a_red_substitution(db_conn: AsyncConn
 def _red_thursday_with_swap(
     user_id: uuid.UUID, sweet_spot_id: uuid.UUID, easy_id: uuid.UUID
 ) -> Analysis:
-    """8 Oct's stored morning: Red, the swap offer, both fixes listed, Sweet Spot short."""
+    """A stored Red morning: the swap offer, both fixes listed, Sweet Spot short."""
     at_risk = {
         "bucket": "sweet_spot",
         "label": "Sweet Spot",
@@ -335,7 +335,7 @@ def _red_thursday_with_swap(
         user_id=user_id,
         analysis_type="morning",
         subject_date=THU,
-        generated_at_utc=datetime(2026, 10, 8, 8, 40),
+        generated_at_utc=datetime(2032, 6, 10, 8, 15),
         prompt_version="morning-analysis-test",
         verdict="Red",
         context_packet={
@@ -367,7 +367,7 @@ def _red_thursday_with_swap(
                     },
                 ],
                 "weeklyMix": {
-                    "weekStart": date(2026, 10, 5).isoformat(),
+                    "weekStart": date(2032, 6, 7).isoformat(),
                     "subjectDate": THU.isoformat(),
                     "buckets": [at_risk],
                     "shortfall": {
@@ -451,7 +451,7 @@ async def test_after_the_move_the_week_mix_and_the_alert_read_the_live_week(
         service = ExecutableCoachingService(session, intervals_client=fake)
         await service.reconcile_deliveries(user, start_date=THU, end_date=SAT)
         morning = _red_thursday_with_swap(user_id, thursday.id, saturday.id)
-        previous = _morning(user_id, date(2026, 10, 7), "Green")
+        previous = _morning(user_id, date(2032, 6, 9), "Green")
         previous.context_packet = {
             "verdict": {
                 "status": "Green",
@@ -461,7 +461,7 @@ async def test_after_the_move_the_week_mix_and_the_alert_read_the_live_week(
         session.add_all([morning, previous])
         await session.commit()
 
-        # Before the move the alert would fire, as it did at 10:45 on 8 Oct.
+        # Before the move the alert would fire.
         before = await StateChangeCoachService(session)._candidates(user, as_of=THU)
         assert [c.snapshot.state_key for c in before] == ["weekly_mix:sweet_spot"]
 

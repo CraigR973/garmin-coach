@@ -1,6 +1,6 @@
 """Batch 407.12: the strength read gives his dumbbell rate from his dumbbell sessions.
 
-15 and 21 Dec: the read set his loaded-dumbbell sessions beside a weekly rate (and a trend)
+The read set his loaded-dumbbell sessions beside a weekly rate (and a trend)
 that counts every strength session, his bodyweight circuits included, and called it the
 dumbbell pace to get back to. The packet now carries the loaded sessions' own weekly rate,
 and the read is told which figure counts what. Every figure here is invented.

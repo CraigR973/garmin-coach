@@ -118,7 +118,7 @@ CALENDAR_DAY_KEY = "calendar_day_ordinal"
 #: scans. The interval a lever stands on now carries a Bonferroni allowance for every
 #: driver-outcome pair the drivers report scans (set below, after ``DRIVER_KEYS``), and
 #: the association must also hold, the same way, over his latest ``SEASON_NIGHTS``
-#: nights: on Sep–Nov 2026 data the bedroom link read -0.14 (-0.41 to +0.15), nothing.
+#: nights: over one autumn the bedroom link's interval took in zero, so it said nothing.
 SEASON_NIGHTS = 60
 
 OUTCOME_SLEEP_SCORE = "sleep_score"
@@ -163,9 +163,9 @@ BEDROOM_DRIVER_KEYS = (
 # Decision #429: measured at home, so they say nothing about a night he slept somewhere
 # else. The bedroom is the Hive sensor in his own room, which the poll keeps reading
 # through a holiday (the fan control stops, so the empty room runs warm), and the
-# weather is the forecast for home. On 18 Oct 2026, 13 of the 116 nights behind the
-# bedroom-temperature link with his HRV were holiday nights: without them the
-# calendar-adjusted association falls from -0.40 to -0.28.
+# weather is the forecast for home. One holiday's nights were behind part of the
+# bedroom-temperature link with his HRV: without them the calendar-adjusted
+# association was clearly weaker.
 HOME_LOCATION_DRIVER_KEYS = (
     *BEDROOM_DRIVER_KEYS,
     "overnight_low_c",
@@ -846,7 +846,7 @@ def driver_sentence(
 
     # Batch 249 (HS240-11): the difference is estimated from a split, so the
     # split is what gets reported. The old wording quoted the *total* pairs —
-    # "(64 nights measured)" for a 42/27 comparison — which reads as if every
+    # "(70 nights measured)" for a 40/30 comparison — which reads as if every
     # night had been exposed and overstates the evidence behind the number.
     return (
         f"Nights with {label} average {comparison} "

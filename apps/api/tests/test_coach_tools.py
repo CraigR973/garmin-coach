@@ -121,7 +121,7 @@ def test_every_fetchable_omission_names_a_tool_that_exists() -> None:
 def test_the_truncation_that_actually_fires_is_fetchable() -> None:
     """The whole-section drops are the rare case; a field truncation is the real one.
 
-    Measured on Mark's real 2026-09-06 block, ``omittedForLength`` was exactly
+    Measured on a real block, ``omittedForLength`` was exactly
     ``['latestReviews.conclusions(truncated)']`` and nothing else — the block was
     inside budget, so no section was dropped, but ``REVIEW_CONCLUSION_MAX_CHARS``
     still cut a review's conclusion at 900 characters. Mapping only the section

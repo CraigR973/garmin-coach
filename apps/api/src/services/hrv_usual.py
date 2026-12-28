@@ -33,7 +33,7 @@ from src.services.brief_app_sections import (
     section_span,
 )
 
-#: "your usual 53", "his usual HRV of 53 ms", "your recovery-week usual 55", "your usual 55
+#: "your usual 62", "his usual HRV of 62 ms", "your recovery-week usual 64", "your usual 64
 #: for a recovery week".
 _USUAL: Final = re.compile(
     r"\b(?:your|his)\s+(?P<week_before>recovery[- ]week\s+)?usual(?:\s+HRV)?(?:\s+of)?\s+"
@@ -41,7 +41,7 @@ _USUAL: Final = re.compile(
     r"(?P<week_after>,?\s+(?:(?:your|his)\s+usual\s+)?for\s+a\s+recovery\s+week)?",
     re.IGNORECASE,
 )
-#: "against 55, your usual for a recovery week" (the graded summary's own shape).
+#: "against 64, your usual for a recovery week" (the graded summary's own shape).
 _AGAINST: Final = re.compile(
     r"\bagainst\s+(?P<figure>\d{2,3}(?:\.\d)?)(?P<unit>\s?ms)?,\s+(?:your|his)\s+usual"
     r"(?P<week_after>\s+for\s+a\s+recovery\s+week)?\b",

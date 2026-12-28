@@ -526,7 +526,7 @@ class WorkoutDeliveryService:
         principle one method below — "an approved, pushed, failed or deleted
         proposal is a record of something that happened and is never rewritten".
 
-        On 22 Sep 2026 Mark rode a session the app would not deliver, and the
+        Mark once rode a session the app would not deliver, and the
         correction to his plan could not be made afterwards because this gate
         refused the past date as if it were a future one.
         """
@@ -1018,8 +1018,8 @@ class WorkoutDeliveryService:
         By its own id first. The date fallback serves events keyed to the slot before
         mixed days, so it is taken only for a ride, and never when the event belongs to
         another session still on the plan (Batch 335's rule for the daily check). Before
-        this the fallback was not scoped: on 2 Nov 2026 Mark moved Thursday's Dumbbells A
-        to Monday, and the move carried Thursday's sweet spot event with it and pointed
+        this the fallback was not scoped: moving a Thursday's Dumbbells A
+        to Monday once carried Thursday's sweet spot event with it and pointed
         its proposal at the strength row. A strength, flexibility or walking session
         never carries a Zwift event.
         """

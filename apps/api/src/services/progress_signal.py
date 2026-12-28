@@ -18,15 +18,15 @@ heartbeat across every ride (``insights.detect_ftp_drift``), which moved with th
 Every threshold here is **provisional** (Decision #459), chosen before his data could
 test it. Pure.
 
-Batch 367.1 (CI359-02, Decision #465): the note's first live firing, in the 1 Nov review,
+Batch 367.1 (CI359-02, Decision #465): the note's first live firing, in a weekly review,
 rested on a Zone 2 ride with six 12-second sprints and offered "a ramp test, or one small
 step up" into the recovery week the same review said needed no changes. So only key
 sessions count (VO₂, threshold, sweet spot: :data:`KEY_SESSION_TYPES`), and the note holds
 in a light week (the week reviewed or the week ahead) and within four weeks of a test,
 either side (:func:`progress_hold`). Both only add caution.
 
-Batch 367.2 (ST363-02, amends #459): ERG holds every target (55 of 55 work intervals since
-Plan No. 3), so "on target" carried no information and the note was a run of three
+Batch 367.2 (ST363-02, amends #459): ERG holds every target,
+so "on target" carried no information and the note was a run of three
 Greens, which shuffled mornings produce as often. The note now also needs what ERG cannot
 fix: each of the three sessions felt no harder than :data:`MANAGEABLE_EFFORT` out of 10 (his
 own check-in), and his heart rate at fixed power is not slipping. It says what happened and
@@ -52,7 +52,7 @@ MIN_RIDES_EACH: Final = 3
 POWER_BAND_WATTS: Final = 6.0
 #: A fall or rise in heart rate at that power smaller than this is noise.
 DRIFT_BPM: Final = 3.0
-#: Batch 367.3: his heart rate at Z2 power varies 3.56 bpm ride to ride (ST363-03, 39 rides);
+#: Batch 367.3: his heart rate at Z2 power varies by about this much ride to ride (ST363-03);
 #: a window's spread is never taken as smaller than this.
 RIDE_HR_SD_FLOOR: Final = 3.5
 #: Batch 367.3: a change must clear this many standard errors of the difference.

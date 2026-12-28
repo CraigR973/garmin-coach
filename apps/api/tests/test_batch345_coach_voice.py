@@ -280,14 +280,14 @@ def test_v26_reply_rule_repairs_the_patterns_the_v25_replay_found() -> None:
 
 
 def test_v27_reply_rule_leads_with_a_recorded_disruption_and_allows_asked_for_lists() -> None:
-    """Mark's 12–19 Oct chats: he had to argue the coach into his obvious holiday.
+    """Mark once had to argue the coach into the obvious cause, a holiday.
 
     v26's "never treat the timing of low readings as proof" gave the very sentence
     he objected to (the holiday's timing "doesn't establish it as the cause"). v27
     keeps that rule for timing alone and makes a recorded disruption its exception,
     without easing the call, its warnings or symptom advice. The plan builder shares
-    this rule, and on 13 Oct he asked it to list the plan's VO2 workouts, so a list
-    he asks for is allowed while an unrequested one stays out.
+    this rule, and there he may ask for a list of workouts, so a list he asks for is
+    allowed while an unrequested one stays out.
     """
     final = " ".join(FINAL_REPLY_RULE.split())
 

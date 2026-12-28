@@ -1,10 +1,10 @@
 """Batch 374 — moving a dumbbell session never moves the day's ride.
 
-At 16:05 UTC on 2 Nov 2026 Mark moved Dumbbells A from Thu 12 Nov to Mon 9 Nov. The strength
-row has no Zwift event of its own, so ``swap_day`` fell back to the day's live event, which
-was Thursday's sweet spot: it moved that event to Monday and pointed its proposal at the
-strength row. The orchestrator moved it back at 17:11 UTC. The rail now takes a day's event
-for a session only when the session is a ride and the event is not another live session's.
+Mark moved a dumbbell session from a Thursday to a Monday. The strength row has no Zwift event
+of its own, so ``swap_day`` fell back to the day's live event, which was Thursday's ride: it
+moved that event to Monday and pointed its proposal at the strength row. The rail now takes a
+day's event for a session only when the session is a ride and the event is not another live
+session's. The days and sessions here are invented.
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ def _ride(user_id: uuid.UUID, ride_id: uuid.UUID, day: date) -> PlannedWorkout:
         user_id=user_id,
         workout_date=day,
         version=1,
-        title="Sweet Spot (3 × 20 min @ 90%)",
+        title="Sweet Spot (2 × 25 min @ 90%)",
         workout_type="bike_sweet_spot",
         status="planned",
         is_active=True,
@@ -83,7 +83,7 @@ async def _proposal(session: AsyncSession, user_id: uuid.UUID) -> WorkoutDeliver
 async def test_moving_dumbbells_off_a_ride_day_leaves_the_ride_on_zwift(
     db_conn: AsyncConnection,
 ) -> None:
-    """2 Nov's move, replayed: A leaves Thursday, the sweet spot stays on Thursday."""
+    """That move, replayed: A leaves Thursday, the sweet spot stays on Thursday."""
     user_id, ride_id, a_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     await _seed_profile(db_conn, user_id)
     async with AsyncSession(bind=db_conn, expire_on_commit=False) as session:

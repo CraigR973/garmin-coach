@@ -145,19 +145,19 @@ def _ride(*segments: tuple[int, float, float]) -> list[tuple[float, float, float
     return samples
 
 
-#: 24 Sep's shape: steady at 136 bpm and 250 W, then 186, 197, 191, 181 with no change in
-#: power, back to 136 about 25 seconds later.
-SEP_24 = _ride((1740, 136, 250), (2, 186, 250), (2, 197, 250), (2, 191, 250), (2, 181, 250),
-               (26, 150, 0), (60, 136, 250))  # fmt: skip
+#: An invented jump: steady at 128 bpm and 235 W, then 179, 184, 191, 176 with no change in
+#: power, back to 128 about 25 seconds later.
+JUMP = _ride((1500, 128, 235), (2, 179, 235), (2, 184, 235), (2, 191, 235), (2, 176, 235),
+             (26, 144, 0), (60, 128, 235))  # fmt: skip
 
 
-def test_24_seps_jump_is_found() -> None:
+def test_a_jump_at_a_steady_effort_is_found() -> None:
     from src.services.heart_rate_jump import find_heart_rate_jump
 
-    jump = find_heart_rate_jump(SEP_24)
+    jump = find_heart_rate_jump(JUMP)
     assert jump is not None
-    assert (jump.from_bpm, jump.to_bpm, jump.above_max) == (136, 197, False)
-    assert jump.seconds <= 6 and jump.at_minute == 28
+    assert (jump.from_bpm, jump.to_bpm, jump.above_max) == (128, 191, False)
+    assert jump.seconds <= 8 and jump.at_minute == 24
 
 
 def test_a_strap_that_lost_contact_a_sprint_or_a_slow_climb_is_not_a_jump() -> None:
@@ -177,10 +177,10 @@ def test_a_heart_rate_well_past_his_recorded_maximum_is_one() -> None:
     assert find_heart_rate_jump(climb) is None
     jump = find_heart_rate_jump(climb, recorded_max_bpm=160)
     assert jump is not None and jump.above_max and jump.to_bpm == 171
-    # His maximum: the highest ride's, unless it stands far above the rest, as 197 did.
+    # His maximum: the highest ride's, unless it stands far above the rest, as a spike does.
     assert recorded_max_bpm([150] * 19) is None
     assert recorded_max_bpm([150] * 19 + [160]) == 160
-    assert recorded_max_bpm([150] * 18 + [160, 197]) == 160
+    assert recorded_max_bpm([150] * 18 + [160, 191]) == 160
     assert recorded_max_bpm([150] * 18 + [160, 170]) == 170
 
 
@@ -189,23 +189,23 @@ def test_home_asks_once_and_eases_the_hard_session_like_a_note() -> None:
     from src.services.symptom_check import ASK_SOURCE_RIDE, ride_jump_words
 
     words = ride_jump_words(
-        from_bpm=136,
-        to_bpm=197,
-        seconds=6,
+        from_bpm=128,
+        to_bpm=191,
+        seconds=8,
         above_max=False,
-        ride_date=date(2026, 9, 24),
-        today=date(2026, 9, 25),
+        ride_date=date(2032, 6, 10),
+        today=date(2032, 6, 11),
     )
     assert words == (
-        "On yesterday’s ride your heart rate jumped from 136 to 197 in 6 seconds, with no "
+        "On yesterday’s ride your heart rate jumped from 128 to 191 in 8 seconds, with no "
         "change in your power"
     )
-    jump = {"rideDate": "2026-09-24", "fromBpm": 136, "toBpm": 197}
+    jump = {"rideDate": "2032-06-10", "fromBpm": 128, "toBpm": 191}
     effects = with_ride_jump(NotesEffects(status="no_notes"), jump=jump, words=words)
     assert (effects.ask_symptom_question, effects.chest_question) == (True, True)
     assert (effects.ask_source, effects.symptom_answer) == (ASK_SOURCE_RIDE, None)
     # The brief can quote its figures: they are in the packet as numbers.
-    assert effects.to_packet()["rideJump"]["toBpm"] == 197
+    assert effects.to_packet()["rideJump"]["toBpm"] == 191
     # A note that already asks keeps its own question; the jump is still recorded.
     noted = NotesEffects(status="read", ask_symptom_question=True, ask_words="heartburn")
     kept = with_ride_jump(noted, jump=jump, words=words)
@@ -290,7 +290,7 @@ async def test_on_postgres_the_morning_finds_yesterdays_jump_in_the_stored_trace
     )
     session.add(player)
     await session.flush()
-    # Twenty earlier rides that never passed 160, then 24 Sep's.
+    # Twenty earlier rides that never passed 160, then the one with the jump.
     for day in range(20):
         session.add(
             Activity(
@@ -299,7 +299,7 @@ async def test_on_postgres_the_morning_finds_yesterdays_jump_in_the_stored_trace
                 garmin_activity_id=8_370_000 + day,
                 activity_name="Zwift",
                 activity_type="indoor_cycling",
-                start_utc=datetime(2026, 8, 1, 17) + timedelta(days=day),
+                start_utc=datetime(2032, 4, 17, 17) + timedelta(days=day),
                 duration_sec=3600,
                 max_heart_rate_bpm=150 + day // 2,
                 raw_summary={},
@@ -313,14 +313,14 @@ async def test_on_postgres_the_morning_finds_yesterdays_jump_in_the_stored_trace
             garmin_activity_id=8_370_100,
             activity_name="Zwift",
             activity_type="indoor_cycling",
-            start_utc=datetime(2026, 9, 24, 17),
+            start_utc=datetime(2032, 6, 10, 17),
             duration_sec=1900,
-            max_heart_rate_bpm=197,
+            max_heart_rate_bpm=191,
             raw_summary={},
         )
     )
     await session.flush()
-    for index, (t, hr, power) in enumerate(SEP_24):
+    for index, (t, hr, power) in enumerate(JUMP):
         session.add(
             ActivityTimeSeries(
                 id=uuid.uuid4(),
@@ -335,13 +335,13 @@ async def test_on_postgres_the_morning_finds_yesterdays_jump_in_the_stored_trace
     await session.flush()
 
     service = MorningAnalysisService(session)
-    found = await service._ride_heart_rate_jump(player, date(2026, 9, 25))
+    found = await service._ride_heart_rate_jump(player, date(2032, 6, 11))
     assert found is not None
     jump, ride_day, ended = found
-    assert (jump.from_bpm, jump.to_bpm, ride_day) == (136, 197, date(2026, 9, 24))
-    assert ended == datetime(2026, 9, 24, 17) + timedelta(seconds=1900)
+    assert (jump.from_bpm, jump.to_bpm, ride_day) == (128, 191, date(2032, 6, 10))
+    assert ended == datetime(2032, 6, 10, 17) + timedelta(seconds=1900)
     # Two mornings on, the ride is no longer the morning's to ask about.
-    assert await service._ride_heart_rate_jump(player, date(2026, 9, 27)) is None
+    assert await service._ride_heart_rate_jump(player, date(2032, 6, 13)) is None
     await session.close()
 
 
@@ -356,7 +356,7 @@ async def test_on_postgres_the_morning_finds_yesterdays_jump_in_the_stored_trace
         ((150, 110), "very_high", "no_hard_session"),
         ((165, 95), "high", "surveillance_only"),
         ((140, 100), "high", "surveillance_only"),
-        ((111, 71), "normal", "none"),
+        ((119, 74), "normal", "none"),
         ((1850, 90), "implausible", "none"),
         ((80, 120), "implausible", "none"),
         (None, None, "none"),
@@ -600,9 +600,9 @@ def test_the_words_are_the_drafts() -> None:
     repo = Path(__file__).resolve().parents[3]
     text = (repo / "docs" / "drafts" / "2026-11-04-batch-370-wording.md").read_text("utf-8")
     draft = " ".join(text.replace("\n> ", " ").replace("**", "").split())
-    yesterday, today = date(2026, 9, 24), date(2026, 9, 25)
+    yesterday, today = date(2032, 6, 10), date(2032, 6, 11)
     jump = ride_jump_words(
-        from_bpm=136, to_bpm=197, seconds=6, above_max=False, ride_date=yesterday, today=today
+        from_bpm=128, to_bpm=191, seconds=8, above_max=False, ride_date=yesterday, today=today
     )
     past_max = ride_jump_words(
         from_bpm=150, to_bpm=182, seconds=0, above_max=True, ride_date=yesterday, today=today

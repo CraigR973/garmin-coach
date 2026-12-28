@@ -1225,14 +1225,14 @@ async def test_morning_packet_overlays_live_vo2max_onto_athlete_profile(
 async def test_morning_packet_body_battery_reads_settled_row_not_morning_row(
     db_conn: AsyncConnection,
 ) -> None:
-    """Batch 216 regression, pinning Mark's 2026-08-19 report: the Body Battery
+    """Batch 216 regression, from a report of Mark's: the Body Battery
     charge row rendered with its baseline but a blank value because the packet
     read the morning wake row, which can never hold a complete local-day total.
     A settled row synced later in the day must be picked up instead — recovery
     reads (readiness/RHR/HRV) must stay on the morning row throughout."""
     session_factory = async_sessionmaker(bind=db_conn, expire_on_commit=False)
     user_id = uuid.uuid4()
-    subject_date = date(2026, 8, 19)
+    subject_date = date(2032, 6, 16)
 
     async with session_factory() as session:
         player = Profile(
@@ -1288,8 +1288,8 @@ async def test_morning_packet_body_battery_reads_settled_row_not_morning_row(
                 metric_key=key,
                 metric_label=label,
                 source="test",
-                window_start_date=date(2026, 5, 1),
-                window_end_date=date(2026, 8, 18),
+                window_start_date=date(2032, 2, 27),
+                window_end_date=date(2032, 6, 15),
                 sample_count=109,
                 excluded_sample_count=0,
                 mean_value=63.8,
@@ -1371,8 +1371,8 @@ async def test_live_morning_packet_surfaces_charge_and_explains_withheld_drain(
                 raw_payload={},
             )
             for key, label, mean, median, lower, upper in [
-                ("body_battery_charge", "Body Battery charge", 65.2, 68, 59.5, 72),
-                ("body_battery_drain", "Body Battery drain", 64.6, 67, 57.5, 75),
+                ("body_battery_charge", "Body Battery charge", 61.4, 64, 55.5, 70),
+                ("body_battery_drain", "Body Battery drain", 61.2, 63, 54.5, 71),
             ]
         )
         await session.commit()
@@ -1722,28 +1722,28 @@ def test_sleep_packet_local_clock_tolerates_missing_times_and_bad_zone() -> None
 
 
 def test_sleep_packet_labels_time_in_bed_and_asleep_separately() -> None:
-    """Batch 142 regression (his 2026-07-19 night): durationMin is Garmin
-    sleepTimeSeconds — time *asleep*, already excluding awake — so the packet must
-    also carry timeInBedMin (the bed->wake window) and an explicitly-named
-    timeAsleepMin. Bed 00:37 -> wake 08:05 is 7h28 in bed (448 min); 6h26 asleep
-    (386 min) with a 62-min awake window sits inside it. Surfacing both, labelled,
-    is what stops the read re-subtracting awake to invent a "5h5 actual sleep"."""
+    """Batch 142 regression: durationMin is Garmin sleepTimeSeconds — time
+    *asleep*, already excluding awake — so the packet must also carry timeInBedMin
+    (the bed->wake window) and an explicitly-named timeAsleepMin. Bed 00:20 -> wake
+    07:40 is 7h20 in bed (440 min); 6h30 asleep (390 min) with a 50-min awake window
+    sits inside it. Surfacing both, labelled, is what stops the read re-subtracting
+    awake to invent a shorter night."""
     packet = _sleep_packet(
         Sleep(
-            calendar_date=date(2026, 7, 19),
-            sleep_start_utc=datetime(2026, 7, 19, 0, 37),
-            sleep_end_utc=datetime(2026, 7, 19, 8, 5),
-            duration_sec=6 * 3600 + 26 * 60,  # 6h26 asleep (sleepTimeSeconds)
-            awake_sleep_sec=62 * 60,
+            calendar_date=date(2026, 7, 22),
+            sleep_start_utc=datetime(2026, 7, 22, 0, 20),
+            sleep_end_utc=datetime(2026, 7, 22, 7, 40),
+            duration_sec=6 * 3600 + 30 * 60,  # 6h30 asleep (sleepTimeSeconds)
+            awake_sleep_sec=50 * 60,
         ),
         None,
         "Europe/London",
     )
     assert packet is not None
-    assert packet["timeInBedMin"] == 448  # 7h28 bed->wake window
-    assert packet["timeAsleepMin"] == 386  # 6h26 asleep
-    assert packet["durationMin"] == 386  # unchanged: still the asleep figure
-    assert packet["awakeSleepMin"] == 62
+    assert packet["timeInBedMin"] == 440  # 7h20 bed->wake window
+    assert packet["timeAsleepMin"] == 390  # 6h30 asleep
+    assert packet["durationMin"] == 390  # unchanged: still the asleep figure
+    assert packet["awakeSleepMin"] == 50
     # in bed = asleep + awake (+ any unmeasurable); never asleep - awake
     assert packet["timeInBedMin"] == packet["timeAsleepMin"] + packet["awakeSleepMin"]
 
@@ -1754,19 +1754,19 @@ def test_sleep_packet_time_in_bed_falls_back_to_component_sum_without_window() -
     figure while time asleep is unaffected."""
     packet = _sleep_packet(
         Sleep(
-            calendar_date=date(2026, 7, 19),
-            sleep_start_utc=datetime(2026, 7, 19, 0, 37),
+            calendar_date=date(2026, 7, 22),
+            sleep_start_utc=datetime(2026, 7, 22, 0, 20),
             sleep_end_utc=None,  # watch dropped the wake timestamp
-            duration_sec=6 * 3600 + 26 * 60,  # 386 min asleep
-            awake_sleep_sec=62 * 60,  # 62 min awake
+            duration_sec=6 * 3600 + 30 * 60,  # 390 min asleep
+            awake_sleep_sec=50 * 60,  # 50 min awake
             unmeasurable_sleep_sec=6 * 60,  # 6 min unmeasurable
         ),
         None,
         "Europe/London",
     )
     assert packet is not None
-    assert packet["timeInBedMin"] == 454  # 386 + 62 + 6, summed
-    assert packet["timeAsleepMin"] == 386
+    assert packet["timeInBedMin"] == 446  # 390 + 50 + 6, summed
+    assert packet["timeAsleepMin"] == 390
 
 
 def test_date_label_is_authoritative_and_portable() -> None:
@@ -1822,7 +1822,7 @@ def test_system_prompt_bans_utc_and_raw_score_and_uses_local_fields() -> None:
 def test_system_prompt_states_time_in_bed_and_asleep_without_re_subtracting_awake() -> None:
     """Batch 142: the read must state time-in-bed from timeInBedMin and time-asleep
     from timeAsleepMin, and never subtract awake from the asleep total — the
-    testable guard against the 2026-07-19 "5h5 actual sleep" mislabelling."""
+    testable guard against an invented, shorter "actual sleep"."""
     assert "timeInBedMin" in SYSTEM_PROMPT
     assert "timeAsleepMin" in SYSTEM_PROMPT
     normalized = " ".join(SYSTEM_PROMPT.lower().split())
@@ -2075,9 +2075,9 @@ async def test_yesterday_load_includes_whole_day_cost_without_exercise(
             DailyMetric(
                 user_id=user_id,
                 calendar_date=subject_date - timedelta(days=1),
-                stress_avg=61,
-                body_battery_drained=78,
-                body_battery_end=9,
+                stress_avg=47,
+                body_battery_drained=74,
+                body_battery_end=13,
                 raw_payload=_daily_aggregate_raw(
                     subject_date - timedelta(days=1),
                     "2026-07-29T00:00:00.0",
@@ -2099,9 +2099,9 @@ async def test_yesterday_load_includes_whole_day_cost_without_exercise(
     assert packet["totalTrainingLoad"] == 0
     assert packet["wholeDayCost"] == {
         "calendarDate": "2026-07-28",
-        "allDayStressAvg": 61,
-        "bodyBatteryDrained": 78,
-        "bodyBatteryEnd": 9,
+        "allDayStressAvg": 47,
+        "bodyBatteryDrained": 74,
+        "bodyBatteryEnd": 13,
         "coverage": {
             "status": "complete",
             "stressStatus": "complete",
@@ -2115,14 +2115,14 @@ async def test_yesterday_load_includes_whole_day_cost_without_exercise(
             "bodyBatteryDrained": {
                 "metricKey": "body_battery_drain",
                 "label": "Body Battery drain",
-                "baselineMedian": 67.0,
-                "baselineMean": 64.58,
+                "baselineMedian": 63.0,
+                "baselineMean": 61.25,
                 "deltaVsBaseline": 11.0,
                 # Batch 389: a whole-number metric's range is whole, rounded inwards
-                # (the stored lower quartile is 57.5).
-                "lowerQuartile": 58,
-                "upperQuartile": 75,
-                "sampleCount": 83,
+                # (the stored lower quartile is 54.5).
+                "lowerQuartile": 55,
+                "upperQuartile": 71,
+                "sampleCount": 79,
             },
             "allDayStressAvg": {
                 "metricKey": "stress_avg",
@@ -2428,7 +2428,7 @@ _HARD_VO2_STRUCTURED = {
 }
 
 
-_MARK_0808_STRUCTURED = {
+_EASY_ZONE_TWO_STRUCTURED = {
     "format": "bike",
     "steps": [
         {"ramp": [50, 65], "label": "Warm-up ramp 50→65%", "minutes": 5},
@@ -2438,23 +2438,22 @@ _MARK_0808_STRUCTURED = {
 }
 
 
-def _mark_0808_ride() -> PlannedWorkout:
+def _easy_zone_two_ride() -> PlannedWorkout:
     return _bike_workout(
-        workout_date=date(2026, 8, 8),
-        title="Easy Z2 (No Sprints)",
+        workout_date=date(2032, 6, 12),
+        title="Easy Z2",
         workout_type="bike_endurance",
         status="planned",
         intensity_target="Zone 2 ~65–72% FTP",
-        structured_workout=_MARK_0808_STRUCTURED,
+        structured_workout=_EASY_ZONE_TWO_STRUCTURED,
     )
 
 
 def test_red_packet_holds_zone_two_and_the_copy_stops_substituting_it() -> None:
-    """Batch 215, pinned on the read Mark actually got. The stored 2026-08-08 packet
-    reads ``adjustedDurationMin: 22, adjustedWorkPowerPct: 60,
-    intensityHeldAtEndurance: false`` and the brief said "cut to 22 minutes at 60%
-    FTP". His objection was that the easy ride is what helps him sleep."""
-    ride = _mark_0808_ride()
+    """Batch 215. Before it, the packet read ``adjustedDurationMin: 22,
+    adjustedWorkPowerPct: 60, intensityHeldAtEndurance: false`` and the brief said
+    so, though an easy ride is the one that helps sleep."""
+    ride = _easy_zone_two_ride()
 
     packet = _red_ride_adjustment([ride])
 
@@ -2543,7 +2542,7 @@ def test_a_companion_session_reaches_the_packet_from_the_days_plan() -> None:
     """215.5 through the packet path: the day's other sessions are resolved from the
     planned workouts already in hand, so the brief quotes the same gated figure the
     delivery rail applies. A skipped companion is not load."""
-    ride = _mark_0808_ride()
+    ride = _easy_zone_two_ride()
     strength = _bike_workout(
         workout_date=date(2026, 8, 8),
         title="Recovery Morning Routine",
@@ -2570,7 +2569,7 @@ def test_red_plan_adjustment_instruction_follows_the_transform() -> None:
     """The instruction handed to the model must not assert a substitution that did
     not happen — that is the same class of false deterministic fact Batch 214 found
     the model will rationalise rather than contradict."""
-    endurance = _red_plan_lines([_mark_0808_ride()])
+    endurance = _red_plan_lines([_easy_zone_two_ride()])
     assert any("Hold Zone 2" in line for line in endurance)
     assert any("sleep pressure" in line for line in endurance)
     assert not any("Substitute recovery" in line for line in endurance)
@@ -2822,7 +2821,7 @@ def _closed_day_row(*, drained: int, stress: float, end: int) -> DailyMetric:
 
 
 def _drain_baseline() -> MetricBaseline:
-    """Mark's live baseline as stored on 2026-08-25 (n=83 over 84 nights)."""
+    """An invented baseline, as the refresh stores one."""
     return MetricBaseline(
         user_id=uuid.uuid4(),
         metric_key="body_battery_drain",
@@ -2830,36 +2829,36 @@ def _drain_baseline() -> MetricBaseline:
         source="db_history",
         window_start_date=date(2026, 5, 29),
         window_end_date=date(2026, 8, 20),
-        sample_count=83,
+        sample_count=79,
         excluded_sample_count=0,
-        mean_value=64.58,
-        median_value=67.0,
-        lower_quartile_value=57.5,
-        upper_quartile_value=75.0,
+        mean_value=61.25,
+        median_value=63.0,
+        lower_quartile_value=54.5,
+        upper_quartile_value=71.0,
     )
 
 
 def test_complete_yesterday_drain_carries_its_baseline_and_delta() -> None:
-    """Mark's report: the figure reaches the read, the comparison never does.
+    """The figure reached the read and the comparison never did.
 
-    The 2026-08-25 packet held `bodyBatteryDrained: 66` beside a stored median of
-    67 and nothing joined them.
+    A packet held `bodyBatteryDrained` beside a stored median and nothing joined
+    them.
     """
     packet = _yesterday_load_packet(
         [],
         [],
-        DayAggregates.from_metric(_closed_day_row(drained=66, stress=24.0, end=35)),
+        DayAggregates.from_metric(_closed_day_row(drained=62, stress=27.0, end=31)),
         [_drain_baseline()],
     )["wholeDayCost"]
 
-    assert packet["bodyBatteryDrained"] == 66
+    assert packet["bodyBatteryDrained"] == 62
     drain = packet["baselines"]["bodyBatteryDrained"]
-    assert drain["baselineMedian"] == 67.0
+    assert drain["baselineMedian"] == 63.0
     assert drain["deltaVsBaseline"] == pytest.approx(-1.0)
-    # Batch 389: whole, rounded inwards from the stored 57.5.
-    assert drain["lowerQuartile"] == 58
-    assert drain["upperQuartile"] == 75
-    assert drain["sampleCount"] == 83
+    # Batch 389: whole, rounded inwards from the stored 54.5.
+    assert drain["lowerQuartile"] == 55
+    assert drain["upperQuartile"] == 71
+    assert drain["sampleCount"] == 79
     assert "unavailableReason" not in drain
 
 
@@ -2869,7 +2868,7 @@ def test_a_figure_with_no_stored_baseline_says_so_rather_than_comparing() -> Non
     packet = _yesterday_load_packet(
         [],
         [],
-        DayAggregates.from_metric(_closed_day_row(drained=66, stress=24.0, end=35)),
+        DayAggregates.from_metric(_closed_day_row(drained=62, stress=27.0, end=31)),
         [_drain_baseline()],
     )["wholeDayCost"]
 
@@ -2925,6 +2924,6 @@ def test_morning_metrics_table_drain_row_is_untouched_by_batch_226() -> None:
     drain = next(r for r in rows if r["metricKey"] == "body_battery_drain")
     assert drain["currentValue"] is None
     assert "still a part-day value" in drain["unavailableReason"]
-    # Batch 389: whole, rounded inwards from the stored 57.5.
-    assert drain["lowerQuartile"] == 58
-    assert drain["upperQuartile"] == 75
+    # Batch 389: whole, rounded inwards from the stored 54.5.
+    assert drain["lowerQuartile"] == 55
+    assert drain["upperQuartile"] == 71

@@ -1,12 +1,12 @@
 """Batch 347: the weekly review and the morning brief give a recorded disruption first.
 
-Mark's strongest complaint of 12–19 Oct 2026 was the app treating the effects of his
-27 Sep–6 Oct holiday and a night away as concerns. The chat answers it with v27
-(Decision #430); this batch gives the two stored reads the same rule over one shared
-record, ``recordedDisruptions``, because the weekly review could not see a holiday at all.
+The app once treated the effects of a holiday and a night away as concerns. The chat
+answers that with v27 (Decision #430); this batch gives the two stored reads the same rule
+over one shared record, ``recordedDisruptions``, because the weekly review could not see a
+holiday at all.
 
-The words quoted below are made up for the tests. Mark's own words never enter this
-public repository.
+The words and dates below are made up for the tests. Mark's own never enter this public
+repository.
 """
 
 from __future__ import annotations
@@ -79,9 +79,9 @@ from src.services.symptom_check import (
 from tests.test_batch_296_graded_colour import _seed_one_poor_night
 
 HOLIDAY = HolidayWindow(
-    start_date=date(2026, 9, 27),
-    end_date=date(2026, 10, 6),
-    paused_at_utc=datetime(2026, 9, 27, 10, 6),
+    start_date=date(2032, 5, 2),
+    end_date=date(2032, 5, 11),
+    paused_at_utc=datetime(2032, 5, 1, 17, 30),
 )
 
 
@@ -131,18 +131,18 @@ def _build(
 
 
 def test_a_holiday_covers_the_mornings_he_woke_away_and_settles_a_week_later() -> None:
-    [item] = _build(windows=[HOLIDAY], as_of=date(2026, 10, 11))
-    # Overnight away is end-exclusive (Decision #213): nights 27 Sep to 5 Oct, waking
-    # 28 Sep to 6 Oct; the night he came home was at home.
+    [item] = _build(windows=[HOLIDAY], as_of=date(2032, 5, 16))
+    # Overnight away is end-exclusive (Decision #213): nights 2 to 10 May, waking 3 to
+    # 11 May; the night he came home was at home.
     assert item == {
         "reason": "holiday",
-        "startDate": "2026-09-27",
-        "endDate": "2026-10-06",
-        "startDay": "Sunday 27 Sep",  # Batch 407
-        "endDay": "Tuesday 6 Oct",
-        "firstMorning": "2026-09-28",
-        "lastMorning": "2026-10-06",
-        "settleBy": "2026-10-13",
+        "startDate": "2032-05-02",
+        "endDate": "2032-05-11",
+        "startDay": "Sunday 2 May",  # Batch 407
+        "endDay": "Tuesday 11 May",
+        "firstMorning": "2032-05-03",
+        "lastMorning": "2032-05-11",
+        "settleBy": "2032-05-18",
         "stage": STAGE_SETTLING,
         "basis": BASIS_HOLIDAY,
     }
@@ -152,12 +152,12 @@ def test_a_holiday_covers_the_mornings_he_woke_away_and_settles_a_week_later() -
 @pytest.mark.parametrize(
     ("as_of", "stage"),
     [
-        (date(2026, 10, 1), STAGE_ONGOING),
-        (date(2026, 10, 6), STAGE_ONGOING),
-        (date(2026, 10, 7), STAGE_SETTLING),
-        (date(2026, 10, 13), STAGE_SETTLING),
-        (date(2026, 10, 14), STAGE_PAST),
-        (date(2026, 10, 18), STAGE_PAST),
+        (date(2032, 5, 6), STAGE_ONGOING),
+        (date(2032, 5, 11), STAGE_ONGOING),
+        (date(2032, 5, 12), STAGE_SETTLING),
+        (date(2032, 5, 18), STAGE_SETTLING),
+        (date(2032, 5, 19), STAGE_PAST),
+        (date(2032, 5, 23), STAGE_PAST),
     ],
 )
 def test_the_stage_is_read_from_the_reads_own_date(as_of: date, stage: str) -> None:
@@ -167,40 +167,40 @@ def test_the_stage_is_read_from_the_reads_own_date(as_of: date, stage: str) -> N
 
 def test_a_window_with_no_night_away_is_not_a_disruption() -> None:
     day_trip = HolidayWindow(
-        start_date=date(2026, 10, 10),
-        end_date=date(2026, 10, 10),
-        paused_at_utc=datetime(2026, 10, 9, 18, 0),
+        start_date=date(2032, 5, 15),
+        end_date=date(2032, 5, 15),
+        paused_at_utc=datetime(2032, 5, 14, 18, 0),
     )
-    assert _build(windows=[day_trip], as_of=date(2026, 10, 12)) == []
+    assert _build(windows=[day_trip], as_of=date(2032, 5, 17)) == []
 
 
 def test_a_resumed_holiday_still_records_where_he_was() -> None:
     resumed = HolidayWindow(
-        start_date=date(2026, 7, 12),
-        end_date=date(2026, 7, 16),
-        paused_at_utc=datetime(2026, 7, 10, 19, 31),
-        resumed_at_utc=datetime(2026, 7, 16, 12, 0),
+        start_date=date(2032, 2, 15),
+        end_date=date(2032, 2, 19),
+        paused_at_utc=datetime(2032, 2, 12, 18, 15),
+        resumed_at_utc=datetime(2032, 2, 19, 12, 0),
     )
-    [item] = _build(windows=[resumed], as_of=date(2026, 7, 20))
-    assert (item["firstMorning"], item["lastMorning"]) == ("2026-07-13", "2026-07-16")
+    [item] = _build(windows=[resumed], as_of=date(2032, 2, 23))
+    assert (item["firstMorning"], item["lastMorning"]) == ("2032-02-16", "2032-02-19")
 
 
 def test_only_disruptions_that_touch_the_window_are_carried_with_their_true_dates() -> None:
-    july = HolidayWindow(
-        start_date=date(2026, 7, 12),
-        end_date=date(2026, 7, 16),
-        paused_at_utc=datetime(2026, 7, 10, 19, 31),
+    ended = HolidayWindow(
+        start_date=date(2032, 2, 15),
+        end_date=date(2032, 2, 19),
+        paused_at_utc=datetime(2032, 2, 12, 18, 15),
     )
     planned = HolidayWindow(
-        start_date=date(2026, 12, 20),
-        end_date=date(2026, 12, 28),
-        paused_at_utc=datetime(2026, 10, 1, 9, 0),
+        start_date=date(2032, 7, 25),
+        end_date=date(2032, 8, 2),
+        paused_at_utc=datetime(2032, 5, 6, 9, 0),
     )
-    items = _build(windows=[july, HOLIDAY, planned], as_of=date(2026, 10, 21))
-    # July ended long before the 28 mornings; December has not started. The holiday's
-    # first morning is before the window opens (24 Sep), and its true dates are kept.
-    assert [item["startDate"] for item in items] == ["2026-09-27"]
-    assert _build(windows=[HOLIDAY], as_of=date(2026, 11, 3)) == []
+    items = _build(windows=[ended, HOLIDAY, planned], as_of=date(2032, 5, 26))
+    # One ended long before the 28 mornings and one has not started. The holiday's first
+    # morning is before the window opens (29 Apr), and its true dates are kept.
+    assert [item["startDate"] for item in items] == ["2032-05-02"]
+    assert _build(windows=[HOLIDAY], as_of=date(2032, 6, 8)) == []
 
 
 # -- his check-ins -----------------------------------------------------------------------
@@ -208,19 +208,19 @@ def test_only_disruptions_that_touch_the_window_are_carried_with_their_true_date
 
 def test_a_night_away_he_reports_for_last_night_is_recorded_with_his_words() -> None:
     check_in = CheckInRecord(
-        entry_date=date(2026, 10, 19),
+        entry_date=date(2032, 5, 24),
         reading=_reading(travel=_flag(when="last_night", words="stayed away overnight")),
     )
-    [item] = _build(check_ins=[check_in], as_of=date(2026, 10, 21))
+    [item] = _build(check_ins=[check_in], as_of=date(2032, 5, 26))
     assert item == {
         "reason": "travel",
-        "startDate": "2026-10-19",
-        "endDate": "2026-10-19",
-        "startDay": "Monday 19 Oct",  # Batch 407
-        "endDay": "Monday 19 Oct",
-        "firstMorning": "2026-10-19",
-        "lastMorning": "2026-10-19",
-        "settleBy": "2026-10-26",
+        "startDate": "2032-05-24",
+        "endDate": "2032-05-24",
+        "startDay": "Monday 24 May",  # Batch 407
+        "endDay": "Monday 24 May",
+        "firstMorning": "2032-05-24",
+        "lastMorning": "2032-05-24",
+        "settleBy": "2032-05-31",
         "stage": STAGE_SETTLING,
         "basis": BASIS_NOTE,
         "words": ["stayed away overnight"],
@@ -229,21 +229,21 @@ def test_a_night_away_he_reports_for_last_night_is_recorded_with_his_words() -> 
 
 def test_a_note_that_places_a_cause_earlier_records_nothing() -> None:
     check_in = CheckInRecord(
-        entry_date=date(2026, 10, 9),
+        entry_date=date(2032, 5, 14),
         reading=_reading(
             travel=_flag(when="earlier", words="after the trip"),
             alcohol=_flag(when="earlier", words="a few drinks while away"),
         ),
     )
-    assert _build(check_ins=[check_in], as_of=date(2026, 10, 10)) == []
+    assert _build(check_ins=[check_in], as_of=date(2032, 5, 15)) == []
 
 
 def test_alcohol_last_night_is_recorded() -> None:
     check_in = CheckInRecord(
-        entry_date=date(2026, 10, 15),
+        entry_date=date(2032, 5, 20),
         reading=_reading(alcohol=_flag(when="last_night", words="two glasses of wine")),
     )
-    [item] = _build(check_ins=[check_in], as_of=date(2026, 10, 15))
+    [item] = _build(check_ins=[check_in], as_of=date(2032, 5, 20))
     assert (item["reason"], item["stage"], item["words"]) == (
         "alcohol",
         STAGE_ONGOING,
@@ -254,7 +254,7 @@ def test_alcohol_last_night_is_recorded() -> None:
 def test_illness_is_a_cold_fever_or_aches_and_never_chest_or_heart() -> None:
     """Craig, 22 Oct: never frame a chest or heart report as a dip to wait out."""
 
-    day = date(2026, 10, 15)
+    day = date(2032, 5, 20)
     written = CheckInRecord(
         entry_date=day,
         reading=_reading(head_cold=_flag(words="streaming cold")),
@@ -287,17 +287,17 @@ def test_illness_is_a_cold_fever_or_aches_and_never_chest_or_heart() -> None:
 
 
 def test_an_illness_answer_is_recorded_once_across_the_days_he_gave_it() -> None:
-    days = [date(2026, 10, 14) + timedelta(days=offset) for offset in range(3)]
+    days = [date(2032, 5, 19) + timedelta(days=offset) for offset in range(3)]
     check_ins = [CheckInRecord(entry_date=day, symptoms=SYMPTOMS_HEAD_COLD) for day in days]
     check_ins.append(CheckInRecord(entry_date=days[-1], symptoms=SYMPTOMS_HEAD_COLD))
-    [item] = _build(check_ins=check_ins, as_of=date(2026, 10, 17))
-    assert (item["firstMorning"], item["lastMorning"]) == ("2026-10-14", "2026-10-16")
+    [item] = _build(check_ins=check_ins, as_of=date(2032, 5, 22))
+    assert (item["firstMorning"], item["lastMorning"]) == ("2032-05-19", "2032-05-21")
     assert item["basis"] == BASIS_SYMPTOM_ANSWER
     assert item["words"] == [SYMPTOM_LABELS[SYMPTOMS_HEAD_COLD]]
 
 
 def test_a_tapped_and_a_written_illness_keep_their_own_basis() -> None:
-    day = date(2026, 10, 14)
+    day = date(2032, 5, 19)
     check_ins = [
         CheckInRecord(entry_date=day, symptoms=SYMPTOMS_FEVER_ACHES),
         CheckInRecord(
@@ -320,45 +320,45 @@ def test_consecutive_nights_away_merge_and_a_gap_starts_a_new_one() -> None:
         )
 
     items = _build(
-        check_ins=[away(date(2026, 10, 12)), away(date(2026, 10, 13)), away(date(2026, 10, 16))],
-        as_of=date(2026, 10, 18),
+        check_ins=[away(date(2032, 5, 17)), away(date(2032, 5, 18)), away(date(2032, 5, 21))],
+        as_of=date(2032, 5, 23),
     )
     assert [(item["firstMorning"], item["lastMorning"]) for item in items] == [
-        ("2026-10-12", "2026-10-13"),
-        ("2026-10-16", "2026-10-16"),
+        ("2032-05-17", "2032-05-18"),
+        ("2032-05-21", "2032-05-21"),
     ]
     assert items[0]["words"] == ["hotel"]
 
 
 def test_a_night_away_inside_a_holiday_adds_nothing_and_one_after_it_stays() -> None:
     inside = CheckInRecord(
-        entry_date=date(2026, 10, 1),
+        entry_date=date(2032, 5, 6),
         reading=_reading(travel=_flag(words="still away")),
     )
     after = CheckInRecord(
-        entry_date=date(2026, 10, 19),
+        entry_date=date(2032, 5, 24),
         reading=_reading(travel=_flag(when="last_night", words="away overnight")),
     )
-    items = _build(windows=[HOLIDAY], check_ins=[inside, after], as_of=date(2026, 10, 21))
+    items = _build(windows=[HOLIDAY], check_ins=[inside, after], as_of=date(2032, 5, 26))
     assert [(item["reason"], item["firstMorning"]) for item in items] == [
-        ("holiday", "2026-09-28"),
-        ("travel", "2026-10-19"),
+        ("holiday", "2032-05-03"),
+        ("travel", "2032-05-24"),
     ]
 
 
 def test_training_load_and_deliberate_rest_are_not_disruptions() -> None:
     check_in = CheckInRecord(
-        entry_date=date(2026, 10, 14),
+        entry_date=date(2032, 5, 19),
         reading=_reading(
             training_load=_flag(words="big week"),
             deliberate_rest=_flag(words="planned easy day"),
         ),
     )
-    assert _build(check_ins=[check_in], as_of=date(2026, 10, 14)) == []
+    assert _build(check_ins=[check_in], as_of=date(2032, 5, 19)) == []
 
 
 def test_his_words_are_distinct_and_bounded() -> None:
-    days = [date(2026, 10, 10) + timedelta(days=offset) for offset in range(5)]
+    days = [date(2032, 5, 15) + timedelta(days=offset) for offset in range(5)]
     check_ins = [
         CheckInRecord(
             entry_date=day,
@@ -375,49 +375,51 @@ def test_the_record_says_what_it_holds_and_items_have_a_readable_basis() -> None
     record = build_recorded_disruptions(
         windows=[HOLIDAY],
         check_ins=[],
-        window_start=date(2026, 9, 21),
-        as_of=date(2026, 10, 18),
+        window_start=date(2032, 4, 26),
+        as_of=date(2032, 5, 23),
     ).to_packet()
-    assert (record["from"], record["asOf"]) == ("2026-09-21", "2026-10-18")
+    assert (record["from"], record["asOf"]) == ("2032-04-26", "2032-05-23")
     assert "never chest or heart" in record["meaning"]
     assert "not on record" in record["meaning"]
     assert facts_missing_basis({"recordedDisruptions": record}) == ()
 
 
-def test_the_record_on_22_oct_is_the_holiday_and_one_night_away() -> None:
-    """Production's shape, read-only on 22 Oct: notes from 1 Oct, the holiday, 19 Oct."""
+def test_the_record_is_the_holiday_and_one_night_away() -> None:
+    """Notes from the holiday and the days after it, then one night away."""
 
     check_ins = [
-        CheckInRecord(entry_date=date(2026, 10, 1), reading=_reading(travel=_flag())),
+        CheckInRecord(entry_date=date(2032, 5, 5), reading=_reading(travel=_flag())),
         CheckInRecord(
-            entry_date=date(2026, 10, 5),
+            entry_date=date(2032, 5, 9),
             reading=_reading(travel=_flag(when="earlier"), alcohol=_flag(when="earlier")),
         ),
         *(
             CheckInRecord(entry_date=day, reading=_reading(travel=_flag(when="earlier")))
-            for day in (date(2026, 10, 7), date(2026, 10, 9), date(2026, 10, 12))
+            for day in (date(2032, 5, 13), date(2032, 5, 15), date(2032, 5, 16))
         ),
         CheckInRecord(
-            entry_date=date(2026, 10, 19),
+            entry_date=date(2032, 5, 24),
             reading=_reading(travel=_flag(when="last_night", words="away overnight")),
         ),
     ]
-    on_18 = _build(windows=[HOLIDAY], check_ins=check_ins, as_of=date(2026, 10, 18))
-    on_21 = _build(windows=[HOLIDAY], check_ins=check_ins, as_of=date(2026, 10, 21))
-    assert [(item["reason"], item["stage"]) for item in on_18] == [("holiday", STAGE_PAST)]
-    assert [(item["reason"], item["stage"]) for item in on_21] == [
+    before = _build(windows=[HOLIDAY], check_ins=check_ins, as_of=date(2032, 5, 23))
+    after_it = _build(windows=[HOLIDAY], check_ins=check_ins, as_of=date(2032, 5, 26))
+    assert [(item["reason"], item["stage"]) for item in before] == [("holiday", STAGE_PAST)]
+    assert [(item["reason"], item["stage"]) for item in after_it] == [
         ("holiday", STAGE_PAST),
         ("travel", STAGE_SETTLING),
     ]
-    # The 12–18 Oct review looks back to 21 Sep and sees the holiday; so does 5–11 Oct's,
+    # The 17–23 May review looks back to 26 Apr and sees the holiday; so does 10–16 May's,
     # where it is still settling when the week ends.
-    review_11 = _build(
+    week_before = _build(
         windows=[HOLIDAY],
         check_ins=check_ins,
-        as_of=date(2026, 10, 11),
+        as_of=date(2032, 5, 16),
         lookback=6 + REVIEW_LOOKBACK_DAYS,
     )
-    assert [(item["reason"], item["stage"]) for item in review_11] == [("holiday", STAGE_SETTLING)]
+    assert [(item["reason"], item["stage"]) for item in week_before] == [
+        ("holiday", STAGE_SETTLING)
+    ]
 
 
 # -- the rule, shared verbatim ---------------------------------------------------------
@@ -434,7 +436,7 @@ def test_both_stored_reads_carry_the_rule_verbatim() -> None:
 
 def test_the_rule_names_the_fields_the_record_writes() -> None:
     record = build_recorded_disruptions(
-        windows=[HOLIDAY], check_ins=[], window_start=date(2026, 9, 21), as_of=date(2026, 10, 9)
+        windows=[HOLIDAY], check_ins=[], window_start=date(2032, 4, 26), as_of=date(2032, 5, 14)
     ).to_packet()
     [item] = record["items"]
     for field in ("firstMorning", "lastMorning", "settleBy"):
@@ -455,7 +457,7 @@ def test_the_rule_gives_the_disruption_first_and_keeps_the_call() -> None:
     assert "one possibility among several" not in rule
     assert "Say what would confirm it, giving the date" in rule
     assert "back in his usual range by settleBy" in rule
-    # The 12 Oct brief recited "the app's rule"; the 11 Oct review "the app's settle window".
+    # A brief once recited "the app's rule", and a review "the app's settle window".
     assert "Say it as a coach would, never as a rule or a window the app applies" in rule
     assert "do not stretch it to the rest" in rule
     assert "Raise a dip as a concern only when it is still there after settleBy" in rule
@@ -464,7 +466,7 @@ def test_the_rule_gives_the_disruption_first_and_keeps_the_call() -> None:
 
 
 def test_the_brief_reads_a_chronic_count_as_a_dip_and_keeps_the_calls_reason() -> None:
-    """The 18 Oct replay: HRV back that morning, so the card's 18 of 28 got no holiday."""
+    """A replay: HRV back that morning, so the card's missed nights got no holiday."""
 
     note = " ".join(DISRUPTION_RECORD_NOTE.split())
     assert "count of missed nights is a dip on those nights, even when today's numbers" in note
@@ -476,7 +478,7 @@ def test_the_weekly_review_speaks_in_plain_words() -> None:
     prompt = " ".join(REVIEW_SYSTEM_PROMPT.split())
     assert "**Trends**, **Wins**, **Worth watching**, and **Recommendations**" in prompt
     assert "**Concerns**" not in prompt
-    # The 11 Oct replay put a settling holiday dip under Worth watching: it is a trend.
+    # A replay put a settling holiday dip under Worth watching: it is a trend.
     assert "never a dip a recorded disruption explains" in prompt
     assert "that belongs under Trends, with its cause" in prompt
     assert "sample counts" not in prompt
@@ -495,12 +497,12 @@ def test_the_weekly_review_speaks_in_plain_words() -> None:
 # -- the logged wording check ----------------------------------------------------------
 
 
-def test_the_wording_check_finds_what_the_18_oct_review_showed() -> None:
+def test_the_wording_check_finds_what_a_leaky_review_showed() -> None:
     leaky = (
         "**Bottom line:** A steady week.\n\n"
-        "**Trends**\n- Readiness rose from 50.3 (n=3) to 64.8 (n=4).\n"
+        "**Trends**\n- Readiness rose from 48.7 (n=3) to 61.2 (n=4).\n"
         "- Sleep sat inside your quartiles.\n"
-        "- FTP drifted down 3.45% over 23 samples.\n\n"
+        "- FTP drifted down 2.15% over 19 samples.\n\n"
         "**Concerns**\n- One morning was held (heldDays = 1).\n"
     )
     assert review_wording_leaks(leaky) == (
@@ -520,7 +522,7 @@ def test_the_wording_check_passes_plain_words() -> None:
     clean = (
         "**Bottom line:** Your HRV dip this week follows your holiday and is settling.\n\n"
         "**Trends**\n- HRV averaged 42 ms over seven mornings, below your usual range.\n"
-        "- Blood pressure 118/76 mmHg; no red flags.\n\n"
+        "- Blood pressure 124/81 mmHg; no red flags.\n\n"
         "**Worth watching**\n- Nothing beyond the holiday's settling week.\n\n"
         "**Recommendations**\n- Keep Tuesday's VO2 session as planned.\n"
     )
@@ -591,12 +593,12 @@ async def test_the_loader_reads_current_readings_and_answers_only(
     async with session_factory() as session:
         player = await _player(session, "Disruption Loader")
         session.add(_holiday_row(player.id))
-        away = _check_in(player.id, date(2026, 10, 19), notes="Away overnight for a wedding")
-        edited = _check_in(player.id, date(2026, 10, 16), notes="Edited: all fine")
-        tapped = _check_in(player.id, date(2026, 10, 14), notes=None, symptoms="head_cold")
+        away = _check_in(player.id, date(2032, 5, 24), notes="Away overnight for a wedding")
+        edited = _check_in(player.id, date(2032, 5, 21), notes="Edited: all fine")
+        tapped = _check_in(player.id, date(2032, 5, 19), notes=None, symptoms="head_cold")
         workout = PlannedWorkout(
             user_id=player.id,
-            workout_date=date(2026, 10, 18),
+            workout_date=date(2032, 5, 23),
             version=1,
             title="Z2",
             workout_type="bike_z2",
@@ -610,7 +612,7 @@ async def test_the_loader_reads_current_readings_and_answers_only(
         await session.flush()
         ride_note = _check_in(
             player.id,
-            date(2026, 10, 18),
+            date(2032, 5, 23),
             notes="Rode after a late night out",
             planned_workout_id=workout.id,
         )
@@ -642,15 +644,15 @@ async def test_the_loader_reads_current_readings_and_answers_only(
             session,
             player.id,
             windows=[HOLIDAY],
-            window_start=date(2026, 9, 24),
-            as_of=date(2026, 10, 21),
+            window_start=date(2032, 4, 29),
+            as_of=date(2032, 5, 26),
         )
 
     items = record.to_packet()["items"]
     assert [(item["reason"], item["firstMorning"], item["basis"]) for item in items] == [
-        ("holiday", "2026-09-28", BASIS_HOLIDAY),
-        ("illness", "2026-10-14", BASIS_SYMPTOM_ANSWER),
-        ("travel", "2026-10-19", BASIS_NOTE),
+        ("holiday", "2032-05-03", BASIS_HOLIDAY),
+        ("illness", "2032-05-19", BASIS_SYMPTOM_ANSWER),
+        ("travel", "2032-05-24", BASIS_NOTE),
     ]
 
 
@@ -662,15 +664,15 @@ async def test_the_weekly_review_packet_carries_the_record(db_conn: AsyncConnect
         session.add(_holiday_row(player.id))
         await session.commit()
         preview = await ReviewService(session).preview(
-            player, PERIOD_WEEKLY, as_of=date(2026, 10, 11)
+            player, PERIOD_WEEKLY, as_of=date(2032, 5, 16)
         )
 
     record = preview.packet["recordedDisruptions"]
-    assert (record["from"], record["asOf"]) == ("2026-09-14", "2026-10-11")
+    assert (record["from"], record["asOf"]) == ("2032-04-19", "2032-05-16")
     [item] = record["items"]
     assert (item["reason"], item["settleBy"], item["stage"]) == (
         "holiday",
-        "2026-10-13",
+        "2032-05-18",
         STAGE_SETTLING,
     )
     assert preview.packet["packetVersion"] == 5
@@ -688,18 +690,18 @@ async def test_a_mid_week_review_speaks_from_today_not_sunday(db_conn: AsyncConn
         session.add(_holiday_row(player.id))
         await session.commit()
         preview = await ReviewService(session).preview(
-            player, PERIOD_WEEKLY, as_of=date(2026, 10, 7)
+            player, PERIOD_WEEKLY, as_of=date(2032, 5, 12)
         )
 
     record = preview.packet["recordedDisruptions"]
-    assert record["asOf"] == "2026-10-07"
+    assert record["asOf"] == "2032-05-12"
     assert record["items"][0]["stage"] == STAGE_SETTLING
 
 
 @pytest.mark.asyncio
 async def test_the_morning_packet_carries_the_record(db_conn: AsyncConnection) -> None:
     session_factory = async_sessionmaker(bind=db_conn, expire_on_commit=False)
-    day = date(2026, 10, 9)
+    day = date(2032, 5, 14)
     async with session_factory() as session:
         player = await _player(session, "Disruption Morning")
         await _seed_one_poor_night(session, player.id, day)
@@ -708,7 +710,7 @@ async def test_the_morning_packet_carries_the_record(db_conn: AsyncConnection) -
         packet = await MorningAnalysisService(session).assemble_context_packet(player, day)
 
     record = packet["recordedDisruptions"]
-    assert (record["from"], record["asOf"]) == ("2026-09-12", "2026-10-09")
+    assert (record["from"], record["asOf"]) == ("2032-04-17", "2032-05-14")
     [item] = record["items"]
     assert (item["reason"], item["stage"]) == ("holiday", STAGE_SETTLING)
     # The seeded session's source ("test") has no readable basis of its own; only the

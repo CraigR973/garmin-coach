@@ -10,7 +10,7 @@ change to the words fails a test.
 
 * **Each state**, from a stored packet: its headline, line, reading and look.
 * **The rest-day rule**: a day with nothing planned inside a plan week is a rest day; the
-  fixture's three empty mornings (18, 21, 25 Sep) become rest days and no colour moves.
+  season's three empty mornings become rest days and no colour moves.
 * **The words live with the rule**: the call is stored with the morning and a morning
   stored before this batch is read with the same rule.
 """
@@ -595,17 +595,16 @@ def test_a_planned_rest_day_has_its_own_plan_line() -> None:
     ]
 
 
-def test_the_rest_rule_flips_the_fixtures_empty_mornings_and_no_colour() -> None:
-    """18, 21 and 25 Sep had nothing planned inside a plan week: rest days, same colour."""
-    from datetime import date
-
+def test_the_rest_rule_flips_the_seasons_empty_mornings_and_no_colour() -> None:
+    """Three mornings had nothing planned inside a plan week: rest days, same colour."""
+    from tests.replay_season import DIP_FRI, DIP_MON, RECOVERY_FRI
     from tests.test_batch_295_verdict_grading import _load_fixture, _replayed
 
     fixture = _load_fixture()
     with_rule = _replayed(fixture)
     without = _replayed(fixture, rules_off={"planned_rest_day"})
     flipped = {day for day in with_rule if with_rule[day].rest_day != without[day].rest_day}
-    assert flipped == {date(2026, 9, 18), date(2026, 9, 21), date(2026, 9, 25)}
+    assert flipped == {RECOVERY_FRI, DIP_MON, DIP_FRI}
     for day in with_rule:
         assert with_rule[day].graded_label == without[day].graded_label, day
         assert with_rule[day].shown_label == without[day].shown_label, day

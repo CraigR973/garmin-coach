@@ -3,7 +3,7 @@
 On 1 Nov 2026 Garmin refused the app's login from 00:25 to 12:01 UTC. The pipeline would
 not grade a morning without the night's Garmin rows (Decision #300), so nothing after
 the gate ran: no call, no ride change, nothing on Home but "Something went wrong while
-writing", and the coach told Mark to ride the 2-hour session as planned and that checking
+writing", and the coach told Mark to ride the long session as planned and that checking
 in "may trigger that read" (CI359-01, AI358-01, UX362-01). A symptom tapped that day would
 have started no follow-up, and a fever ended on the next morning's preselected "None"
 (HS361-02).
@@ -189,7 +189,7 @@ def test_an_open_fever_follow_up_with_nothing_hard_reads_easy_riding_only() -> N
 
 
 async def _seed_outage_morning(session: AsyncSession) -> tuple[Profile, uuid.UUID]:
-    """7 Sep's shape (a VO2 session, his check-in) with the night's Garmin rows gone."""
+    """A VO2 session and his check-in, with the night's Garmin rows gone."""
     user_id = uuid.uuid4()
     player = Profile(
         id=user_id,

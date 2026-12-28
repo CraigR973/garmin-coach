@@ -323,7 +323,7 @@ async def test_refresh_window_ends_on_the_newest_stored_night(db_conn: AsyncConn
 def test_healthy_steady_state_is_one_unincorporated_night() -> None:
     lag = unincorporated_nights(
         newest_sleep_date=date(2026, 8, 26),
-        oldest_sleep_date=date(2025, 6, 24),
+        oldest_sleep_date=date(2025, 8, 26),
         baseline_window_end=date(2026, 8, 25),
     )
     assert lag == 1
@@ -335,15 +335,14 @@ def test_each_missed_night_adds_one_and_the_limit_precedes_measured_harm() -> No
     lags = [
         unincorporated_nights(
             newest_sleep_date=newest,
-            oldest_sleep_date=date(2025, 6, 24),
+            oldest_sleep_date=date(2025, 8, 26),
             baseline_window_end=newest - timedelta(days=n),
         )
         for n in range(1, 6)
     ]
     assert lags == [1, 2, 3, 4, 5]
     # Two consecutive blips stay quiet; the third fires — and it fires a day
-    # before the five-day drift that actually moved the readiness floor
-    # (window end 2026-08-20 -> 2026-08-25 moved the median 59.0 -> 61.0).
+    # before the five-day drift that once moved the readiness floor.
     assert [lag >= BASELINE_STALENESS_LIMIT_DAYS for lag in lags] == [
         False,
         False,
@@ -363,14 +362,14 @@ def test_no_baselines_counts_the_whole_history_without_a_special_case() -> None:
         )
         == 1
     )
-    # Mark's 428 nights with no baseline rows is the job having never run.
+    # A year of nights with no baseline rows is the job having never run.
     assert (
         unincorporated_nights(
             newest_sleep_date=date(2026, 8, 25),
-            oldest_sleep_date=date(2025, 6, 24),
+            oldest_sleep_date=date(2025, 8, 26),
             baseline_window_end=None,
         )
-        == 428
+        == 365
     )
 
 
@@ -402,7 +401,7 @@ async def test_evening_alerts_flag_a_stale_baseline_to_the_operator_only(
     profile = _profile()
     session = AsyncMock()
     session.execute = AsyncMock(
-        return_value=MagicMock(one=MagicMock(return_value=(date(2025, 6, 24), date(2026, 8, 26))))
+        return_value=MagicMock(one=MagicMock(return_value=(date(2025, 8, 26), date(2026, 8, 26))))
     )
     session.scalar = AsyncMock(return_value=window_end)
 

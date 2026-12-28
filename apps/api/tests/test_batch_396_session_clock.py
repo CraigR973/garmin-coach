@@ -1,11 +1,9 @@
 """Batch 396: a session's clock times and durations, as the post-session reads are given them.
 
-The reviewer's 30 Nov finding was a walk whose timer was called moving time, with the paused
-minutes called standing still. The check behind it found the packets hand every post-session
-read UTC times only and leave the conversion to the model: of 100 reads in British Summer
-Time (20 Aug to 24 Oct 2026), 17 gave the session's UTC time as his local time, an hour
-early (6 of 11 walks, 9 of 42 strength sessions, 2 of 42 rides), and the 30 Nov walk's end
-time was in neither. Every figure here is invented.
+The reviewer found a walk whose timer was called moving time, with the paused minutes called
+standing still. The check behind it found the packets hand every post-session read UTC times
+only and leave the conversion to the model: in British Summer Time about one read in six gave
+the session's UTC time as his local time, an hour early. Every figure here is invented.
 """
 
 from __future__ import annotations

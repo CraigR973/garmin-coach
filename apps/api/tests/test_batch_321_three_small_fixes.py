@@ -152,7 +152,7 @@ async def _seed_bike_rest_cluster(session: Any, subject_date: date) -> Profile:
 async def test_on_postgres_no_swap_is_offered_on_a_day_off_the_bike(
     db_conn: AsyncConnection, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The 22 Sep defect (Batch 277): told to stay off the bike and handed a ride."""
+    """The Batch 277 defect: told to stay off the bike and handed a ride."""
     subject_date = date(2026, 8, 20)
     session_factory = async_sessionmaker(bind=db_conn, expire_on_commit=False)
     async with session_factory() as session:

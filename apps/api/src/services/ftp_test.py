@@ -3,7 +3,7 @@
 Plan No. 3 tells him his new FTP is three-quarters of the best minute he held in the ramp
 test, and to set it in Zwift. Zwift sets the trainer from its own FTP, but the app grades
 every ride, quotes W/kg and builds every target from the profile's ``ftpWatts``, which
-nothing changed: from 22 Oct an ERG-perfect interval at a new FTP 7% either side of the
+nothing changed: after a test, an ERG-perfect interval at a new FTP 7% either side of the
 old one read "under" or "over". After a ramp test Home now offers the new FTP in one tap,
 and every FTP read in the app follows the profile.
 
@@ -11,11 +11,11 @@ and every FTP read in the app follows the profile.
   ``maxAvgPower_60`` from the test's ride (the activity linked to the plan row by its
   post-ride generation status or read).
 * **Zwift's own number may differ by a few watts** (it works the FTP out from its own
-  recording: 267 W against the app's 265 W on 20 Oct), and the two must hold the same
-  number, so he can enter Zwift's instead, within 10% of the app's.
-* **One decision per test**, recorded as the profile version's ``source``
-  (``ramp_test_2026_10_20``, the convention of the 20 Oct write; ``…_kept`` when he keeps
-  his FTP), so a decided test is never offered again. The offer stands 7 days.
+  recording), and the two must hold the same number, so he can enter Zwift's instead,
+  within 10% of the app's.
+* **One decision per test**, recorded as the profile version's ``source`` (``ramp_test_``
+  and the test's date, such as ``ramp_test_2032_06_08``; ``…_kept`` when he keeps his FTP),
+  so a decided test is never offered again. The offer stands 7 days.
 """
 
 from __future__ import annotations

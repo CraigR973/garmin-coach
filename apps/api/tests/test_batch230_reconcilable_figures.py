@@ -1,10 +1,10 @@
 """Batch 230 — every figure on the morning brief reconciles from what it shows.
 
-Mark's 2026-08-26 wave was four reports about numbers he could not check. His
-watch showed REM **48 min against a displayed 7h33m** — 10.6% — while the brief
-said "9.8% of sleep", a share of a total that silently includes 35 min awake.
-The metrics table printed HRV **45–49**, printed **50**, and said "in range".
-The drain row was the tallest in a table headed "Last night's metrics", carried
+Mark once sent four reports about numbers he could not check. REM's minutes over
+the sleep his watch displayed gave one percentage and the brief another: a share
+of a total that silently includes the minutes awake. The metrics table printed an
+HRV range, printed a reading outside it, and said "in range". The drain row was
+the tallest in a table headed "Last night's metrics", carried
 no value, and described *today*. And REM rendered "✓ in range" with no age band
 anywhere on the brief, while the trends narrative — same day, same data — called
 it "not a deficit" and "not a structural concern".
@@ -43,18 +43,16 @@ from src.services.trends import (
     _build_packet,
 )
 
-# Mark's night of 2026-08-26, exactly as Garmin stored it and exactly as his two
-# screenshots show it: score 79 FAIR, Duration 7h33m, Deep 1h49m, Light 4h56m,
-# REM 48m, Awake 35m, 47 restless. Every claim below is checked against the one
-# night he audited, not a convenient invention.
+# An invented night: 88 minutes deep, 283 light, 54 REM and 41 awake. A watch shows it as
+# 7h05m asleep, so its 54 minutes of REM read as 12.7% there and 11.6% of measured sleep here.
 _NIGHT = dict(
-    duration_sec=27180,
-    deep_sleep_sec=6540,
-    light_sleep_sec=17760,
-    rem_sleep_sec=2880,
-    awake_sleep_sec=2100,
-    restless_moments_count=47,
-    score=79,
+    duration_sec=25500,
+    deep_sleep_sec=5280,
+    light_sleep_sec=16980,
+    rem_sleep_sec=3240,
+    awake_sleep_sec=2460,
+    restless_moments_count=38,
+    score=77,
 )
 
 
@@ -89,14 +87,14 @@ def _baseline(
 
 
 def _rem_baseline(user_id: uuid.UUID) -> MetricBaseline:
-    """The stored row, to the digit: n=84, median 9.908, IQR 7.504–13.118."""
+    """A row as the refresh stores it: more decimals than any screen shows."""
     return _baseline(
         user_id,
         "rem_sleep_pct",
         "REM sleep",
-        median=9.908234126984127,
-        lower=7.5041490814023,
-        upper=13.11771939725243,
+        median=11.7046875,
+        lower=8.90234375,
+        upper=14.6015625,
     )
 
 
@@ -129,10 +127,10 @@ def test_the_rem_row_carries_both_frames_and_its_basis() -> None:
     }
     rem = rows["rem_sleep_pct"]
 
-    # His own frame: 9.84% against a median of 9.91 — a near-median night.
+    # His own frame: 11.59% against a median of 11.70 — a near-median night.
     assert rem["currentValue"] == rem_sleep_pct_for_row(sleep)
-    assert round(rem["currentValue"], 2) == 9.84
-    assert rem["deltaVsBaseline"] == -0.07
+    assert round(rem["currentValue"], 2) == 11.59
+    assert rem["deltaVsBaseline"] == -0.12
 
     # The population frame, from the same computed row the Sleep page renders.
     assert rem["ageFrame"] == {
@@ -153,9 +151,9 @@ def test_the_rem_row_carries_both_frames_and_its_basis() -> None:
 def test_the_denominator_is_named_in_a_packet_not_only_in_a_constant() -> None:
     """Renamed from Batch 227's `test_the_denominator_is_named_where_the_number_is
     _surfaced`, which asserted only ``REM_PCT_BASIS``'s own wording. The constant
-    existed and reached no packet, so the model was handed a bare
-    ``9.836065573770492`` and wrote "9.8% of sleep" — and the test whose name
-    promised to catch exactly that passed the whole time."""
+    existed and reached no packet, so the model was handed a bare unrounded number
+    and wrote it as a share "of sleep" — and the test whose name promised to catch
+    exactly that passed the whole time."""
     user_id = uuid.uuid4()
     sleep = _sleep(user_id, date(2026, 8, 26))
 
@@ -176,9 +174,9 @@ def test_the_denominator_is_named_in_a_packet_not_only_in_a_constant() -> None:
 
 
 def test_every_stage_percentage_shares_one_named_denominator() -> None:
-    """229.6, folded in: the gap was never REM's alone. The 2026-08-27 brief
-    printed Deep 17.3%, Light 63.8%, Awake 8.1% and REM 10.9% on four adjacent
-    lines under the identical denominator, and not one of them said so."""
+    """229.6, folded in: the gap was never REM's alone. One brief printed Deep,
+    Light, Awake and REM percentages on four adjacent lines under the identical
+    denominator, and not one of them said so."""
     comparison = build_age_comparison(
         age=57,
         sex="male",
@@ -211,20 +209,19 @@ def test_every_stage_percentage_shares_one_named_denominator() -> None:
     ):
         assert by_key[metric_key]["value"] == round(stage_sec / measured * 100.0, 1)
 
-    # And none of the four divides into what Mark's watch displays: his 48 REM
-    # minutes over a shown 7h33m is 10.6%, the app's share of measured sleep 9.8%.
-    assert round(_NIGHT["rem_sleep_sec"] / _NIGHT["duration_sec"] * 100, 1) == 10.6
-    assert round(_NIGHT["rem_sleep_sec"] / measured * 100, 1) == 9.8
+    # And none of the four divides into what a watch displays: 54 REM minutes over a
+    # shown 7h05m is 12.7%, the app's share of measured sleep 11.6%.
+    assert round(_NIGHT["rem_sleep_sec"] / _NIGHT["duration_sec"] * 100, 1) == 12.7
+    assert round(_NIGHT["rem_sleep_sec"] / measured * 100, 1) == 11.6
 
 
 # --- 230.7: the defect class, not this instance ------------------------------
 
 
 def test_the_morning_and_trends_prompts_cannot_disagree_about_rem() -> None:
-    """The real defect is cross-surface. On 2026-08-26 the brief called REM a
-    chronic pattern with 21 of 28 nights below the band, while the trends
-    narrative — the same day, the same data — concluded "not a deficit", "not a
-    structural concern", "No concern here." Two prompts paraphrasing one rule
+    """The real defect is cross-surface. The brief called REM a chronic pattern
+    while the trends narrative — the same day, the same data — concluded "not a
+    deficit", "not a structural concern", "No concern here." Two prompts paraphrasing one rule
     will always be one edit from disagreeing again, so both embed the rule
     itself and this pins that they do.
 
@@ -247,7 +244,7 @@ def test_the_morning_and_trends_prompts_cannot_disagree_about_rem() -> None:
     # A value can be both, and the read must say both rather than pick one.
     assert "ALWAYS give the age band too, with its numbers" in REM_FRAMING_RULE
 
-    # 2026-08-27: the brief called the app's own 50–59 band "the Garmin flag …
+    # One brief called the app's own 50–59 band "the Garmin flag …
     # a younger-adult band of 15–23%" while Garmin's actual target of 21–31%
     # sat in the same packet. Dismissing the band by misattributing it.
     assert "never" in REM_FRAMING_RULE
@@ -282,8 +279,8 @@ def test_neither_prompt_lets_a_packet_field_name_reach_mark() -> None:
 def test_the_trends_packet_carries_rems_own_baseline() -> None:
     """230.2. The prompt told the model to interpret REM against
     ``personalBaselines`` and the packet did not contain it, so the v6 narrative
-    cited "median 12.55% in March" — the highest month of the displayed window.
-    The same narrative quoted readiness, RHR and HRV correctly, because those
+    cited the median of the highest month on show as his usual. The same narrative
+    quoted readiness, RHR and HRV correctly, because those
     three were in the key set. The anchor was never a tone failure."""
     user_id = uuid.uuid4()
     player = Profile(id=user_id, display_name="Mark", timezone="Europe/London")
@@ -308,9 +305,9 @@ def test_the_trends_packet_carries_rems_own_baseline() -> None:
                 user_id,
                 "readiness_score",
                 "Training readiness",
-                median=61,
-                lower=42.75,
-                upper=71.25,
+                median=66,
+                lower=48.25,
+                upper=74.5,
             ),
         ],
     )
@@ -321,9 +318,9 @@ def test_the_trends_packet_carries_rems_own_baseline() -> None:
     assert packet["remAgeBand"] is None  # no profile age passed in this unit case
 
     rem = packet["personalBaselines"]["rem_sleep_pct"]
-    assert rem["median"] == 9.908234126984127
-    assert rem["lowerQuartile"] == 7.5041490814023
-    assert rem["upperQuartile"] == 13.11771939725243
+    assert rem["median"] == 11.7046875
+    assert rem["lowerQuartile"] == 8.90234375
+    assert rem["upperQuartile"] == 14.6015625
     assert rem["sampleCount"] == 84
     # The three that were already there stay there.
     assert "readiness_score" in packet["personalBaselines"]
@@ -368,18 +365,17 @@ def test_the_trends_packet_carries_rems_own_baseline() -> None:
 
 def test_the_stage_denominator_is_still_measured_sleep() -> None:
     """Regression, so this batch cannot quietly become the one that swaps it.
-    Measured over 429 nights, moving to Garmin's Duration degrades three of four
-    stage flags — Light's in-band nights halve (130/429 → 65/429, 77 verdicts
-    flipped) and Deep flips 51 — because the Batch 61 bands and the measured-sleep
-    denominator are a matched pair. Reopening it is a Batch 61 decision with its
-    own DECISIONS entry, and awake cannot share a total-sleep-time denominator
-    meaningfully in any case."""
+    Measured over every stored night, moving to Garmin's Duration degrades three of
+    four stage flags, because the Batch 61 bands and the measured-sleep denominator
+    are a matched pair. Reopening it is a Batch 61 decision with its own DECISIONS
+    entry, and awake cannot share a total-sleep-time denominator meaningfully in any
+    case."""
     sleep = _sleep(uuid.uuid4(), date(2026, 8, 26))
     measured = measured_sleep_sec(
         sleep.deep_sleep_sec, sleep.light_sleep_sec, sleep.rem_sleep_sec, sleep.awake_sleep_sec
     )
 
-    assert measured == 29280
+    assert measured == 27960
     assert measured == sleep.duration_sec + sleep.awake_sleep_sec
     assert rem_sleep_pct_for_row(sleep) == sleep.rem_sleep_sec / measured * 100.0
     # Explicitly *not* Garmin's displayed Duration.
@@ -421,9 +417,9 @@ def test_the_drain_row_describes_the_last_finished_day() -> None:
             user_id,
             "body_battery_drain",
             "Body Battery drain",
-            median=67,
-            lower=57.5,
-            upper=74.5,
+            median=63,
+            lower=54.5,
+            upper=70.5,
         )
     ]
 
@@ -436,13 +432,13 @@ def test_the_drain_row_describes_the_last_finished_day() -> None:
             None,
             closed_day_cost={
                 "calendarDate": (subject_date - timedelta(days=1)).isoformat(),
-                "bodyBatteryDrained": 73,
+                "bodyBatteryDrained": 69,
             },
         )
     }
     drain = rows["body_battery_drain"]
 
-    assert drain["currentValue"] == 73
+    assert drain["currentValue"] == 69
     assert drain["deltaVsBaseline"] == 6.0
     assert "unavailableReason" not in drain
     # It says which day, so the row is self-describing under a "Last night's
@@ -463,9 +459,9 @@ def test_batch_224s_withhold_survives_where_there_is_no_finished_day() -> None:
             user_id,
             "body_battery_drain",
             "Body Battery drain",
-            median=67,
-            lower=57.5,
-            upper=74.5,
+            median=63,
+            lower=54.5,
+            upper=70.5,
         )
     ]
 
@@ -524,14 +520,14 @@ def test_todays_settled_row_still_wins_over_the_closed_day() -> None:
                     user_id,
                     "body_battery_drain",
                     "Body Battery drain",
-                    median=67,
-                    lower=57.5,
-                    upper=74.5,
+                    median=63,
+                    lower=54.5,
+                    upper=70.5,
                 )
             ],
             None,
             day_aggregates=DayAggregates.from_metric(settled),
-            closed_day_cost={"calendarDate": "2026-08-26", "bodyBatteryDrained": 73},
+            closed_day_cost={"calendarDate": "2026-08-26", "bodyBatteryDrained": 69},
         )
     }
     assert rows["body_battery_drain"]["currentValue"] == 64

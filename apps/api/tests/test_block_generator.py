@@ -585,7 +585,7 @@ async def test_generate_keeps_his_ftp_and_does_not_apply_the_drift_proposal(
     db_conn: AsyncConnection,
 ) -> None:
     """Batch 323: the drift signal behind the progression proposal moved with the session
-    mix (295 W on 29 Jun, 272 W on 31 Aug), so the next plan keeps his FTP and its week-1
+    mix rather than his fitness, so the next plan keeps his FTP and its week-1
     ramp test sets the next one. Before Batch 323 this block seeded an FTP above 280."""
     user_id = uuid.uuid4()
     await _seed_profile(db_conn, user_id)

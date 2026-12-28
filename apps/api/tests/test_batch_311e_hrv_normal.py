@@ -20,15 +20,16 @@ from src.services.holiday_pause import HolidayWindow
 from src.services.morning_verdict import _hrv_rail
 from src.services.verdict_grading import GradingInputs, _hrv_week_on, hrv_normal_leave_out
 from src.tools.verdict_replay import FORCEABLE_RULES, RULE_FLAGS, _action_list
+from tests.replay_season import ILLNESS_NIGHT, RECOVERY_FRI
 from tests.test_batch_295_verdict_grading import _load_fixture, _replayed
 
 RULE = "hrv_normal_leaves_out_judged_week"
 DAY = date(2026, 10, 28)
-#: His autumn holiday as the bedroom reads it: away on the nights dated 28 Sep-6 Oct.
+#: A ten-day holiday: away on the nights dated the day after it starts to the day it ends.
 HOLIDAY = HolidayWindow(
-    start_date=date(2026, 9, 27),
-    end_date=date(2026, 10, 6),
-    paused_at_utc=datetime(2026, 9, 27),
+    start_date=date(2026, 8, 9),
+    end_date=date(2026, 8, 18),
+    paused_at_utc=datetime(2026, 8, 9),
 )
 
 
@@ -51,10 +52,10 @@ def test_the_switch_is_off_in_production() -> None:
 
 
 def test_it_leaves_out_the_judged_week_and_the_nights_away() -> None:
-    nights = [date(2026, 9, 20) + timedelta(days=offset) for offset in range(30)]
-    left_out = hrv_normal_leave_out(date(2026, 10, 8), [HOLIDAY], nights)
-    judged = {date(2026, 10, 8) - timedelta(days=offset) for offset in range(7)}
-    away = {date(2026, 9, 28) + timedelta(days=offset) for offset in range(9)}
+    nights = [date(2026, 8, 2) + timedelta(days=offset) for offset in range(30)]
+    left_out = hrv_normal_leave_out(date(2026, 8, 20), [HOLIDAY], nights)
+    judged = {date(2026, 8, 20) - timedelta(days=offset) for offset in range(7)}
+    away = {date(2026, 8, 10) + timedelta(days=offset) for offset in range(9)}
     assert left_out == frozenset(judged | away)
 
 
@@ -126,7 +127,7 @@ def test_forced_off_is_todays_replay(fixture: dict[str, Any], forced_off: dict[d
 def test_forced_on_reaches_the_replays_acute_rail(
     forced_on: dict[date, Any], forced_off: dict[date, Any]
 ) -> None:
-    on, off = _rail(forced_on, date(2026, 9, 18)), _rail(forced_off, date(2026, 9, 18))
+    on, off = _rail(forced_on, RECOVERY_FRI), _rail(forced_off, RECOVERY_FRI)
     assert on["baselineSampleCount"] < off["baselineSampleCount"]
     assert on["acuteFloorMs"] > off["acuteFloorMs"]
 
@@ -134,10 +135,10 @@ def test_forced_on_reaches_the_replays_acute_rail(
 def test_with_little_history_his_normal_keeps_the_nights(
     forced_on: dict[date, Any], forced_off: dict[date, Any]
 ) -> None:
-    """16 Jul, five weeks into his reliable nights: leaving out the week would take his
+    """Less than four weeks into his recorded nights: leaving out the week would take his
     normal under the rail's minimum and lift the morning's off-the-bike floor, so his
     normal keeps the nights and the rail judges exactly as it does today."""
-    on, off = _rail(forced_on, date(2026, 7, 16)), _rail(forced_off, date(2026, 7, 16))
+    on, off = _rail(forced_on, ILLNESS_NIGHT), _rail(forced_off, ILLNESS_NIGHT)
     assert on["baselineSampleCount"] == off["baselineSampleCount"]
     assert (on["triggered"], on["acuteFloorMs"]) == (off["triggered"], off["acuteFloorMs"])
     assert off["triggered"] is True

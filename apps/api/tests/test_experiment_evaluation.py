@@ -216,8 +216,8 @@ def test_group_compare_a_big_gap_inside_real_dispersion_is_not_a_direction() -> 
     """Batch 249 (HS240-07): the threshold is necessary, not sufficient.
 
     A 4-point gap between two arms that each swing by ten points is not a result,
-    and the old rule called it ``supported`` because 4 > 3. Mark's measured
-    age-adjusted sleep SD is 9.66, so this is the shape of the real data.
+    and the old rule called it ``supported`` because 4 > 3. Real nights swing that
+    much, so this is the shape the rule has to handle.
     """
     recovery_values = [70.0, 80.0, 66.0, 84.0, 72.0, 78.0, 74.0]
     build_values = [76.0, 84.0, 70.0, 88.0, 76.0, 82.0, 78.0]
@@ -317,9 +317,9 @@ def test_rem_intervention_directional_improvement_is_conservative_and_descriptiv
 def test_rem_intervention_three_nights_an_arm_is_below_the_floor() -> None:
     """Batch 249 (HS240-07): the exact fixture that used to read ``supported``.
 
-    Three nights an arm against Mark's measured REM dispersion (SD 4.80 points
-    over 437 nights) gives a standard error of 3.92, so the 2.0-point decision
-    line sits at half an SE — a line noise crosses a large fraction of the time.
+    With three nights an arm, REM's own night-to-night swing gives a standard error
+    about twice the 2.0-point decision line, so noise crosses it a large fraction of
+    the time.
     Seven an arm is one full week, which is the shortest window the weekly
     rotation does not confound.
     """
@@ -695,9 +695,8 @@ def test_stored_criteria_cannot_lower_the_evidence_floor() -> None:
 def test_a_real_but_weak_correlation_is_not_described_as_indistinguishable() -> None:
     """Two different inconclusive answers must not share one sentence.
 
-    Production on 2026-09-03: ``sleep_stress_avg`` at r = +0.34 over 121 nights
-    has an interval of +0.17 to +0.49 — it *does* separate from zero, and calling
-    that "cannot separate it from no association" would be a new false statement
+    A modest link over many nights *does* separate from zero, and calling that
+    "cannot separate it from no association" would be a new false statement
     installed by the batch that exists to remove one.
     """
     outcome = [float((i * 11) % 17) for i in range(121)]
@@ -738,10 +737,11 @@ def _two_driver_records(first: list[float], second: list[float]) -> list[dict[st
 
 
 def test_a_short_link_across_zero_cannot_lead_one_that_separates_from_it() -> None:
-    """21 Oct 2026: with nights away left out, an eight-night fan link read -0.45.
+    """With nights away left out, a fan link on eight nights read larger than the one that
+    counts.
 
-    Its range ran from -0.90 to +0.46, and ranked by size alone it would have replaced
-    sleep stress (+0.41 over 121 nights) as the reason Mark reads every morning.
+    Its range crossed zero, and ranked by size alone it would have replaced sleep stress as
+    the reason Mark reads every morning.
     """
     result = evaluate_correlation(
         _two_driver_records(_SEPARATED, _EIGHT_NIGHTS),

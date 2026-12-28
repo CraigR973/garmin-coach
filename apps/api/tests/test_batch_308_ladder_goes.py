@@ -63,8 +63,8 @@ SRC = Path(__file__).resolve().parents[1] / "src"
 #: v50 before this batch (``_graded_system_prompt(LADDER_SYSTEM_PROMPT)``).
 V61_PROMPT_SHA256 = "d561a8e1fa1e9e27d5729ecadc79d9af6a02a63729a11f54c8a0ff6b3d5c0f1a"
 
-#: A morning stored before the switch (29 Sep 2026's shape): the ladder's colour and its
-#: working, no engine, no graded section. Stored mornings are never rewritten.
+#: A morning stored before the switch: the ladder's colour and its working, no engine, no
+#: graded section. Stored mornings are never rewritten.
 PRE_SWITCH_PACKET: dict[str, Any] = {
     "plannedWorkouts": [
         {"id": "w-1", "workoutType": "bike_sweet_spot", "status": "planned", "title": "SS"}

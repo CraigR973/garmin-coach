@@ -163,8 +163,8 @@ describe('IntervalWorkoutEditor', () => {
     });
   });
 
-  // Batch 215: on 2026-08-08 the brief told Mark to cut to 22 minutes and this
-  // editor opened pre-filled at 37, because the default preset was always the
+  // Batch 215: the brief could tell Mark to cut to one length and this
+  // editor open pre-filled at a longer one, because the default preset was always the
   // Amber "Scale down". The verdict's own adjustment is now the default.
   const redEnvelope = {
     ...editorEnvelope,

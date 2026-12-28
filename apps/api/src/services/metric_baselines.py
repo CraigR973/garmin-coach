@@ -57,8 +57,8 @@ DEFAULT_WINDOW_DAYS = 84
 # run adds one. The limit is 4 rather than a round number because the only drift
 # ever measured needed five: the 2026-08-26 refresh moved the window end from
 # 2026-08-20 to 2026-08-25 and shifted three of nine medians, including the
-# readiness median that anchors `personal_baselines.effective_readiness_floor`
-# (59.0 → 61.0, moving the floor 60.0 → 61.0). Alerting at 4 tolerates two
+# readiness median that anchors `personal_baselines.effective_readiness_floor`,
+# which moved the floor by a point. Alerting at 4 tolerates two
 # consecutive blips and still fires a day before the harm that was observed.
 BASELINE_STALENESS_LIMIT_DAYS = 4
 

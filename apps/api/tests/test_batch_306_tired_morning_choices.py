@@ -2,7 +2,7 @@
 
 A graded Amber eased a hard session a zone at full length whatever made it Amber, so
 VO2 at 119% became 94% after a very poor night, and a long ride was never shortened
-though on 16 and 30 Aug, tired, he asked for shorter ones. Craig's calls (3 Oct 2026):
+though he had asked for shorter ones when tired. Craig's calls (3 Oct 2026):
 on an Amber with sleep or how he feels clearly off,
 
 * **he picks how to ride the hard session**: easy Zone 2 (nothing above 75% FTP) or

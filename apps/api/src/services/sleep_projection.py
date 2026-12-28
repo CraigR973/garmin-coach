@@ -41,7 +41,7 @@ HIGH_ANAEROBIC_EFFECT = 2.0
 #: as a disruption threshold for a sleeper with bedding. Was 19.5.
 WARM_ROOM_C = 24.0
 #: Batch 366 (HS332-04, HS240-08): no advice takes the room below 18 °C, WHO's cold-season
-#: minimum (2018). His own protocol's 17 stays stored; what he is shown is floored.
+#: minimum (2018). His protocol's own number stays stored; what he is shown is floored.
 ROOM_FLOOR_C = 18
 WARM_OVERNIGHT_LOW_C = 14.0
 

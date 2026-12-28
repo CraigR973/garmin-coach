@@ -50,8 +50,8 @@ from tests.test_batch_295_verdict_grading import _acute, _inputs
 
 TODAY = date(2026, 10, 7)
 
-#: A skewed run of nights, so his mean and median differ as they do in his real data
-#: (46.3 against 47 on 5 Oct): one low night in five pulls the mean under the median.
+#: A skewed run of nights, so his mean and median differ: one low night in five pulls the
+#: mean under the median.
 NIGHTS = (40, 47, 47, 48, 50)
 
 

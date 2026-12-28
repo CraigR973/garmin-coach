@@ -26,7 +26,7 @@ it finds 24 Sep only. **Asked:** once, unless he has answered Home's question si
 **Card:** Home's existing symptom card, *Any symptoms since your last check-in, including on
 a ride?*, with the check-in's four answers ("Chest or heart" among them). Its line:
 
-> On yesterday’s ride your heart rate jumped from 136 to 197 in 6 seconds, with no change in your power. Did you feel anything? Until you answer, today’s hard session is an easy ride.
+> On yesterday’s ride your heart rate jumped from 128 to 191 in 8 seconds, with no change in your power. Did you feel anything? Until you answer, today’s hard session is an easy ride.
 
 With no hard session planned, the line ends instead:
 

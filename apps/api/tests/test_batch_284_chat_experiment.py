@@ -1,6 +1,6 @@
 """Batch 284 — something Mark says in passing becomes a question with a comparator.
 
-On 19 Sep 2026 Mark said his HRV drops in recovery weeks, and the coach could only
+Mark once made an observation about his recovery weeks, and the coach could only
 decline to call it established. Batch 275 gave the app a comparator that can answer
 him. This batch lets the conversation-learning extractor turn such an observation
 into a **proposed experiment**: already bound to that comparator, inert until Mark

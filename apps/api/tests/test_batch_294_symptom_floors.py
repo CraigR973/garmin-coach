@@ -6,13 +6,12 @@ Two changes, both from the 28 Sep review (``docs/reviews/verdict-grading-review-
   asks "Any symptoms today?", and three answers set a floor no other signal can
   override: chest or heart (no training, a doctor today), fever or aches (no training
   until clear), a head cold (Red on the easy path).
-* **The overnight-HRV rail.** It fired on 6 of Mark's 75 eligible mornings, three by
-  under 1 ms, and told him to stay off the bike each time. It keeps its Amber cap,
-  and rests the bike only at an illness-grade drop (2.5 SD or 30% under his median)
-  or when the capped drop comes with a second sign.
+* **The overnight-HRV rail.** It told Mark to stay off the bike every time it fired,
+  however small the miss. It keeps its Amber cap, and rests the bike only at an
+  illness-grade drop (2.5 SD or 30% under his median) or when the capped drop comes
+  with a second sign.
 
-The HRV series below is his own, read from ``coach.daily_metrics`` (morning phase) on
-28-29 Sep 2026. 13 Jul has no morning row.
+The HRV series is the invented one of ``tests/replay_season.py``.
 """
 
 from __future__ import annotations
@@ -20,7 +19,7 @@ from __future__ import annotations
 import re
 import uuid
 from dataclasses import replace
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 
 import pytest
@@ -81,64 +80,46 @@ from src.services.verdict_grading import (
     grade,
     readiness_lower_quartile,
 )
+from tests.replay_season import (
+    DIP_MON,
+    DIP_SUN,
+    DIP_TUE,
+    FIRST_WAKE_ROW,
+    ILLNESS_NIGHT,
+    LAST_NIGHT,
+    overnight_hrv,
+)
 
 USER_ID = uuid.uuid4()
 
-HRV_SERIES: tuple[tuple[date, int | None], ...] = (
-    (date(2026, 6, 21), 46), (date(2026, 6, 22), None), (date(2026, 6, 23), None),
-    (date(2026, 6, 24), None), (date(2026, 6, 25), 53), (date(2026, 6, 26), 38),
-    (date(2026, 6, 27), 45), (date(2026, 6, 28), 48), (date(2026, 6, 29), 52),
-    (date(2026, 6, 30), 49), (date(2026, 7, 1), 51), (date(2026, 7, 2), 43),
-    (date(2026, 7, 3), 59), (date(2026, 7, 4), 50), (date(2026, 7, 5), 46),
-    (date(2026, 7, 6), 52), (date(2026, 7, 7), 41), (date(2026, 7, 8), 46),
-    (date(2026, 7, 9), 43), (date(2026, 7, 10), 47), (date(2026, 7, 11), 49),
-    (date(2026, 7, 12), 56), (date(2026, 7, 14), 52), (date(2026, 7, 15), 45),
-    (date(2026, 7, 16), 33), (date(2026, 7, 17), 42), (date(2026, 7, 18), 47),
-    (date(2026, 7, 19), 38), (date(2026, 7, 20), 47), (date(2026, 7, 21), 47),
-    (date(2026, 7, 22), 46), (date(2026, 7, 23), 46), (date(2026, 7, 24), 46),
-    (date(2026, 7, 25), 47), (date(2026, 7, 26), 51), (date(2026, 7, 27), 56),
-    (date(2026, 7, 28), 53), (date(2026, 7, 29), 53), (date(2026, 7, 30), 51),
-    (date(2026, 7, 31), 52), (date(2026, 8, 1), 35), (date(2026, 8, 2), 43),
-    (date(2026, 8, 3), 48), (date(2026, 8, 4), 47), (date(2026, 8, 5), 41),
-    (date(2026, 8, 6), 49), (date(2026, 8, 7), 38), (date(2026, 8, 8), 44),
-    (date(2026, 8, 9), 49), (date(2026, 8, 10), 52), (date(2026, 8, 11), 43),
-    (date(2026, 8, 12), 39), (date(2026, 8, 13), 50), (date(2026, 8, 14), 54),
-    (date(2026, 8, 15), 50), (date(2026, 8, 16), 45), (date(2026, 8, 17), 46),
-    (date(2026, 8, 18), 42), (date(2026, 8, 19), 54), (date(2026, 8, 20), 44),
-    (date(2026, 8, 21), 51), (date(2026, 8, 22), 60), (date(2026, 8, 23), 51),
-    (date(2026, 8, 24), 49), (date(2026, 8, 25), 51), (date(2026, 8, 26), 46),
-    (date(2026, 8, 27), 47), (date(2026, 8, 28), 43), (date(2026, 8, 29), 48),
-    (date(2026, 8, 30), 44), (date(2026, 8, 31), 47), (date(2026, 9, 1), 44),
-    (date(2026, 9, 2), 50), (date(2026, 9, 3), 51), (date(2026, 9, 4), 54),
-    (date(2026, 9, 5), 51), (date(2026, 9, 6), 49), (date(2026, 9, 7), 48),
-    (date(2026, 9, 8), 43), (date(2026, 9, 9), 49), (date(2026, 9, 10), 51),
-    (date(2026, 9, 11), 52), (date(2026, 9, 12), 48), (date(2026, 9, 13), 42),
-    (date(2026, 9, 14), 47), (date(2026, 9, 15), 42), (date(2026, 9, 16), 44),
-    (date(2026, 9, 17), 43), (date(2026, 9, 18), 48), (date(2026, 9, 19), 45),
-    (date(2026, 9, 20), 46), (date(2026, 9, 21), 37), (date(2026, 9, 22), 39),
-    (date(2026, 9, 23), 45), (date(2026, 9, 24), 47), (date(2026, 9, 25), 44),
-    (date(2026, 9, 26), 46), (date(2026, 9, 27), 48), (date(2026, 9, 28), 48),
-)  # fmt: skip
+#: A clean morning in every respect but the one under test: a normal week, a normal night.
+CLEAN_DAY = date(2032, 5, 12)
+
+HRV_SERIES: tuple[tuple[date, int | None], ...] = tuple(
+    (day, overnight_hrv(day))
+    for offset in range((LAST_NIGHT - FIRST_WAKE_ROW).days + 1)
+    for day in (FIRST_WAKE_ROW + timedelta(days=offset),)
+)
 
 
 def _metric(
     day: date,
     last_night_hrv: int | None,
     *,
-    resting_hr: int = 44,
-    weekly: int = 47,
+    resting_hr: int = 52,
+    weekly: int = 63,
     status: str = "BALANCED",
 ) -> DailyMetric:
     return DailyMetric(
         user_id=USER_ID,
         calendar_date=day,
         phase=DAILY_METRIC_PHASE_MORNING,
-        readiness_score=75,
+        readiness_score=77,
         readiness_level="HIGH",
         hrv_last_night_avg_ms=last_night_hrv,
         hrv_weekly_avg_ms=weekly,
-        hrv_baseline_low_ms=44,
-        hrv_baseline_high_ms=56,
+        hrv_baseline_low_ms=60,
+        hrv_baseline_high_ms=70,
         hrv_status=status,
         resting_heart_rate_bpm=resting_hr,
         raw_payload={},
@@ -156,7 +137,7 @@ def _sleep(day: date) -> Sleep:
         score=84,
         average_spo2_pct=96,
         lowest_spo2_pct=92,
-        average_respiration=11,
+        average_respiration=13,
         factors_json={},
         raw_payload={},
     )
@@ -168,8 +149,8 @@ def _baseline(metric_key: str, *, median: float, upper: float, lower: float) -> 
         metric_key=metric_key,
         metric_label=metric_key,
         source="db_history",
-        window_start_date=date(2026, 7, 6),
-        window_end_date=date(2026, 9, 27),
+        window_start_date=CLEAN_DAY - timedelta(days=84),
+        window_end_date=CLEAN_DAY - timedelta(days=1),
         sample_count=84,
         excluded_sample_count=0,
         median_value=median,
@@ -178,12 +159,11 @@ def _baseline(metric_key: str, *, median: float, upper: float, lower: float) -> 
     )
 
 
-# Production's own baselines on 28 Sep 2026.
 BASELINES = {
-    "resting_heart_rate_bpm": _baseline("resting_heart_rate_bpm", median=44, lower=43, upper=45),
-    "readiness_score": _baseline("readiness_score", median=68, lower=55, upper=77),
+    "resting_heart_rate_bpm": _baseline("resting_heart_rate_bpm", median=52, lower=51, upper=53),
+    "readiness_score": _baseline("readiness_score", median=71, lower=65, upper=78),
     "average_spo2_pct": _baseline("average_spo2_pct", median=96, lower=95, upper=97),
-    "average_respiration": _baseline("average_respiration", median=11, lower=11, upper=12),
+    "average_respiration": _baseline("average_respiration", median=13, lower=13, upper=14),
 }
 
 
@@ -234,19 +214,13 @@ def _check_in(day: date, symptoms: str | None, *, feel: int | None = 7) -> Manua
     )
 
 
-# A clean morning in every respect but the one under test. Until Batch 308 it was 23 Sep,
-# which the ladder read as clean; the graded verdict counts the dip in the week before it,
-# so 10 Sep, a normal week and a normal night, is the clean morning.
-CLEAN_DAY = date(2026, 9, 10)
-
-
 def _verdict(
     day: date = CLEAN_DAY,
     *,
     symptoms: str | None = None,
     checked_in: bool = True,
     last_night_hrv: int | None = None,
-    resting_hr: int = 44,
+    resting_hr: int = 52,
     prior_resting_hr: int | None = None,
     planned: list[PlannedWorkout] | None = None,
     rest_day: bool = False,
@@ -491,9 +465,9 @@ def test_a_bike_rest_morning_never_offers_a_very_easy_spin() -> None:
     """Found at /batch-start: a Red morning with VO2 planned appended "a very easy spin"
     after "Take today off the bike"."""
     verdict = _verdict(
-        day=date(2026, 9, 22),
+        day=DIP_TUE,
         symptoms=SYMPTOMS_HEAD_COLD,
-        planned=[_bike(date(2026, 9, 22), vo2=True)],
+        planned=[_bike(DIP_TUE, vo2=True)],
     )
 
     assert verdict["status"] == "Red"
@@ -505,7 +479,7 @@ def test_a_bike_rest_morning_never_offers_a_very_easy_spin() -> None:
     assert "red_never_vo2" in verdict["safetyRulesApplied"]
 
 
-# -- the overnight-HRV rail, replayed on his own series --------------------------------
+# -- the overnight-HRV rail, replayed over the invented season --------------------------
 
 
 def _replay() -> tuple[int, list[date], list[date]]:
@@ -528,23 +502,20 @@ def _replay() -> tuple[int, list[date], list[date]]:
     return eligible, fired, rested
 
 
-def test_the_six_firing_mornings_rest_the_bike_on_16_jul_only() -> None:
+def test_only_an_illness_grade_drop_rests_the_bike() -> None:
     eligible, fired, rested = _replay()
 
-    assert eligible == 75
-    assert fired == [
-        date(2026, 7, 16),
-        date(2026, 7, 19),
-        date(2026, 8, 1),
-        date(2026, 8, 7),
-        date(2026, 9, 21),
-        date(2026, 9, 22),
-    ]
-    assert rested == [date(2026, 7, 16)]
+    assert eligible == 95
+    # The first holiday's last night, the two low nights at home, then every night away.
+    away = [DIP_SUN + timedelta(days=offset) for offset in range(1, 7)]
+    assert fired == [ILLNESS_NIGHT, DIP_MON, DIP_TUE, *away]
+    # Away, 53 ms rests the bike against a line of 54.0; two nights on, 54 ms does not
+    # against a line of 53.57.
+    assert rested == [ILLNESS_NIGHT, away[1], away[3]]
 
 
-def test_22_sep_caps_at_amber_without_bike_rest_or_illness_talk() -> None:
-    verdict = _verdict(day=date(2026, 9, 22))
+def test_an_ordinary_low_night_caps_at_amber_without_bike_rest_or_illness_talk() -> None:
+    verdict = _verdict(day=DIP_TUE)
     hrv = verdict["acutePhysiology"]["overnightHrv"]
 
     assert verdict["status"] == "Amber"
@@ -557,7 +528,7 @@ def test_22_sep_caps_at_amber_without_bike_rest_or_illness_talk() -> None:
             "kind": "overnight_hrv",
             "level": "ease",
             "message": (
-                "Your overnight HRV is 39 ms this morning against a usual 47 ms — lower than "
+                "Your overnight HRV is 56 ms this morning against a usual 63 ms — lower than "
                 "most nights for you. Dips like this usually come from a short night, a "
                 "drink, a busy week or a hard day before. On its own it is one thing a little "
                 "off, and today's call already counts it: not a day off the bike."
@@ -568,8 +539,8 @@ def test_22_sep_caps_at_amber_without_bike_rest_or_illness_talk() -> None:
     assert not any("off the bike" in line for line in verdict["planAdjustments"])
 
 
-def test_16_jul_still_rests_the_bike() -> None:
-    verdict = _verdict(day=date(2026, 7, 16))
+def test_an_illness_grade_drop_still_rests_the_bike() -> None:
+    verdict = _verdict(day=ILLNESS_NIGHT)
     hrv = verdict["acutePhysiology"]["overnightHrv"]
 
     assert hrv["illnessGrade"] is True
@@ -584,7 +555,7 @@ def test_16_jul_still_rests_the_bike() -> None:
 def test_a_capped_dip_with_a_resting_hr_rise_rests_the_bike() -> None:
     # Batch 305: a rise of 4 bpm over his median corroborates the dip, though on its own
     # it does not trigger the resting-HR rail at all.
-    verdict = _verdict(day=date(2026, 9, 22), resting_hr=48)
+    verdict = _verdict(day=DIP_TUE, resting_hr=56)
     hrv = verdict["acutePhysiology"]["overnightHrv"]
 
     assert verdict["acutePhysiology"]["restingHeartRate"]["triggered"] is False
@@ -592,7 +563,7 @@ def test_a_capped_dip_with_a_resting_hr_rise_rests_the_bike() -> None:
     assert hrv["corroboratedBy"] == ["resting_heart_rate"]
     assert hrv["requiresBikeRest"] is True
     assert hrv["escalation"] == (
-        "Your overnight HRV is 39 ms this morning against a usual 47 ms, and your resting "
+        "Your overnight HRV is 56 ms this morning against a usual 63 ms, and your resting "
         "heart rate is up as well. Either on its own would only be a little off; together "
         "they are worth respecting. Take today off the bike. If you feel unwell, rest until "
         "it settles, and see your GP if it doesn't."
@@ -600,7 +571,7 @@ def test_a_capped_dip_with_a_resting_hr_rise_rests_the_bike() -> None:
 
 
 def test_a_capped_dip_with_a_head_cold_rests_the_bike_and_the_notices_agree() -> None:
-    verdict = _verdict(day=date(2026, 9, 22), symptoms=SYMPTOMS_HEAD_COLD)
+    verdict = _verdict(day=DIP_TUE, symptoms=SYMPTOMS_HEAD_COLD)
     acute = verdict["acutePhysiology"]
 
     assert verdict["status"] == "Red"
@@ -613,12 +584,12 @@ def test_a_capped_dip_with_a_head_cold_rests_the_bike_and_the_notices_agree() ->
 
 
 def test_the_working_states_the_off_the_bike_line() -> None:
-    verdict = _verdict(day=date(2026, 9, 22))
+    verdict = _verdict(day=DIP_TUE)
     hrv = verdict["acutePhysiology"]["overnightHrv"]
     (entry,) = hrv["provenance"]
 
-    assert hrv["illnessLineMs"] == 34.6
-    assert entry["sources"]["illnessLineMs"] == 34.6
+    assert hrv["illnessLineMs"] == 52.76
+    assert entry["sources"]["illnessLineMs"] == 52.76
     assert entry["sources"]["illnessStddevsBelowMedian"] == 2.5
     assert entry["sources"]["illnessFractionBelowMedian"] == 0.3
     # Batch 377.2: the same line, in his words.
@@ -680,12 +651,12 @@ def _recovery_day(day: date) -> RecoveryDay:
     return RecoveryDay(
         calendar_date=day,
         readiness_score=70,
-        hrv_7_day_avg_ms=47,
-        resting_heart_rate_bpm=44,
-        hrv_last_night_avg_ms=47,
+        hrv_7_day_avg_ms=63,
+        resting_heart_rate_bpm=52,
+        hrv_last_night_avg_ms=63,
         hrv_status="balanced",
-        hrv_baseline_low_ms=44,
-        hrv_baseline_high_ms=56,
+        hrv_baseline_low_ms=60,
+        hrv_baseline_high_ms=70,
     )
 
 
@@ -811,7 +782,7 @@ async def test_a_no_training_floor_withholds_the_ride_proposal(db_conn: AsyncCon
             user_id=user_id,
             analysis_type="morning",
             subject_date=subject,
-            generated_at_utc=datetime(2026, 9, 23, 7, 30),
+            generated_at_utc=datetime.combine(subject, time(7, 30)),
             prompt_version="morning-analysis-test",
             verdict=verdict["status"],
             context_packet={"verdict": verdict},

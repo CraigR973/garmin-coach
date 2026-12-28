@@ -80,7 +80,7 @@ def knowledge_base_packet(row: KnowledgeBase) -> dict[str, Any]:
 
     ``source`` stays for the app's own consumers, but it is an internal token
     and the coach is forbidden from repeating it. On 2026-08-20 Mark asked what
-    the basis of his 23:15 bedtime target was; this row already carried
+    the basis of his bedtime target was; this row already carried
     ``batch_5_seed`` and the coach answered that it would be speculating. The
     ``basis`` key is that same fact in words it is allowed to say. It is omitted
     rather than guessed when the token is unrecognised.
@@ -335,10 +335,10 @@ def thermal_review(
     return {
         "sampleCount": len(values),
         "windowSource": window_source,
-        # Batch 273: the working behind the peak, beside the peak. The 7-13 Sep
-        # argument was about a 21.4 C "overnight" reading that was an afternoon
-        # sample; a panel that names its window and its row count makes that
-        # visible without any prior knowledge of the bug.
+        # Batch 273: the working behind the peak, beside the peak. Mark once argued,
+        # rightly, with an "overnight" reading that was an afternoon sample; a panel
+        # that names its window and its row count makes that visible without any prior
+        # knowledge of the bug.
         "provenance": provenance_packet(
             [
                 Provenance(
@@ -548,11 +548,11 @@ def check_in_state(row: ManualEntry) -> dict[str, Any]:
     the prose he does send is unresolvable.
 
     Blood pressure was the next field the morning read received and the chat
-    did not. On 2026-10-14 the coach told Mark it was not a check-in field and
-    could not see the reading he had entered about twenty minutes earlier,
-    although ``bp_systolic`` and ``bp_diastolic`` held it. Null means that
-    check-in carries no reading, not that the day has none: he files several a
-    day, and so far has recorded blood pressure on at most one of them.
+    did not. The coach told Mark it was not a check-in field and could not see
+    the reading he had just entered, although ``bp_systolic`` and
+    ``bp_diastolic`` held it. Null means that check-in carries no reading, not
+    that the day has none: he files several a day, and records blood pressure on
+    at most one of them.
 
     ``supplements_json`` travels with them (Craig, 2026-10-22), null when empty
     like ``food``. His standing supplements are in his profile; a check-in

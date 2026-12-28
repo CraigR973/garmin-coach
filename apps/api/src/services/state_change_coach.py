@@ -208,7 +208,7 @@ def plain_outcome_sentence(packet: dict[str, Any]) -> str:
     """What an experiment's evidence says, in words Mark can read (Batch 382).
 
     The evaluation's own first reason is for the Experiments page and Craig: it quotes
-    ``r=+0.10``, a range and a driver's key. The 4 Nov notice sent it to Mark as it stood.
+    ``r=`` and a figure, a range and a driver's key. The 4 Nov notice sent it to Mark as it stood.
     This builds a sentence from the same evidence, or returns nothing when a figure it needs
     is missing, so a notice never falls back to the technical line.
     """
@@ -427,8 +427,8 @@ class StateChangeCoachService:
                 for snapshot in _weekly_mix_snapshots_from_packet(previous_packet)
             }
             # Batch 335 (UX333-02): today's side is the week as it stands, not the
-            # morning's packet. On 8 Oct 2026 the 10:45 alert announced a Sweet Spot
-            # shortfall 38 minutes after Mark had moved the session to fix it.
+            # morning's packet. An alert once announced a Sweet Spot shortfall
+            # after Mark had moved the session to fix it.
             live_mix = await WeeklyMixService(self.session).live_packet(player, current_morning)
             current_mix = (
                 _weekly_mix_snapshots(live_mix)

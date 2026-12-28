@@ -351,7 +351,7 @@ def test_forward_window_calls_upcoming_planned_days_planned_not_missed() -> None
 
 # --- Batch 349: the session as prescribed ------------------------------------------
 
-#: Today's Dumbbells B on 24 Oct 2026, verbatim from its production row.
+#: The app's own Dumbbells B, as its plan rows hold it.
 DUMBBELLS_B_SUMMARY = (
     "Shoulder press, reverse-grip row, floor press, pullover, curl, triceps extension, "
     "step-up (each leg), dead bug. 2 × 12, light: finish each set with 3–4 reps in "
@@ -385,8 +385,8 @@ def _week(rows: list[PlannedWorkout], *, planned_contents: bool) -> dict[str, ob
 
 
 def test_the_chats_week_carries_each_session_as_prescribed() -> None:
-    """24 Oct: the coach said it held only "the workout name, the sets/reps target,
-    and total duration" while the exercises, effort and rest sat on the row."""
+    """The coach once said it held only a name, a target and a duration, while the
+    exercises, effort and rest sat on the row."""
     (planned,) = _day(_week([_dumbbells_b()], planned_contents=True), WED)["planned"]
 
     assert planned["contents"] == DUMBBELLS_B_SUMMARY

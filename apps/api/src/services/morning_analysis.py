@@ -525,9 +525,9 @@ and his answers alone. Never quote words the reading does not carry."""
 # Batch 303: what follows a symptom.
 # Batch 347: the record is separate from the structural signal's bookkeeping, which the
 # read is told not to mention unless it fired, so a holiday held in both is still named.
-# The no-cost replay of 18 Oct found the rule never reached the recovery-markers card (18
-# of 28 nights, most in the holiday or the week after it) because his HRV was back that
-# morning, and 12 Oct's gave the holiday as the reason for a readiness the call put on load.
+# A no-cost replay found the rule never reached the recovery-markers card, most of whose
+# nights fell in the holiday or the week after it, because his HRV was back that morning,
+# and another gave the holiday as the reason for a readiness the call put on load.
 DISRUPTION_RECORD_NOTE = """recordedDisruptions is separate from verdict.chronicAction's
 bookkeeping: apply the rule above whenever a disruption covers a dip, whatever
 chronicAction says, and name the disruption itself (his holiday, a night away), never the
@@ -543,7 +543,7 @@ training load for readiness, keep that reason for that number."""
 # terms and the prompt's own REM and whole-day-cost wording used them. Graded only.
 # Replayed at no API cost (Decision #424's route, 26 Oct), 3 stored briefs: draft 1 left a
 # median in every run and slid into "his"; draft 2 named the median fields and the voice
-# but kept "your usual median of 84" in 3 of 6; draft 3 added a final check and still kept
+# but kept "your usual median of" in 3 of 6; draft 3 added a final check and still kept
 # it in the 25 Oct list (2 of 6); this draft says "your usual" says all of it, gives the
 # metrics list one example line, and left a median in 1 of 4 runs, outside the list.
 MORNING_PLAIN_WORDS_RULE = """Give every figure to Mark in plain training words, speaking to
@@ -562,9 +562,9 @@ than how it was calculated. Say in words how many mornings or nights a figure re
 ("over 84 nights"), never "n=" or "samples". Before you finish, reread every line for those
 words and say any line that has one again without it."""
 
-# Batch 317 (Decision #450): the 5 Oct brief gave Mark two usual HRVs, "your usual 47 ms"
-# (the acute rail's median) and "your usual 46.3 ms" (the engine's mean), beside a metrics
-# table whose HRV row centred on a third (the median of Garmin's 7-day averages, also 47).
+# Batch 317 (Decision #450): one brief gave Mark two usual HRVs, the acute rail's median
+# and the engine's mean, beside a metrics table whose HRV row centred on a third (the
+# median of Garmin's 7-day averages).
 RETURN_FLOOR_RULE = """returnFloor lists each of today's hard sessions that repeats his last
 completed one of its kind after a break: plannedWorkoutId, sessionTitle (the plan's session),
 repeatOfTitle and repeatOfDate (the session it repeats), missedBuildWeeks (the hard weeks he
@@ -1537,9 +1537,9 @@ class MorningAnalysisService:
                     protected_weekdays=PROTECTED_WEEKDAYS,
                 )
             # Batch 277.3: the app must not tell Mark to stay off the bike and
-            # hand him a ride in the same breath. On 22 Sep 2026 this packet
+            # hand him a ride in the same breath. One morning's packet
             # carried acutePhysiology.requiresBikeRest = true *and* a swap
-            # bringing Saturday's session forward onto that day; he read the two
+            # bringing a later session forward onto that day; he read the two
             # in seconds and said so. The acute rail is the app's own escalation
             # and the more conservative of the two, so it wins. Moving the hard
             # session away without bringing anything forward would be better
@@ -1555,7 +1555,7 @@ class MorningAnalysisService:
                 swap = None
             # Batch 277.2: never offer a swap the delivery rail will then refuse.
             # The bring-forward candidate is chosen for being *easier*, but easier
-            # is not the same test the push gate applies, and on 22 Sep the two
+            # is not the same test the push gate applies, and the two have
             # disagreed. Ask the gate directly rather than inferring.
             if swap is not None and await self._swap_blocked_by_red(
                 player, swap, subject_date=subject_date, verdict_status=verdict.get("status")
@@ -2522,8 +2522,8 @@ class MorningAnalysisService:
         """Would the rail refuse the session this swap brings forward? (Batch 277.2)
 
         The bring-forward candidate is chosen for being *easier* than the hard
-        session it displaces, which is not the test ``blocks_red_vo2`` applies. On
-        22 Sep 2026 the two disagreed: the app offered ``Z2 + Neuromuscular`` and
+        session it displaces, which is not the test ``blocks_red_vo2`` applies. The
+        two have disagreed: the app offered ``Z2 + Neuromuscular`` and
         then refused to deliver it, because its ``6 × 12s @185%`` block read as
         VO2. Batch 277.1 fixes that classification; this asks the gate directly so
         the suggestion and the rail can never drift apart again.

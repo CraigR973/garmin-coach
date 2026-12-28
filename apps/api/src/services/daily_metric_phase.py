@@ -142,12 +142,12 @@ def index_post_activity_by_date[ObservationT: PhasedObservation](
     qualifying activity, so on a two-phase date the wake row is structurally
     empty and the settled row is the only one that ever carries the number.
     Preferring morning here does not return a worse value, it returns ``None``:
-    in production July holds 13 settled readings against **none** across its 30
-    morning rows, and August 12 against 25 (measured 2026-08-25).
+    in production whole months hold settled readings and **none** across their
+    morning rows.
 
     The fallback to the morning row is load-bearing rather than defensive
-    padding. Exactly one morning row has ever carried a ``vo2max`` — 2026-06-21,
-    the first date two-phase writes existed — and a settled-only lookup would
+    padding. Exactly one morning row has ever carried a ``vo2max`` — on the
+    first date two-phase writes existed — and a settled-only lookup would
     drop that reading and that date's whole sample. Recovery readings on the
     same date still come from :func:`index_morning_by_date` (Batch 205); this
     exception is for ``vo2max`` alone.

@@ -6,6 +6,13 @@
 
 ## Now
 
+**28 Dec — Batch 338 is complete: the readings in the test data are invented too ([PR #521](https://github.com/CraigR973/garmin-coach/pull/521), Decision #543).** The verdict replay's tests run on an invented season dated 2032, and the other tests on invented days. Comments no longer quote a reading or the day of a session. The app behaves as before: no rule, threshold, prompt or packet text changed.
+- *Do the tests still guard their rules?* Measured by breaking them one at a time. In the verdict's rules, 705 places: the old tests caught 441, the invented season 432, and the nine it missed now have plain tests of their own. In the other changed files, 2,148 more breaks: the old tests caught 1,087, and the new ones catch the same 1,087.
+- *Writing a test that needs a run of mornings:* take them from `tests/replay_season.py` or invent your own, dated 2032. Never copy a real one in (`AGENTS.md`).
+- *Gate:* pytest 4,958 passed, 0 skipped on a throwaway PostgreSQL; ruff, format and mypy clean; `pnpm -r test` 65 + 745, web build, lint 0 errors.
+- *Not in this batch:* what Decision #543 lists under that name, put to Craig.
+- *These docs went in with the code,* so the check of both hosts after the merge is in the PR's description.
+
 **28 Dec — Batch 413 is live: the weekly review is given the week itself, and its claims are read back ([PR #519](https://github.com/CraigR973/garmin-coach/pull/519), `b460e445`, Decision #542).** The review is given his mornings one by one, no longer one half of the week against the other. Code then checks what it claims against the same figures before it is stored. One repair call is asked to put right what the check finds, and the review always goes out. Prompt v18. Craig's yes of 27 Dec, with up to $1 for a trial.
 - *Trial:* $0.93. Six reviews written afresh from real weeks and two repairs run alone; after at most one repair the check found nothing left in any of them. What it cannot see is a loose phrase with no figure in it.
 - *Merge:* 11:34 GMT, every check green on both waves, no loop PR open. The first CI run failed on the secret scan, which took a line of two variable names for a key; the line was reworded and nothing was exempted.
@@ -26,7 +33,7 @@
 - *Closed on Craig's yes:* three old alerts, 8cab3311, a5f09411 and 262b7a61.
 - *28 Dec's brief* (v74) is the first written with the wrong-name check: its own check passed and nothing was replaced.
 
-**Next** — Batch 338, part two: invented readings in the test data. A plan for the 21 older points in the queue, for Craig. Sunday 3 Jan 2027: the first review at v18 (18:00 London), the digest (`/health/digest` ok by 20:15) and the nightly reviewer (`/health/review` ok by 22:15).
+**Next** — A plan for the 21 older points in the queue, for Craig, and his word on the documents. Sunday 3 Jan 2027: the first review at v18 (18:00 London), the digest (`/health/digest` ok by 20:15) and the nightly reviewer (`/health/review` ok by 22:15).
 
 **27 Dec (afternoon) — The wrong-name check covers the morning brief and the weekly and monthly reviews too ([PR #518](https://github.com/CraigR973/garmin-coach/pull/518), Decision #541; no batch), and four tests no longer need local settings on the new Mac.** Craig's "Yes, add it" (27 Dec), all in one PR. The check runs last, just before a brief or a review is stored. For the brief, a name anywhere in the stored morning counts as given, because the app writes some lines from parts of it the model is not sent. No prompt change, no model call, no migration. The chat stays without the check: Craig's choice.
 - *Replay (read-only):* none of the 227 stored briefs and reviews changes.
@@ -3223,6 +3230,7 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 
 ## Log
 
+- **28 Dec — Shipped Batch 338** (PR #520, `c49bf854`; PR #521; Decision #543): part two puts invented readings in the test data, and nine rules only the old season had held have tests of their own.
 - **28 Dec — Batch 338, part one** (PR #520, Decision #543): names, account numbers, places, notes and quoted sentences in the tests, samples and defaults are invented ones; a guard test and a written rule keep them so.
 - **28 Dec — Shipped Batch 413** (PR #519, `b460e445`, Decision #542): the weekly review is given the week morning by morning, and code reads its claims back; prompt v18.
 - **27 Dec — The wrong-name check covers the brief and the reviews** (PR #518, Decision #541): and four tests that failed on the new Mac are fixed in their set-up.

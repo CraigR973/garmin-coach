@@ -33,53 +33,51 @@ from src.services.insights import (
 )
 from src.services.rem_interventions import REM_LIBRARY
 
-# The real stored ``driver_correlation`` packet for 2026-08-27, the morning after
-# the false statement first appeared. Kept verbatim so the regression is pinned
-# to production data rather than to a shape invented to pass.
-PROD_REM_DRIVERS_2026_08_27 = [
-    ("bedroom_peak_fan_speed", 0.3449, 10),
-    ("sleep_stress_avg", -0.2597, 121),
-    ("bedroom_warning_minutes", -0.2388, 64),
-    ("bedroom_critical_minutes", -0.2346, 64),
-    ("bedroom_min_temp_c", -0.2289, 64),
-    ("bedroom_mean_temp_c", -0.2234, 64),
-    ("bedroom_max_temp_c", -0.2094, 64),
-    ("bedroom_fan_ran_minutes", -0.1949, 55),
-    ("overnight_low_c", -0.1753, 70),
-    ("overnight_wind_max_mph", 0.1532, 70),
-    ("resting_heart_rate_bpm", -0.1507, 121),
-    ("prev_day_training_load", -0.0783, 115),
-    ("prev_day_stress_avg", 0.0479, 120),
+# A stored ``driver_correlation`` packet in invented figures, with the property that once let
+# a false statement through: every driver is weak, and no actionable one has an interval that
+# stays on one side of zero.
+REM_DRIVERS = [
+    ("bedroom_peak_fan_speed", 0.3128, 9),
+    ("sleep_stress_avg", -0.2471, 104),
+    ("bedroom_critical_minutes", -0.2408, 58),
+    ("bedroom_warning_minutes", -0.2215, 58),
+    ("bedroom_mean_temp_c", -0.2102, 58),
+    ("bedroom_min_temp_c", -0.1987, 58),
+    ("bedroom_max_temp_c", -0.1926, 58),
+    ("bedroom_fan_ran_minutes", -0.1742, 49),
+    ("overnight_low_c", -0.1611, 61),
+    ("overnight_wind_max_mph", 0.1408, 61),
+    ("resting_heart_rate_bpm", -0.1322, 104),
+    ("prev_day_training_load", -0.0931, 99),
+    ("prev_day_stress_avg", 0.0615, 103),
 ]
 
-PROD_SLEEP_SCORE_DRIVERS_2026_08_27 = [
-    ("bedroom_peak_fan_speed", 0.4828, 10),
-    ("sleep_stress_avg", -0.4715, 121),
-    ("resting_heart_rate_bpm", -0.3160, 121),
-    ("bedroom_warning_minutes", -0.2871, 64),
-    ("prev_day_training_load", -0.0464, 115),
+SLEEP_SCORE_DRIVERS = [
+    ("bedroom_peak_fan_speed", 0.4416, 9),
+    ("sleep_stress_avg", -0.4392, 104),
+    ("resting_heart_rate_bpm", -0.2874, 104),
+    ("bedroom_warning_minutes", -0.2533, 58),
+    ("prev_day_training_load", -0.0587, 99),
 ]
 
 
-# The calendar-adjusted partials for the same drivers, measured against
-# production on 2026-09-03 by re-running the real ``_driver_records`` and
-# partialling out the day ordinal. Every one of them falls below the module's own
-# 0.15 floor, and ``bedroom_peak_fan_speed`` changes sign: the fan ran through a
+# The same drivers' calendar-adjusted partials. All but one actionable driver fall below the
+# module's own 0.15 floor, and ``bedroom_peak_fan_speed`` changes sign: the fan ran through a
 # warm summer that ended.
-PROD_REM_PARTIALS_2026_09_03 = {
-    "bedroom_peak_fan_speed": -0.4714,
-    "sleep_stress_avg": -0.2851,
-    "bedroom_critical_minutes": -0.1586,
-    "bedroom_min_temp_c": -0.1496,
-    "bedroom_warning_minutes": -0.1449,
-    "bedroom_mean_temp_c": -0.1415,
-    "prev_day_training_load": -0.1353,
-    "overnight_low_c": -0.1264,
-    "bedroom_max_temp_c": -0.1234,
-    "bedroom_fan_ran_minutes": -0.1152,
-    "resting_heart_rate_bpm": -0.1600,
-    "overnight_wind_max_mph": 0.1717,
-    "prev_day_stress_avg": -0.0768,
+REM_PARTIALS = {
+    "bedroom_peak_fan_speed": -0.4327,
+    "sleep_stress_avg": -0.2609,
+    "bedroom_critical_minutes": -0.1664,
+    "bedroom_warning_minutes": -0.1397,
+    "bedroom_min_temp_c": -0.1388,
+    "bedroom_mean_temp_c": -0.1352,
+    "bedroom_max_temp_c": -0.1301,
+    "prev_day_training_load": -0.1271,
+    "overnight_low_c": -0.1189,
+    "bedroom_fan_ran_minutes": -0.1094,
+    "resting_heart_rate_bpm": -0.1472,
+    "overnight_wind_max_mph": 0.1583,
+    "prev_day_stress_avg": -0.0836,
 }
 
 
@@ -118,12 +116,10 @@ def _correlations(
     return built
 
 
-def _prod_outcomes() -> dict[str, list[DriverCorrelation]]:
+def _weak_outcomes() -> dict[str, list[DriverCorrelation]]:
     return {
-        OUTCOME_REM_SLEEP_MIN: _correlations(PROD_REM_DRIVERS_2026_08_27, OUTCOME_REM_SLEEP_MIN),
-        OUTCOME_SLEEP_SCORE: _correlations(
-            PROD_SLEEP_SCORE_DRIVERS_2026_08_27, OUTCOME_SLEEP_SCORE
-        ),
+        OUTCOME_REM_SLEEP_MIN: _correlations(REM_DRIVERS, OUTCOME_REM_SLEEP_MIN),
+        OUTCOME_SLEEP_SCORE: _correlations(SLEEP_SCORE_DRIVERS, OUTCOME_SLEEP_SCORE),
     }
 
 
@@ -175,35 +171,35 @@ QUALIFYING_REM_DRIVERS = [
 ]
 
 
-def test_the_false_statement_cannot_recur_on_the_data_that_produced_it() -> None:
-    """The 2026-08-25..28 regression, pinned to the real stored packet.
+def test_the_false_statement_cannot_recur_on_drivers_this_weak() -> None:
+    """The regression: from a packet of this shape the app said, four mornings running,
+    that training load was the strongest measured lever.
 
-    On these exact numbers the app told Mark four mornings running that "training
-    load is the strongest measured lever". Batch 231 stopped it winning on
-    strength. Batch 249 goes further and names *nothing at all* here: every
-    actionable driver's 95% interval crosses zero, ``bedroom_warning_minutes``
-    running from -0.458 to +0.007 on 64 nights. The data cannot say which way any
-    of them points, so the card says so instead of picking one.
+    Batch 231 stopped it winning on strength. Batch 249 goes further and names
+    *nothing at all* here: every actionable driver's 95% interval crosses zero. The
+    data cannot say which way any of them points, so the card says so instead of
+    picking one.
     """
-    assert select_lever("rem_sleep_pct", _prod_outcomes()) is None
+    outcomes = _weak_outcomes()
+    actionable = [c for c in outcomes[OUTCOME_REM_SLEEP_MIN] if c.driver in ACTIONABLE_DRIVERS]
+    assert actionable and not any(c.excludes_zero for c in actionable)
+    assert select_lever("rem_sleep_pct", outcomes) is None
 
 
-def test_the_production_partials_leave_no_rem_lever_standing() -> None:
+def test_the_partials_leave_no_rem_lever_standing() -> None:
     """Adjusted for calendar time, no REM lever survives — and the CI is why.
 
-    Measured on 2026-09-03. HS240-06 says the partial correlation is what closes
-    this, and on the numbers it is not quite: adjustment takes
-    ``bedroom_warning_minutes`` to -0.145, below the app's 0.15 floor and exactly
-    reproducing the review's -0.1452 on a rolled-forward window — but
-    ``bedroom_critical_minutes`` lands at -0.159, still *above* it. The gate that
-    actually removes the last standing candidate is the interval, which runs from
-    -0.379 to +0.079. **Both gates were needed; neither would have done it alone.**
+    HS240-06 says the partial correlation is what closes this, and it is not quite:
+    adjustment takes ``bedroom_warning_minutes`` below the app's 0.15 floor, but
+    ``bedroom_critical_minutes`` stays *above* it. The gate that actually removes the
+    last standing candidate is the interval, which spans zero. **Both gates were
+    needed; neither would have done it alone.**
     """
     outcomes = {
         OUTCOME_REM_SLEEP_MIN: _correlations(
-            PROD_REM_DRIVERS_2026_08_27,
+            REM_DRIVERS,
             OUTCOME_REM_SLEEP_MIN,
-            adjusted=PROD_REM_PARTIALS_2026_09_03,
+            adjusted=REM_PARTIALS,
         )
     }
     assert select_lever("rem_sleep_pct", outcomes) is None
@@ -219,15 +215,15 @@ def test_the_production_partials_leave_no_rem_lever_standing() -> None:
     ]
     assert [c.driver for c in strong_enough] == ["bedroom_critical_minutes"]
     assert not strong_enough[0].excludes_zero
-    # The lever production actually issued, closed by the strength floor alone.
+    # The other bedroom lever, closed by the strength floor alone.
     assert abs(by_driver["bedroom_warning_minutes"].effect) < LEVER_MIN_ABS_R
 
 
 def test_an_interval_that_crosses_zero_blocks_a_driver_above_the_strength_floor() -> None:
-    """Strength alone is not evidence. -0.22 on 71 nights is 0.07 wide of nothing."""
+    """Strength alone is not evidence: -0.21 on 66 nights still spans zero."""
     outcomes = {
         OUTCOME_REM_SLEEP_MIN: _correlations(
-            [("bedroom_critical_minutes", -0.2245, 71)], OUTCOME_REM_SLEEP_MIN
+            [("bedroom_critical_minutes", -0.2116, 66)], OUTCOME_REM_SLEEP_MIN
         )
     }
     (correlation,) = outcomes[OUTCOME_REM_SLEEP_MIN]
@@ -240,21 +236,21 @@ def test_an_interval_that_crosses_zero_blocks_a_driver_above_the_strength_floor(
 def test_a_driver_that_is_mostly_a_calendar_is_judged_on_the_adjusted_number() -> None:
     """``bedroom_peak_fan_speed`` reverses sign once the season is held constant.
 
-    Raw it is +0.345 — apparently *protective* of REM. Adjusted it is -0.471.
+    Raw it is positive — apparently *protective* of REM. Adjusted it is negative.
     Whichever direction the app acts on has to be the one it believes, so the
     gates read the adjusted coefficient throughout.
     """
-    rows = [("bedroom_peak_fan_speed", 0.3449, 90)]
+    rows = [("bedroom_peak_fan_speed", 0.3128, 90)]
     raw_only = _correlations(rows, OUTCOME_REM_SLEEP_MIN)
     adjusted = _correlations(
-        rows, OUTCOME_REM_SLEEP_MIN, adjusted={"bedroom_peak_fan_speed": -0.4714}
+        rows, OUTCOME_REM_SLEEP_MIN, adjusted={"bedroom_peak_fan_speed": -0.4327}
     )
     # Raw: favourable, so never offered as something to change.
     assert select_lever("rem_sleep_pct", {OUTCOME_REM_SLEEP_MIN: raw_only}) is None
     # Adjusted: unfavourable and strong enough — and it arrives with its confound.
     lever = select_lever("rem_sleep_pct", {OUTCOME_REM_SLEEP_MIN: adjusted})
     assert lever is not None
-    assert lever.correlation.effect == -0.4714
+    assert lever.correlation.effect == -0.4327
     assert "because the room is already warm" in lever.confounds[0]
 
 
@@ -296,8 +292,8 @@ def test_a_concurrent_measurement_is_never_a_lever() -> None:
     assert abs(by_driver["sleep_stress_avg"].effect) > abs(lever.correlation.effect)
 
 
-def test_a_ten_night_favourable_correlation_is_never_promoted() -> None:
-    """``bedroom_peak_fan_speed`` is REM's top raw driver at +0.345 on ten nights.
+def test_a_favourable_correlation_on_a_few_nights_is_never_promoted() -> None:
+    """``bedroom_peak_fan_speed`` is REM's top raw driver above, on nine nights.
 
     It fails three times over: too few nights, an interval spanning most of the
     range, and the wrong direction — more fan goes with *more* REM because the fan

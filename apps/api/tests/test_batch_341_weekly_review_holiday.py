@@ -1,7 +1,8 @@
 """Batch 341 (DS328-07): a weekly review is skipped only for a week mostly away.
 
-On Sun 27 Sep the holiday had begun, so the review of 21-27 Sep was skipped though the
-week held 17 activities; the 4 Oct skip (a week wholly away) is the intended case.
+A holiday that began on the review's own Sunday once skipped the review of the full week
+before it; the next Sunday's skip (a week wholly away) is the intended case. The dates here
+are invented.
 """
 
 from __future__ import annotations
@@ -12,8 +13,8 @@ import pytest
 
 from src.services.holiday_pause import HolidayWindow, week_mostly_away
 
-SUNDAY = date(2026, 9, 27)
-PAUSED = datetime(2026, 9, 1, 8, 0)
+SUNDAY = date(2032, 6, 13)
+PAUSED = datetime(2032, 5, 18, 8, 0)
 
 
 def _away(start: date, end: date) -> HolidayWindow:
@@ -23,24 +24,24 @@ def _away(start: date, end: date) -> HolidayWindow:
 @pytest.mark.parametrize(
     ("windows", "skipped"),
     [
-        # 27 Sep as it happened: the holiday began on the review's own Sunday.
-        ([_away(date(2026, 9, 27), date(2026, 10, 10))], False),
+        # The case that was wrong: the holiday began on the review's own Sunday.
+        ([_away(date(2032, 6, 13), date(2032, 6, 26))], False),
         # The intended skip: the whole week away.
-        ([_away(date(2026, 9, 19), date(2026, 10, 2))], True),
+        ([_away(date(2032, 6, 5), date(2032, 6, 18))], True),
         # Most of the week away (Thu-Sun, four of seven days).
-        ([_away(date(2026, 9, 24), date(2026, 9, 30))], True),
+        ([_away(date(2032, 6, 10), date(2032, 6, 16))], True),
         # Less than most (Fri-Sun, three of seven).
-        ([_away(date(2026, 9, 25), date(2026, 9, 30))], False),
+        ([_away(date(2032, 6, 11), date(2032, 6, 16))], False),
         # Two short trips that add up to most of the week.
         (
             [
-                _away(date(2026, 9, 21), date(2026, 9, 22)),
-                _away(date(2026, 9, 25), date(2026, 9, 26)),
+                _away(date(2032, 6, 7), date(2032, 6, 8)),
+                _away(date(2032, 6, 11), date(2032, 6, 12)),
             ],
             True,
         ),
         # Back early: a resume moves the end to the day before it (Mon-Tue away).
-        ([_away(date(2026, 9, 21), date(2026, 9, 22))], False),
+        ([_away(date(2032, 6, 7), date(2032, 6, 8))], False),
         ([], False),
     ],
 )

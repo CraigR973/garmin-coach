@@ -31,7 +31,7 @@ from src.services.weekly_mix import (
 )
 from src.services.weekly_restructure import SwapSuggestion
 
-# Week of Monday 2026-06-22 — the real plan shape: VO2 Tue, SS Wed, Z2 Thu/Sat/Sun.
+# Week of Monday 2026-06-22, a usual plan shape: VO2 Tue, SS Wed, Z2 Thu/Sat/Sun.
 MON = date(2026, 6, 22)
 TUE = date(2026, 6, 23)
 WED = date(2026, 6, 24)
@@ -147,8 +147,8 @@ def test_easing_todays_hard_session_reads_that_bucket_at_risk() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_the_real_08_11_chain_yields_target_1_done_1() -> None:
-    """The exact production shape: v1 skipped (a stale ghost that leaked through
+def test_a_skip_replaced_by_a_ride_yields_target_1_done_1() -> None:
+    """As production once held it: v1 skipped (a stale ghost that leaked through
     with ``is_active=True`` — the data-integrity bug this batch also closes), v2
     superseded, v3 the completed ride. Fed to the reducer as duplicate rows for
     one date, because the reducer must not depend on the database already being
@@ -207,7 +207,7 @@ def test_duplicate_active_rows_per_bucket_still_dedupe_to_one_session_each() -> 
 async def test_service_dedupes_a_skip_then_reinstate_chain_end_to_end(
     db_conn: AsyncConnection,
 ) -> None:
-    """The 08-11 skip-then-reinstate lifecycle through ``WeeklyMixService``: a
+    """A skip-then-reinstate lifecycle through ``WeeklyMixService``: a
     stale skipped v1 leaked through with ``is_active=True`` (the data-integrity
     bug this batch also closes at the source in ``swap_day``), and the
     accounting must not double-count it regardless."""
@@ -460,12 +460,11 @@ async def test_service_green_morning_reports_mix_without_a_shortfall(
 
 
 def test_every_bucket_carries_a_basis_naming_the_plan_derived_count() -> None:
-    """Mark's question about a target, answerable from the accounting itself.
+    """A question about a target, answerable from the accounting itself.
 
-    He challenged a target of two VO2 sessions and the coach could
-    only say the app had recorded a 2 and that the 2 looked wrong. The number
-    was defensible — it is a count of the sessions his own plan carries that
-    week — and nothing in the accounting said so.
+    A target was once challenged and the coach could only say the app had recorded
+    it and that it looked wrong. The number was defensible — it is a count of the
+    sessions his own plan carries that week — and nothing in the accounting said so.
     """
     mix = summarize_weekly_mix(_plan_week(completed={TUE}), subject_date=WED)
     for bucket in mix.buckets:
@@ -500,8 +499,7 @@ def test_a_silently_dropped_skip_is_named_in_the_basis() -> None:
 
     A lone skipped session is correctly excluded from ``target`` (Batch 213),
     which means he sees a session on his calendar and a target that does not
-    count it. Unexplained, that is the same shape as the 08-11 chain he
-    challenged.
+    count it. Unexplained, that looks like a wrong number.
     """
     sessions = [
         MixSession(workout_date=TUE, workout_type="bike_vo2", completed=False, skipped=True),
@@ -516,7 +514,7 @@ def test_a_silently_dropped_skip_is_named_in_the_basis() -> None:
 
 
 def test_a_superseded_skip_is_not_reported_as_dropped() -> None:
-    """The real 08-11 chain: the skip was replaced, so nothing was subtracted.
+    """The skip was replaced, so nothing was subtracted.
 
     Naming a skip that a later version already superseded would tell him a
     session was excluded when it was counted — a false explanation, which is

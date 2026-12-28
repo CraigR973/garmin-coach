@@ -16,10 +16,10 @@ READINESS_TREND_DECLINE_POINTS = 5.0
 SOFT_SLEEP_READINESS_ABSOLUTE_FLOOR = 60.0
 
 #: Batch 389: the baseline metrics every reading of which is a whole number. Garmin gives
-#: SpO2 and respiration as whole numbers too (all 107 nights from 1 Aug to 15 Nov 2026).
-#: A quartile of one is interpolated (his sleep score's lower quartile was 69.75 on
-#: 12 Nov) and a median over an even count can fall on a half (67.5), so the brief printed
-#: "your usual range of 69.75–83" and "your usual 67.5". REM share is a percentage and
+#: SpO2 and respiration as whole numbers too (checked on every stored night).
+#: A quartile of one is interpolated (a lower quartile can be 68.75) and a median over an
+#: even count can fall on a half (64.5), so the brief printed "your usual range of
+#: 68.75–82" and "your usual 64.5". REM share is a percentage and
 #: keeps its own precision. Keep in sync with ``WHOLE_NUMBER_METRICS`` in the web's
 #: ``MetricComparisonTable.tsx``.
 WHOLE_NUMBER_METRICS: Final[frozenset[str]] = frozenset(
@@ -66,7 +66,7 @@ def whole_range(
     The lower edge rounds up and the upper edge down, so the printed range holds exactly
     the whole numbers inside the true one: a whole-number reading is inside 68.75–82.25
     exactly when it is inside 69–82, and no inside-or-outside call can move. Rounding to
-    the nearest would have moved 11 of 1,281 stored comparisons (SpO2 97 against an upper
+    the nearest would have moved 11 of 1,281 stored comparisons (97 against an upper
     edge of 96.75 became "in range"); rounding inwards moves none. A range too narrow to
     hold a whole number (only possible over a handful of samples) rounds both edges half
     up instead, which keeps it in order. Only for what a packet or screen shows.

@@ -82,9 +82,9 @@ HIT_FLOOR_PCT = 106  # VO2/anaerobic work begins around 106% FTP
 # ratio that long means full resynthesis between efforts, so it accumulates
 # neither aerobic nor autonomic load. A Red morning driven by suppressed HRV is
 # an argument against sustained aerobic strain, not against brief neuromuscular
-# efforts — which is why coaches keep them *in* recovery weeks. Mark's own 22 Sep
-# ride is the measurement: 58 min, average 176 W (~63% FTP), **max heart rate
-# 125**, on a session whose sprints peaked at 517 W.
+# efforts — which is why coaches keep them *in* recovery weeks. A ride of Mark's own
+# is the measurement: its average power and its **highest heart rate** were an easy
+# ride's, on a session of six full sprints.
 #
 # The boundary is the one Decision #301 already chose for classification, derived
 # independently here from the same production gap: his sprints are 12s/168s

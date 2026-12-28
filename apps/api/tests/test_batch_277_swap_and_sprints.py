@@ -1,9 +1,9 @@
-"""Batch 277 — the swap the app proposed and then refused (22 Sep 2026).
+"""Batch 277 — the swap the app proposed and then refused.
 
-Mark was told to take the day off the bike and, in the same brief, offered a swap
-bringing Saturday's session forward onto that day. He accepted it; the app
-refused it with *"Red verdict blocks VO2 delivery to Zwift"*; he rode the session
-anyway. Every prescription and figure below was read from production.
+One brief said to take the day off the bike and also offered a swap bringing a
+later session forward onto that day. Accepting it was refused with *"Red verdict
+blocks VO2 delivery to Zwift"*. The prescriptions below are one of each kind a plan
+holds above threshold.
 """
 
 from __future__ import annotations
@@ -29,28 +29,28 @@ def _ir(pattern: str, target: str) -> dict[str, Any]:
     return {"steps": expand_structured_steps(sw, Z2)}
 
 
-# Every above-threshold prescription in Mark's active plan, read 2026-09-22.
+# One of each kind of above-threshold prescription.
 @pytest.mark.parametrize(
     ("name", "pattern", "target", "is_vo2"),
     [
-        # The session the app refused. 6 x 12s work, 168s recovery — 1:14.
+        # The kind of session the app refused. 6 x 12s work, 168s recovery — 1:14.
         ("neuromuscular sprints", "6 x 12s / 168s @55%", "185%", False),
-        # The shortest genuine VO2 format he rides. 1:1.
+        # The shortest genuine VO2 format. 1:1.
         ("Ronnestad 30/30", "10 x 30s / 30s @55%", "130%", True),
         ("40/20 microbursts", "10 x 40s / 20s @55%", "125%", True),
-        ("VO2 2 min", "5 x 2min / 2min @60%", "120%", True),
-        ("VO2 3 min", "7 x 3min / 3min @60%", "119%", True),
+        ("VO2 2 min", "6 x 2min / 2min @60%", "118%", True),
+        ("VO2 3 min", "5 x 3min / 3min @60%", "116%", True),
         # Below the intensity floor entirely — unchanged by this batch.
         ("primer", "2 x 30s / 30s @55%", "100%", False),
     ],
 )
-def test_every_real_prescription_classifies_correctly(
+def test_every_kind_of_prescription_classifies_correctly(
     name: str, pattern: str, target: str, is_vo2: bool
 ) -> None:
     assert ir_has_vo2(_ir(pattern, target)) is is_vo2, name
 
 
-def test_the_22_sep_session_is_deliverable_on_a_red_day() -> None:
+def test_a_sprint_session_is_deliverable_on_a_red_day() -> None:
     """The failure this batch exists to remove, stated as one assertion."""
     assert blocks_red_vo2("Red", _ir("6 x 12s / 168s @55%", "185%")) is False
 
@@ -66,11 +66,11 @@ def test_a_short_effort_with_short_recovery_is_still_vo2() -> None:
     assert blocks_red_vo2("Red", _ir("10 x 15s / 15s @55%", "150%")) is True
 
 
-def test_the_boundary_sits_between_his_sprints_and_his_shortest_vo2() -> None:
+def test_the_boundary_sits_between_sprints_and_the_shortest_vo2() -> None:
     """12 s is a sprint, 30 s is VO2, and the boundary has margin on both sides."""
     assert 12 < ALACTIC_MAX_WORK_SEC < 30
     long_enough = ALACTIC_MIN_RECOVERY_RATIO * ALACTIC_MAX_WORK_SEC
-    assert 168 >= long_enough  # his real recovery clears it
+    assert 168 >= long_enough  # a sprint's long recovery clears it
     assert 30 < long_enough  # a 30 s recovery does not
 
 

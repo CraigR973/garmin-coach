@@ -54,7 +54,7 @@ policies.** The run is three stages, each its own transaction:
 
 Before this the three were one transaction on the check-in path, so a failed
 Anthropic call rolled back the colour with the prose: on 21 Jul 2026 Mark had no
-colour for nine and a half hours on a Red day. Now a failure in stage 3 leaves
+colour for nine and a half hours. Now a failure in stage 3 leaves
 stages 1 and 2 standing, and the failure card sits under the colour rather than
 in place of it. What ``TERMINAL`` still guarantees is that a later stage never
 runs over a failed earlier one.

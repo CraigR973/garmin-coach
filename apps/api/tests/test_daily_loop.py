@@ -186,7 +186,7 @@ async def test_get_daily_loop_returns_today_snapshot(db_conn: AsyncConnection) -
                 id=flexibility_activity_id,
                 user_id=user_id,
                 garmin_activity_id=998878,
-                activity_name="16 Min Mobility Workout",
+                activity_name="Evening Mobility Flow",
                 activity_type="other",
                 start_utc=datetime(2026, 6, 20, 8, 0),
                 duration_sec=960,
@@ -294,7 +294,7 @@ async def test_get_daily_loop_returns_today_snapshot(db_conn: AsyncConnection) -
                 output_markdown="**Mobility read:** relaxed and consistent.",
                 context_packet={
                     "activity": {
-                        "activityName": "16 Min Mobility Workout",
+                        "activityName": "Evening Mobility Flow",
                         "activityType": "other",
                     },
                     "heartRateReview": {"avgAboveRestingBpm": 24},
@@ -353,9 +353,7 @@ async def test_get_daily_loop_returns_today_snapshot(db_conn: AsyncConnection) -
     assert payload["data"]["sleep"]["ageAdjustedScore"] == 74
     assert payload["data"]["postWorkoutAnalyses"][0]["activityName"] == "Tempo ride"
     assert "Recovery protocol" in payload["data"]["postWorkoutAnalyses"][0]["outputMarkdown"]
-    assert (
-        payload["data"]["postFlexibilityAnalyses"][0]["activityName"] == "16 Min Mobility Workout"
-    )
+    assert payload["data"]["postFlexibilityAnalyses"][0]["activityName"] == "Evening Mobility Flow"
     assert payload["data"]["postFlexibilityAnalyses"][0]["consistency"]["currentStreak"] == 3
     assert "Mobility read" in payload["data"]["postFlexibilityAnalyses"][0]["outputMarkdown"]
     assert payload["data"]["postStrengthAnalyses"][0]["activityName"] == "Strength maintenance"

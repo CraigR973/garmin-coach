@@ -279,7 +279,7 @@ class MorningContext:
         """The transform the morning offers this ride as a proposal, or ``None`` (Batch 299).
 
         A rest-day morning (a holiday, or every session skipped) offers no ride, and a
-        skipped or completed session gets none: on 1 Oct 2026 a holiday morning
+        skipped or completed session gets none: a holiday morning once
         proposed an eased version of the Sweet Spot the holiday had paused. Under the
         graded verdict a ride the packet saw changes only by its own action, so with
         none it gets nothing rather than the colour. A ride the packet never saw (added
@@ -515,7 +515,7 @@ class ExecutableCoachingService:
         if verdict not in {"Amber", "Red"} and not green_ease and not green_repeat:
             return []
         # Batch 293: a morning that has told Mark to take today off the bike offers
-        # no ride. On 26 Sep 2026 this path proposed a red_substitution beside that
+        # no ride. This path once proposed a red_substitution beside that
         # headline; the swap suggestion already deferred to the flag (Batch 277.3).
         # A session already on his device stays put (Craig, 25 Sep).
         if _morning_requires_bike_rest(analysis):

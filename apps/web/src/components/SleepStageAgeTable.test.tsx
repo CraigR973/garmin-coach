@@ -96,8 +96,7 @@ describe('SleepStageAgeTable', () => {
   it('says which total the stage percentages are shares of (Batch 230)', () => {
     // Mark's watch shows stage minutes against a Duration that excludes time
     // awake; these percentages include it. Without the note none of the four
-    // divides into anything on his screen \u2014 48 min of a shown 7h33m is 10.6%,
-    // and the app says 9.8%.
+    // divides into anything on his screen.
     const basis =
       'Stage percentages are shares of measured sleep \u2014 deep + light + REM + awake \u2014 so they include time awake in bed.';
     render(<SleepStageAgeTable rows={rows} ageBand="50\u201359" stagePctBasis={basis} />);

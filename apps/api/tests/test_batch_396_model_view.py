@@ -212,7 +212,7 @@ def test_the_personal_half_is_the_shared_functions_own_words() -> None:
     half = personal_statement(full)
     assert half is not None
     assert "healthy range for your age" in full["statement"]
-    assert half["statement"] == "REM 9.9% is within your own usual range (8.2–13.4%)."
+    assert half["statement"] == "REM 9.9% is within your own usual range (9.2–14.1%)."
     assert full["statement"].endswith(half["statement"].removeprefix("REM 9.9% is "))
 
 

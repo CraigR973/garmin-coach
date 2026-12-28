@@ -40,7 +40,7 @@ def _with_moving_clock(
 
     ``elapsed_sec`` keeps counting through a pause and ``moving_duration_sec`` does
     not, so after the pause the wall clock runs ``pause_sec`` ahead of the workout's
-    own clock — exactly the divergence Mark's 2026-08-13 ride carries (110 s).
+    own clock.
     """
     return [
         _Sample(
@@ -60,19 +60,19 @@ def _with_moving_clock(
 
 
 def _sprint_ride_trace() -> list[_Sample]:
-    """Mark's 2026-08-13 shape: a Z2 block, a mid-ride pause, then 6 × 12 s sprints.
+    """A Z2 block, a mid-ride pause, then 6 × 12 s sprints.
 
-    FTP is 280 W, so the sprints' 515 W peaks read ~184% against their 185% target and
-    the 154 W recoveries read 55%. The pause lands inside the Z2 block, where nothing
+    FTP is 280 W, so the sprints' 524 W peaks read ~187% against their 185% target and
+    the 151 W recoveries read 54%. The pause lands inside the Z2 block, where nothing
     reveals it, and shifts every later planned window by its whole length.
     """
-    segments: list[tuple[int, float | None, float | None]] = [(1800, 182, 115)]
+    segments: list[tuple[int, float | None, float | None]] = [(1800, 179, 121)]
     for _ in range(6):
-        segments.append((2, 380, 118))
-        segments.append((8, 515, 120))
-        segments.append((2, 400, 123))
-        segments.append((168, 154, 116))
-    return _with_moving_clock(_trace(*segments), pause_after_sec=1500, pause_sec=110)
+        segments.append((2, 370, 124))
+        segments.append((8, 524, 126))
+        segments.append((2, 410, 129))
+        segments.append((168, 151, 122))
+    return _with_moving_clock(_trace(*segments), pause_after_sec=1500, pause_sec=95)
 
 
 def _sprint_ride_ir() -> dict[str, Any]:
@@ -358,12 +358,12 @@ def test_summarize_execution_without_plan_omits_context_disclaimer() -> None:
 
 
 def test_mid_ride_pause_no_longer_shifts_every_later_window() -> None:
-    """The 2026-08-13 regression: 110 s of pause moved six sprints out of their windows.
+    """The regression: 95 s of pause moved six sprints out of their windows.
 
     On the wall clock the sprint windows land in the recovery valleys, so each sprint
     records *below* the recovery that follows it — in production that shipped as six
     "under" grades. On the workout's own clock the same six efforts are found, and
-    their 515 W peaks grade on target.
+    their 524 W peaks grade on target.
     """
     ir = _sprint_ride_ir()
     trace = _sprint_ride_trace()
@@ -373,11 +373,10 @@ def test_mid_ride_pause_no_longer_shifts_every_later_window() -> None:
     after = segment_ride_intervals(trace, ir, 280)
 
     # Before: no sprint window contains a sprint. The first lands back in the Z2 block
-    # and the rest land in recovery valleys — the same 182 / 154 signature the real
-    # 08-13 packet carries (64.7% FTP then five reads of 54.x%).
-    assert [before[index]["avgPowerWatts"] for index in sprint_indices] == [182.0] + [154.0] * 5
-    # After: the same windows now contain the efforts he actually rode.
-    assert all(after[index]["avgPowerWatts"] == 473.3 for index in sprint_indices)
+    # and the rest land in recovery valleys.
+    assert [before[index]["avgPowerWatts"] for index in sprint_indices] == [179.0] + [151.0] * 5
+    # After: the same windows now contain the efforts as ridden.
+    assert all(after[index]["avgPowerWatts"] == 479.3 for index in sprint_indices)
 
     # So nothing in the "before" read can be graded honestly, and nothing is — the
     # app never repeats the "under" it shipped.
@@ -390,10 +389,10 @@ def test_mid_ride_pause_no_longer_shifts_every_later_window() -> None:
 
     # And the peaks he produced are in the packet, graded against their own target.
     assert [after[index]["adherence"] for index in sprint_indices] == ["on"] * 6
-    assert [after[index]["maxPowerWatts"] for index in sprint_indices] == [515.0] * 6
-    assert all(after[index]["peakPctFtp"] == 183.9 for index in sprint_indices)
+    assert [after[index]["maxPowerWatts"] for index in sprint_indices] == [524.0] * 6
+    assert all(after[index]["peakPctFtp"] == 187.1 for index in sprint_indices)
     assert after[0]["clockSource"] == "moving_duration_sec"
-    assert after[0]["pausedSec"] == 110
+    assert after[0]["pausedSec"] == 95
 
 
 def test_short_effort_grades_on_peak_and_long_effort_still_grades_on_mean() -> None:

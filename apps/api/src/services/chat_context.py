@@ -322,9 +322,9 @@ _BASELINE_BAND_KEYS = frozenset(
     }
 )
 
-#: Batch 289. ``plannedWorkouts`` are the plan's rows, and on 24 Sep the coach read
+#: Batch 289. ``plannedWorkouts`` are the plan's rows, and the coach once read
 #: them as the whole truth: it called a session "unmodified" that the morning had
-#: cut to half and Mark had approved.
+#: cut and Mark had approved.
 #: Batch 381 (379's case #33): on 2 Nov 2026 the coach told Mark his record showed his
 #: own Today-card move, with no reason logged, for a session Craig had moved. A moved
 #: session in weekAhead now says who moved it (``basis``) and, for Craig's moves, why.
@@ -343,7 +343,7 @@ TODAY_PLANNED_WORKOUTS_MEANING = (
 
 #: Batch 364 (AI358-01): on 1 Nov 2026 the coach could not tell a held morning from a
 #: late one; it told Mark to ride as planned and that checking in "may trigger that
-#: read", 70 minutes after he had. Where today's written brief is, from its status row.
+#: read", more than an hour after he had. Where today's written brief is, from its status row.
 TODAYS_BRIEF_WRITTEN = "written"
 TODAYS_BRIEF_WRITING = "writing"
 TODAYS_BRIEF_WAITING_FOR_DATA = "waiting_for_watch_data"
@@ -467,7 +467,7 @@ class CoachOrigin:
 #: Batch 380 adds ``planWeeks`` (about 770 characters) after sleep history and before
 #: ``recentMornings``. Measured on the nine real question moments of 2-7 Nov 2026, the
 #: block sat so close to its budget that a never-dropped ``planWeeks`` pushed the
-#: mornings out of one answer v31 had kept them in (2 Nov, 16:03). What each morning
+#: mornings out of one answer v31 had kept them in. What each morning
 #: did to his sessions is what more of his questions turn on, so the mornings outlast
 #: it, and a dropped ``planWeeks`` is fetched back with ``get_planned_workouts``, whose
 #: rows carry their ``planWeek``.
@@ -1364,9 +1364,9 @@ class ChatContextService:
 
         Not ``_latest_check_in_on``, and Batch 255 shipped that mistake first and
         caught it against production. He files several a day and they carry
-        different things: on 2026-09-05 his 09:38 morning check-in held the
-        sleep-onset correction, the snack and the bedroom setup, and his 09:43
-        workout check-in held a bare "feel". Taking the latest returned the
+        different things: a morning check-in can hold a sleep-onset correction, a
+        snack and the bedroom setup, and a workout check-in minutes later only a
+        bare "feel". Taking the latest returned the
         emptier of the two and dropped everything the question was about — and
         the earlier one also predates that morning's brief, so the
         ``sinceThisRead`` delta could not have supplied it either.

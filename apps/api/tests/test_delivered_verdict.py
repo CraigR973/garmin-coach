@@ -1,8 +1,8 @@
 """Batch 205 / CI191-02 consequence 3 — a stored verdict is not mutable.
 
 ``analyses`` keeps every historical morning row, and the rule for reading one
-back used to be *the newest wins*. 2026-07-05 reads ``Amber@07:23 ->
-Green@22:03``, and the later row was the one the Red-morning cluster, the
+back used to be *the newest wins*. One date read ``Amber`` in the morning and
+``Green`` that evening, and the later row was the one the Red-morning cluster, the
 reviews and the block-progression trend all counted — a colour Mark was never
 shown replacing the one he was.
 """
@@ -20,7 +20,7 @@ from src.models.profile import Profile, UserRole
 from src.services.chronic_patterns import ChronicPatternSuggestionService
 from src.services.delivered_verdict import MORNING_READ_CUTOFF, delivered_verdicts
 
-SUBJECT = date(2026, 7, 5)
+SUBJECT = date(2032, 6, 6)
 LONDON = "Europe/London"
 
 
@@ -40,7 +40,7 @@ def _analysis(
         generated_local_hour,
         generated_local_minute,
     )
-    # July: BST is UTC+1, so the stored naive-UTC value is one hour behind.
+    # Summer: BST is UTC+1, so the stored naive-UTC value is one hour behind.
     generated_at_utc = local - timedelta(hours=1)
     return Analysis(
         user_id=user_id or uuid.uuid4(),
@@ -60,10 +60,10 @@ def _analysis(
 
 
 def test_an_evening_regeneration_does_not_replace_the_colour_mark_was_shown() -> None:
-    """The 2026-07-05 case, exactly."""
+    """Amber at breakfast, Green at bedtime: he was shown Amber."""
     rows = [
-        _analysis(SUBJECT, 7, 23, "Amber"),
-        _analysis(SUBJECT, 22, 3, "Green"),
+        _analysis(SUBJECT, 7, 41, "Amber"),
+        _analysis(SUBJECT, 21, 48, "Green"),
     ]
 
     assert delivered_verdicts(rows, timezone_name=LONDON) == {SUBJECT: "Amber"}
@@ -72,7 +72,7 @@ def test_an_evening_regeneration_does_not_replace_the_colour_mark_was_shown() ->
 def test_a_post_check_in_regeneration_still_counts() -> None:
     """The check-in is real evidence the first read lacked, and it lands in the window."""
     rows = [
-        _analysis(SUBJECT, 7, 23, "Green"),
+        _analysis(SUBJECT, 7, 41, "Green"),
         _analysis(SUBJECT, 9, 40, "Amber"),
     ]
 
@@ -98,7 +98,7 @@ def test_a_day_generated_entirely_late_keeps_its_earliest_read() -> None:
 
 
 def test_input_order_does_not_decide_the_answer() -> None:
-    rows = [_analysis(SUBJECT, 22, 3, "Green"), _analysis(SUBJECT, 7, 23, "Amber")]
+    rows = [_analysis(SUBJECT, 21, 48, "Green"), _analysis(SUBJECT, 7, 41, "Amber")]
 
     assert delivered_verdicts(rows, timezone_name=LONDON) == {SUBJECT: "Amber"}
 
@@ -106,8 +106,8 @@ def test_input_order_does_not_decide_the_answer() -> None:
 def test_each_date_is_resolved_independently() -> None:
     other = SUBJECT + timedelta(days=1)
     rows = [
-        _analysis(SUBJECT, 7, 23, "Red"),
-        _analysis(SUBJECT, 22, 3, "Green"),
+        _analysis(SUBJECT, 7, 41, "Red"),
+        _analysis(SUBJECT, 21, 48, "Green"),
         _analysis(other, 7, 30, "Green"),
     ]
 
@@ -115,7 +115,7 @@ def test_each_date_is_resolved_independently() -> None:
 
 
 def test_an_unknown_timezone_falls_back_to_utc_rather_than_raising() -> None:
-    rows = [_analysis(SUBJECT, 7, 23, "Amber")]
+    rows = [_analysis(SUBJECT, 7, 41, "Amber")]
 
     assert delivered_verdicts(rows, timezone_name="Not/AZone") == {SUBJECT: "Amber"}
 
@@ -187,7 +187,7 @@ async def test_recent_verdicts_keeps_a_same_morning_regeneration(
             )
         )
         await session.flush()
-        session.add(_analysis(SUBJECT, 7, 23, "Green", user_id=user_id))
+        session.add(_analysis(SUBJECT, 7, 41, "Green", user_id=user_id))
         session.add(_analysis(SUBJECT, 9, 40, "Red", user_id=user_id))
         await session.flush()
 

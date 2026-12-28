@@ -611,9 +611,9 @@ class WeeklyMixService:
     async def live_packet(self, player: Profile, morning: Analysis) -> dict[str, Any] | None:
         """A stored morning's week mix, counted from the plan rows as they stand (Batch 335).
 
-        On 8 Oct 2026 Home kept saying "Sweet Spot 0/1 → Sat" all day after Mark had moved
-        the session to Saturday, and at 10:45 the state-change alert announced the same
-        shortfall, both from the 09:40 packet. The counts here are the week's live rows.
+        Home once kept saying "Sweet Spot 0/1 → Sat" all day after Mark had moved
+        the session to Saturday, and the state-change alert announced the same
+        shortfall, both from the morning's packet. The counts here are the week's live rows.
         The morning's own lines (the shortfall, or the session eased and kept) stand while
         the session they speak of is still today's; once it has moved, they go. With no
         change since the morning, this is the stored mix exactly.

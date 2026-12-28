@@ -1061,7 +1061,7 @@ describe('DashboardPage', () => {
           {
             id: '99999999-9999-4999-8999-999999999999',
             activityId: '99999999-1111-4111-8111-999999999999',
-            activityName: '16 Min Mobility Workout',
+            activityName: 'Evening Mobility Flow',
             activityType: 'other',
             generatedAtUtc: '2026-06-20T08:20:00Z',
             promptVersion: 'post-flexibility-v1',
@@ -1077,7 +1077,7 @@ describe('DashboardPage', () => {
 
     expect(await screen.findByText('Flexibility day')).toBeTruthy();
     expect(screen.getByText('Flexibility read')).toBeTruthy();
-    expect(screen.getByText('16 Min Mobility Workout')).toBeTruthy();
+    expect(screen.getByText('Evening Mobility Flow')).toBeTruthy();
     expect(screen.getByText('Mobility read:')).toBeTruthy();
     expect(screen.getByText(/relaxed and consistent/i)).toBeTruthy();
     expect(screen.getByText('Advisory')).toBeTruthy();
@@ -1336,7 +1336,7 @@ describe('DashboardPage', () => {
   });
 
   // Batch 335 (UX333-01): Home names the ride Zwift holds when it is not the plan row's.
-  // The fixture is 10 Oct 2026's: Thursday's Red substitution, carried to Saturday.
+  // The fixture is a Thursday's Red substitution, carried to Saturday.
   it('names a carried red substitution on Zwift and offers to put the plan back', async () => {
     const user = userEvent.setup();
     renderPage(

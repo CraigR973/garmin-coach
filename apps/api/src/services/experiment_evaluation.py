@@ -143,28 +143,25 @@ EARLY_WAKING_UNMEASURED = ("alcohol", "late_snack")
 GROUP_LOOKBACK_DAYS = 120
 # Batch 249 (HS240-07): 4 → 7. One full week per arm, because the plan and the
 # REM intervention library both rotate weekly, so anything shorter compares an
-# arm against a different part of the same cycle. Four nights against Mark's
-# measured age-adjusted sleep SD of 9.66 puts the 3.0-point threshold at 0.44
-# standard errors — a line noise crosses about two thirds of the time.
+# arm against a different part of the same cycle. Four nights against Mark's own
+# spread of age-adjusted sleep put the 3.0-point threshold under half a standard
+# error — a line noise crosses about two thirds of the time.
 GROUP_MIN_PER_GROUP = 7
 GROUP_THRESHOLD = 3.0  # age-adjusted sleep points = a meaningful gap
 
 # --- applied-vs-not-applied REM protocol -------------------------------------
 # Batch 249 (HS240-07): 3 → 7, for the same reason and against the same
-# arithmetic. Mark's REM% of measured sleep has SD 4.80 over 437 nights
-# (2026-09-03; the Batch 240 review measured 4.43 over 185). Three nights an arm
-# gives a standard error of 3.92 points, so the 2.0-point decision threshold sits
-# at half an SE and a directional verdict falls out of pure noise a large
-# fraction of the time. Seven an arm gives SE 2.57 — still only able to call
-# effects of roughly five REM points, which is half his mean, and that is the
-# honest ceiling of an n-of-1 design rather than a defect.
+# arithmetic. At his own night-to-night spread of REM, three nights an arm put the
+# 2.0-point decision threshold at half a standard error, and a directional verdict
+# falls out of pure noise a large fraction of the time. Seven an arm can still call
+# only large effects, and that is the honest ceiling of an n-of-1 design rather
+# than a defect.
 REM_MIN_PER_RESPONSE = 7
 REM_PCT_DIRECTION_THRESHOLD = 2.0
 REM_AWAKE_DIRECTION_THRESHOLD_MIN = 10.0
 #: Batch 367.4 (ST363-04): a season is judged at about four monthly points, on two
 #: outcomes; Pocock's bound for four looks (2.36 SD, not 1.96) keeps a lever with no effect
-#: from a direction in under one season in ten (simulated with his spreads: REM SD 4.8 %,
-#: awake SD 17 min).
+#: from a direction in under one season in ten (simulated with his own spreads).
 REM_LOOKS_Z = 2.36
 
 
@@ -308,9 +305,9 @@ def evaluate_correlation(
     # Decision #431: the driver named first is one whose interval excludes zero, if
     # any does, because an interval across zero cannot say which way it points (the
     # Batch 249 principle). The sort is stable, so each group keeps its order by size.
-    # On 21 Oct 2026, with nights away left out, fan peak speed read -0.45 over eight
-    # nights (range -0.90 to +0.46) and would otherwise have displaced sleep stress,
-    # +0.41 over 121 nights (+0.25 to +0.55), as the reason Mark reads every morning.
+    # Without it a driver measured on a handful of nights, larger to look at but with an
+    # interval across zero, would displace one measured on every night as the reason Mark
+    # reads every morning.
     # It cannot create a refutation: in a window of at most 121 nights no interval that
     # excludes zero fits inside the moderate line. The only new support it can give is
     # to a trigger at the strong line that a larger-looking driver spanning zero hid.
@@ -1060,10 +1057,9 @@ class ExperimentEvaluationService:
         )
         # Decision #431: the bedroom is the Hive sensor in his own room and the weather
         # is the forecast for home, so neither describes a night he is on record as
-        # having slept away; the driver correlation already leaves them out (#429). On
-        # 21 Oct 2026, 14 of the window's 121 nights were away, and with them time above
-        # 19.5C tracked his awake time at +0.31 (0.13 to 0.46); without them, +0.08
-        # (-0.12 to 0.27). A night away keeps its awake time and its sleep stress.
+        # having slept away; the driver correlation already leaves them out (#429). Left
+        # in, one holiday's nights were enough to make time above 19.5C look as if it
+        # tracked his awake time. A night away keeps its awake time and its sleep stress.
         away_nights = await recorded_away_wake_dates(self.session, player.id, start=start, end=end)
         records: list[dict[str, float | None]] = []
         for sleep in sleeps:

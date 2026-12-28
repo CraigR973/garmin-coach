@@ -34,14 +34,14 @@ from src.services.longitudinal_analysis import (
 from src.services.notes_reader import notes_hash
 from tests.test_bulk_history_reads import RecordingSession, _profile
 
-#: Twelve wake dates in British Summer Time, 25 Sep to 6 Oct 2026.
-FIRST_WAKE = date(2026, 9, 25)
+#: Twelve wake dates in British Summer Time, 30 Apr to 11 May 2032.
+FIRST_WAKE = date(2032, 4, 30)
 WAKE_DATES = [FIRST_WAKE + timedelta(days=offset) for offset in range(12)]
-#: A holiday of 3–6 Oct is three nights away, waking 4, 5 and 6 Oct (Decision #213).
-HOLIDAY = {"startDate": "2026-10-03", "endDate": "2026-10-06", "resumedAtUtc": None}
-HOLIDAY_NIGHTS = {date(2026, 10, 4), date(2026, 10, 5), date(2026, 10, 6)}
+#: A holiday of 8–11 May is three nights away, waking 9, 10 and 11 May (Decision #213).
+HOLIDAY = {"startDate": "2032-05-08", "endDate": "2032-05-11", "resumedAtUtc": None}
+HOLIDAY_NIGHTS = {date(2032, 5, 9), date(2032, 5, 10), date(2032, 5, 11)}
 #: A check-in read as travel last night puts one more night away.
-TRAVEL_NIGHT = date(2026, 9, 29)
+TRAVEL_NIGHT = date(2032, 5, 4)
 HOME_NIGHTS = [day for day in WAKE_DATES if day not in HOLIDAY_NIGHTS | {TRAVEL_NIGHT}]
 
 HOME_DRIVERS = (
@@ -173,7 +173,7 @@ async def test_without_a_recorded_night_away_the_evaluation_keeps_every_night() 
 
 async def test_nightly_observation_records_no_home_room_or_weather_on_a_night_away() -> None:
     profile = _profile()
-    home, away = date(2026, 10, 3), date(2026, 10, 4)
+    home, away = date(2032, 5, 8), date(2032, 5, 9)
     session = RecordingSession(_canned_rows(profile.id))
     loop = ExperimentLoopService(session)  # type: ignore[arg-type]
 
@@ -207,8 +207,8 @@ async def test_longitudinal_packet_carries_no_home_room_or_weather_on_a_night_aw
     nights = await service.assemble_nights(profile, as_of_date=WAKE_DATES[-1])
 
     by_date = {night.calendar_date: night for night in nights}
-    away = by_date[date(2026, 10, 4)]
-    home = by_date[date(2026, 10, 3)]
+    away = by_date[date(2032, 5, 9)]
+    home = by_date[date(2032, 5, 8)]
     for field in (
         "bedroom_mean_temp_c",
         "bedroom_min_temp_c",
@@ -272,7 +272,7 @@ async def test_on_postgres_the_three_readers_leave_the_home_out_of_a_holiday(
             session.add(_room(user_id, day, _room_temperature(day, index)))
         await session.commit()
 
-    home, away = date(2026, 10, 3), date(2026, 10, 4)
+    home, away = date(2032, 5, 8), date(2032, 5, 9)
     async with AsyncSession(bind=db_conn, expire_on_commit=False) as session:
         player = await session.get(Profile, user_id)
         assert player is not None

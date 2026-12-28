@@ -370,8 +370,8 @@ def _classify_band(value: float, low: float, high: float, better: Direction) -> 
 
     Batch 254 (HS240-12): **the desirable side used to be unbounded**, so
     ``value > high`` returned "good" for any value at all. Driving the real
-    classifier for a 57-year-old returned "good" for a 12-hour night, a 45% REM
-    fraction and a 40% deep fraction. The one direction the sleep model could not
+    classifier returned "good" for a 12-hour night, a 45% REM fraction and a 40%
+    deep fraction. The one direction the sleep model could not
     express was *"this is unusually high, and unusually high is a signal"*.
 
     That matters physiologically rather than aesthetically. Sleep duration is
@@ -427,13 +427,13 @@ def _sleep_stage_pct(stage_sec: int | None, total_sec: int | None) -> float | No
 # Batch 227: the one definition of "how much of the night was REM". Two call
 # sites had drifted apart — `age_norms` divided by measured sleep, the nightly
 # experiment observation by `Sleep.duration_sec` — and the same night therefore
-# carried 15.55% and 16.41%, one below the 50–59 band floor and one above it.
+# carried two REM shares, one below the 50–59 band floor and one above it.
 #
-# `duration_sec` is provably total sleep time: across Mark's 428 stored nights
-# it equals deep+light+REM exactly on 245 and to within a mean of 11.5 seconds
-# overall, and it is never equal to deep+light+REM+awake. So the real choice was
-# between total sleep time and measured sleep including awake, a systematic ~0.9
-# point difference at his median — not two arbitrary conventions.
+# `duration_sec` is provably total sleep time: across every stored night it equals
+# deep+light+REM exactly or to within seconds on average, and it is never equal to
+# deep+light+REM+awake. So the real choice was between total sleep time and
+# measured sleep including awake, a systematic difference of about a point — not
+# two arbitrary conventions.
 #
 # **Measured sleep wins because the bands were calibrated against it.** Batch 61
 # defined the healthy ranges above as percentages of Deep/Light/REM/Awake and
@@ -446,9 +446,9 @@ def _sleep_stage_pct(stage_sec: int | None, total_sec: int | None) -> float | No
 REM_PCT_BASIS = "REM as a percentage of measured sleep (deep + light + REM + awake)"
 
 # Batch 230: the basis above was defined by Batch 227 and then reached no packet,
-# so the model was handed a bare float and wrote "9.8% of sleep" about a total
-# containing 35 minutes of wakefulness — a figure Mark cannot reproduce from his
-# own watch (48 min against a displayed 7h33m is 10.6%, not 9.8%). The gap was
+# so the model was handed a bare float and wrote a share "of sleep" about a total
+# containing the night's wakefulness — a figure Mark cannot reproduce from his own
+# watch, whose displayed duration leaves that time out. The gap was
 # never REM's alone: Deep, Light and Awake print on adjacent lines of the same
 # table under the identical denominator and say so just as little. So the basis
 # is stated once for the stage group, in two lengths — a compact one for a table
@@ -459,7 +459,7 @@ REM_PCT_BASIS = "REM as a percentage of measured sleep (deep + light + REM + awa
 #: a sentence in ``ageComparison.sleepStagePctBasis`` and a fragment
 #: (*"% of measured sleep — deep + light + REM + awake"*) on
 #: ``metricsVsBaselines[rem_sleep_pct].basis``. The model picked the terser one:
-#: the 2026-09-01 brief rendered *"REM: 34 minutes, 7.0% of measured sleep
+#: a brief followed the REM share with *"of measured sleep
 #: (deep+light+REM+awake)"*, which reads like field names on the very surface the
 #: "never print a field, key or path" rule governs — and it appeared only on the
 #: REM bullet, with Deep giving a percentage and no basis at all.
@@ -481,18 +481,17 @@ SLEEP_STAGE_PCT_BASIS = SLEEP_STAGE_PCT_BASIS_NOTE
 # are conventionally shares of **total sleep time**; this app judges them against
 # shares of **measured sleep**, which additionally includes time awake in bed. The
 # displacement is therefore proportional to the stage's own share and is *not*
-# the "~0.73 points" the Batch 227 close-out recorded — that figure is true of REM
-# alone. Measured across Mark's 437 stored nights at his 7.37% mean awake share:
-# REM +0.8, deep +1.4, awake +0.9, and **light +4.7 points on a 14-point band**.
+# the single figure the Batch 227 close-out recorded — that figure is true of REM
+# alone. Measured across every stored night it is small for REM, deep and awake and
+# **largest for light, about a third of a 14-point band**.
 #
 # **The arithmetic correction was computed and deliberately not applied**, because
 # rescaling a band by (1 - awake share) is the same operation as moving the value
 # to the total-sleep-time denominator, and Batch 229 already measured that swap and
-# rejected it. Re-measured here on all 437 nights it degrades the same three flags
-# again: light's in-band nights halve (133 -> 66) while its above-ceiling nights
-# rise 296 -> 369, deep's above-ceiling nights rise 129 -> 152, and awake's 50 ->
-# 69. Only REM improves, 372 -> 359 below-band. The Batch 61 bands and the
-# measured-sleep denominator are a calibrated pair, and "correcting" one half of a
+# rejected it. Re-measured here on every stored night it degrades the same three
+# flags again: light's in-band nights halve, and the above-ceiling nights of light,
+# deep and awake all rise. Only REM improves, and only slightly. The Batch 61 bands
+# and the measured-sleep denominator are a calibrated pair, and "correcting" one half of a
 # matched pair is not a correction.
 #
 # So the mismatch is **stated** rather than silently rescaled — which is also the
@@ -513,8 +512,8 @@ REM_MEASUREMENT_BASIS = REM_ARCHITECTURE_NOTE
 
 # Batch 230: the one REM framing rule, embedded verbatim by BOTH the morning
 # prompt and the trends prompt. It exists as a single constant because the defect
-# it fixes is a *cross-surface* one: on 2026-08-26 the morning brief correctly
-# called REM a chronic pattern with 21 of 28 nights below the band while the
+# it fixes is a *cross-surface* one: the morning brief once correctly called REM a
+# chronic pattern, with most of the last 28 nights below the band, while the
 # trends narrative, the same day and from the same data, concluded "not a
 # deficit", "not a structural concern", "No concern here." Two prompts carrying
 # their own wording of one rule will always be one edit away from disagreeing
@@ -549,8 +548,8 @@ episode is detected far later than physiology expects, so the total is probably 
 understated by an unknown amount. That is a limit on the measurement, not \
 reassurance: it does not license concluding "no concern"."""
 
-# Morning-only, because a monthly mean has no minutes to lead with. 48 minutes is
-# the one REM figure that reconciles exactly with what Mark's watch shows him; the
+# Morning-only, because a monthly mean has no minutes to lead with. A night's minutes
+# are the one REM figure that reconciles exactly with what Mark's watch shows him; the
 # percentage never will while the two totals differ by time awake in bed.
 SLEEP_STAGE_MINUTES_RULE = """\
 Give a sleep stage minutes-first — the minutes reconcile exactly with Mark's own \

@@ -99,10 +99,10 @@ RESTING_HR_ABSOLUTE_DELTA_BPM = 7.0
 RESTING_HR_CORROBORATION_DELTA_BPM = THRESHOLDS["resting_hr_rise_mild_bpm"].value
 HRV_ACUTE_DROP_STDDEVS = 1.5
 # Batch 294: the 1.5 SD floor caps the day at Amber; only an illness-grade drop takes
-# Mark off the bike on its own. At 1.5 SD the rail fired on 6 of his 75 eligible
-# mornings (8%), three of them by under 1 ms; at 2.5 SD or 30% under his median it
-# fires once, on 16 Jul 2026 (33 ms against 48). Batch 240's finding, which the rail
-# answered, was a 60-70% overnight collapse, not a 17% dip.
+# Mark off the bike on its own. At 1.5 SD the rail fired on a handful of his mornings,
+# half of them by under 1 ms; at 2.5 SD or 30% under his median it fired once. Batch
+# 240's finding, which the rail answered, was a 60-70% overnight collapse, not a small
+# dip.
 HRV_ILLNESS_DROP_STDDEVS = 2.5
 HRV_ILLNESS_DROP_FRACTION = 0.30
 AVERAGE_SPO2_ALERT_THRESHOLD_PCT = 92.0
@@ -111,7 +111,7 @@ SPO2_NADIR_WINDOW_DAYS = 3
 SPO2_NADIR_MIN_NIGHTS = 2
 RESPIRATION_SUSTAINED_NIGHTS = 2
 # Batch 339 (HS332-06): a night above his median plus this many standard deviations is
-# unusual, not recovery. About 63 ms for him in Oct 2026; his highest night was 60 ms.
+# unusual, not recovery. When it was set, no night of his had reached it.
 HRV_IMPLAUSIBLY_HIGH_STDDEVS = 3.0
 # Batch 339 (HS332-07): breaths a minute above his usual, two nights running, that count
 # as raised beside a heart reading that is off.
@@ -333,8 +333,8 @@ def _rhr_rail(
     if triggered and current is not None and median_value is not None:
         # Batch 293: the two paths are graded. Decision #318 asked for proportionate
         # copy on the milder one, but only its opening sentence got it; both shared an
-        # illness list, "take today off the bike" and "see your GP". On 27 Sep 2026,
-        # a 47 after a 46 against a usual 44, Mark accepted the cap and objected to
+        # illness list, "take today off the bike" and "see your GP". After two mornings
+        # just above his usual, Mark accepted the cap and objected to
         # the illness talk. Only a jump of RESTING_HR_ABSOLUTE_DELTA_BPM or more now
         # rests the bike, and its GP line is conditional on feeling unwell.
         # Mark-facing wording, signed off by Craig on Mark's behalf on 27 Sep 2026.
@@ -383,12 +383,11 @@ def _rhr_rail(
 def _rhr_corroborates(rhr: Mapping[str, Any]) -> bool:
     """A resting-heart-rate rise big enough to take a low HRV night off the bike.
 
-    Batch 305: two mornings above his upper quartile is a real but small signal (on
-    27 Sep, 47 after 46 against a usual 44), so it no longer corroborates on its own; a
-    rise of :data:`RESTING_HR_CORROBORATION_DELTA_BPM` over his median does, once his
-    baseline is known, even on a single morning. Replayed on 3 Oct 2026, no morning lost
-    its floor and one gained it: 1 Aug, already Red, is off the bike rather than a
-    recovery spin.
+    Batch 305: two mornings above his upper quartile is a real but small signal, so it
+    no longer corroborates on its own; a rise of
+    :data:`RESTING_HR_CORROBORATION_DELTA_BPM` over his median does, once his baseline is
+    known, even on a single morning. Replayed on 3 Oct 2026, no morning lost its floor and
+    one gained it: already Red, it is off the bike rather than a recovery spin.
     """
     delta = rhr.get("deltaFromMedianBpm")
     enough_history = int(rhr.get("baselineSampleCount") or 0) >= ACUTE_BASELINE_MIN_SAMPLES
@@ -765,8 +764,8 @@ def _hrv_high_signal(hrv: Mapping[str, Any]) -> dict[str, Any]:
     Ectopic beats and atrial fibrillation inflate beat-to-beat variability (Peltola 2012),
     so a night this high is more often the watch, or his heart's rhythm, than recovery. It
     changes no training and is left out of his 7-day reading (``verdict_grading``); the
-    notice asks him to report a racing or irregular heartbeat if he noticed one. His
-    highest night to 6 Oct 2026 was 60 ms, under this line (about 63 ms).
+    notice asks him to report a racing or irregular heartbeat if he noticed one. No night
+    of his had reached this line when it was set.
     """
 
     triggered = hrv.get("implausiblyHigh") is True
@@ -801,8 +800,8 @@ RESPIRATION_COLD_ASK: Final = (
     "That can be the start of a cold. If you feel one coming, tell me in your check-in."
 )
 #: Batch 407.9: on a morning that already holds his report of being unwell, the notice
-#: asks for nothing he has already told the app (11 Dec: it asked on a day he had reported
-#: a fever). Signed off by Craig 23 Dec (docs/drafts/2026-12-16-batch-407-wording.md).
+#: asks for nothing he has already told the app. Signed off by Craig 23 Dec
+#: (docs/drafts/2026-12-16-batch-407-wording.md).
 RESPIRATION_ALREADY_REPORTED: Final = (
     "You've already told me you've been unwell, so there's nothing to add unless something changes."
 )
@@ -893,8 +892,8 @@ def _autonomic_concern(hrv: Mapping[str, Any], rhr: Mapping[str, Any]) -> bool:
 
 # -- Batch 370.3 (HS361-06): blood pressure gets a rule -----------------------------------
 #
-# 49 of his check-ins since 1 Jul carry a blood pressure (the highest 111/71), and nothing
-# read them: a reading of 185/115 would have reached only the model's judgement. The ESC
+# A check-in can carry a blood pressure, and nothing read it: a reading of 185/115 would
+# have reached only the model's judgement. The ESC
 # 2020 sports-cardiology guideline has high-intensity exercise wait until uncontrolled
 # hypertension is treated, and a pressure around 180/110 or above warrants a same-day
 # medical view. A low reading with faintness is already a chest-or-heart symptom.
@@ -1399,7 +1398,7 @@ def _hrv_below_baseline(daily_metric: DailyMetric | None) -> bool:
     Batch 269 left this reading the weekly average on purpose. Garmin's band is a
     band for the 7-day average, and one night swings several ms around it: reading
     last night's value here instead, as the batch row first proposed, would have
-    cut 10 of Mark's 43 Green days between 1 Jul and 26 Sep 2026, every one on a
+    cut a good share of Mark's Green days, every one on a
     balanced week. Last night's reading decides only the same-day Red
     (``_overnight_below_floor``).
     """

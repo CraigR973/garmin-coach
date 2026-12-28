@@ -55,36 +55,36 @@ def test_parse_sleep_history_workbook_ignores_average_row_and_duration_column(
         workbook_path,
         [
             [
-                _excel_date_serial(date(2026, 6, 15)),
-                78,
-                47,
-                56,
-                96.18,
-                11.28,
+                _excel_date_serial(date(2026, 6, 17)),
+                81,
+                58,
+                61,
+                95.42,
+                13.36,
                 "0°",
-                44,
-                "Fair",
-                "7h 10min",
-                "7h 40min",
-                2.777777777777778e-03,
-                0.3215277777777778,
-            ],
-            [
-                _excel_date_serial(date(2026, 6, 14)),
-                80,
-                46,
-                52,
-                96.84,
-                11.09,
-                "+0.4°",
-                43,
+                63,
                 "Good",
                 "7h 10min",
-                "8h 0min",
-                2.0833333333333333e-03,
-                0.31458333333333333,
+                "7h 40min",
+                0.010416666666666666,
+                0.3333333333333333,
             ],
-            ["Average ", 79, 46.5, 54, 96.51, 11.19, "", 43.5, "", "", "", "", ""],
+            [
+                _excel_date_serial(date(2026, 6, 16)),
+                74,
+                57,
+                54,
+                95.87,
+                13.12,
+                "+0.4°",
+                62,
+                "Fair",
+                "7h 10min",
+                "8h 0min",
+                0.9895833333333334,
+                0.3125,
+            ],
+            ["Average ", 77.5, 57.5, 57.5, 95.65, 13.24, "", 62.5, "", "", "", "", ""],
         ],
     )
 
@@ -92,11 +92,12 @@ def test_parse_sleep_history_workbook_ignores_average_row_and_duration_column(
 
     assert len(rows) == 2
     assert skipped == 1
-    assert rows[0].calendar_date == date(2026, 6, 15)
-    assert rows[0].age_adjusted_score == 82
-    assert rows[0].duration_sec == 27540
-    assert rows[0].sleep_start_utc == datetime(2026, 6, 14, 23, 4)
-    assert rows[0].sleep_end_utc == datetime(2026, 6, 15, 6, 43)
+    assert rows[0].calendar_date == date(2026, 6, 17)
+    assert rows[0].age_adjusted_score == 85
+    # 00:15 to 08:00, British Summer Time.
+    assert rows[0].duration_sec == 27900
+    assert rows[0].sleep_start_utc == datetime(2026, 6, 16, 23, 15)
+    assert rows[0].sleep_end_utc == datetime(2026, 6, 17, 7, 0)
     assert rows[0].raw_payload["duration"] == "7h 10min"
     assert rows[0].sleep_need_sec == 27600
 

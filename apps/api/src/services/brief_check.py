@@ -232,24 +232,24 @@ _FINITE_VERB = re.compile(
 
 
 #: Batch 407: a word before his check-in word that changes it: "well below Meh", "around a
-#: Meh", "about Meh" (13 and 14 Dec). His word is quoted as he chose it.
+#: Meh", "about Meh". His word is quoted as he chose it.
 _CHECKIN_QUALIFIER: Final = (
     r"(?i:(?:(?:well|just|a bit|a little|a touch|slightly|somewhat|one notch)\s+)?"
     r"(?:below|above|under|over|around|about|near|beneath|short of|close to|better than|"
     r"worse than))\s+(?i:an?\s+)?[\"']?"
 )
-#: Batch 407: a sentence saying readings sit inside his usual (15 Dec: "both comfortably
-#: within what your recent nights look like", of a resting heart rate just above its range).
+#: Batch 407: a sentence saying readings sit inside his usual (one brief: "both comfortably
+#: within what your recent nights look like", of a reading just above its range).
 _RANGE_CLAIM: Final = re.compile(
     r"\b(?:within|inside)\b[^.!?\n]{0,40}?\b(?:usual|normal|typical|recent nights)\b"
-    # 20 Dec: "nothing in your HRV, resting heart rate, sleep or training load is out of the
+    # "Nothing in your HRV, resting heart rate, sleep or training load is out of the
     # ordinary" says the same of the measures it names.
     r"|\bnothing\b[^.!?\n]{0,80}?\b(?:out of the ordinary|unusual|outside (?:your |his )?"
     r"(?:usual|normal))",
     re.IGNORECASE,
 )
 #: Batch 407: a claim about all his readings at once ("your numbers are all within your usual
-#: range", 18, 19 and 21 Dec), which covers every row of the metrics list.
+#: range"), which covers every row of the metrics list.
 _RANGE_BLANKET: Final = re.compile(
     r"\b(?:numbers|readings|figures|signals|everything)\b", re.IGNORECASE
 )

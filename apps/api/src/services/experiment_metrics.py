@@ -2,8 +2,8 @@
 
 `evaluate_group_compare` has always been generic over `LabeledNight.value`; only
 its caller pinned the metric, to age-adjusted sleep. Opening that up is what lets
-the app answer the question Mark asked on 19 September 2026 — *does my HRV drop in
-recovery weeks?* — instead of spending three paragraphs declining to call it
+the app answer a question Mark asked on 19 September 2026 — whether his HRV drops in
+recovery weeks — instead of spending three paragraphs declining to call it
 established, which it was right to do because nothing had tested it.
 
 **Making the comparator generic is not enough on its own** (275.2, Decision #344).
@@ -11,9 +11,9 @@ Two of the three things a metric needs were missing, and one was already there:
 
 * **A threshold in its own units.** `GROUP_THRESHOLD = 3.0` is commented
   *"age-adjusted sleep points = a meaningful gap"*. Three of anything else means
-  something entirely different: three milliseconds of HRV is 0.6 of Mark's
-  night-to-night standard deviation, three beats of resting heart rate is **two
-  whole standard deviations**, and three minutes of sleep is under a tenth of one.
+  something entirely different: three milliseconds of HRV is well inside Mark's
+  night-to-night standard deviation, three beats of resting heart rate is **far
+  outside it**, and three minutes of sleep is a small fraction of one.
   A single constant across metrics is a different question asked of each one.
 * **A direction.** `evaluate_group_compare` hardcoded *recovery lower than build
   ⇒ supported*, which is right for sleep score and HRV and exactly backwards for
@@ -26,7 +26,7 @@ Two of the three things a metric needs were missing, and one was already there:
 **Every threshold below is 0.3 of that metric's own measured standard deviation**,
 rounded to a unit a person would use — the same effect size for every metric
 rather than the same number. 0.3 SD is not invented: it is what the shipped sleep
-threshold already is (3.0 against a measured SD of 10.67), so this generalises the
+threshold already is, so this generalises the
 existing decision instead of replacing it. The standard deviations were measured on
 2026-09-23 over Mark's last 120 days, one row per calendar date, morning phase
 preferred for `daily_metrics` (the observation he was actually given — see
@@ -112,8 +112,8 @@ COMPARABLE_METRICS: dict[str, ComparableMetric] = {
             measured_sd=5.16,
             measured_n=118,
         ),
-        # Lower is better. Its SD is 1.47 bpm, so the old flat 3.0 would have been
-        # two standard deviations — a threshold nothing could ever cross.
+        # Lower is better. Its spread is so narrow that the old flat 3.0 would have been
+        # about two standard deviations — a threshold nothing could ever cross.
         ComparableMetric(
             key="resting_heart_rate_bpm",
             label="resting heart rate",

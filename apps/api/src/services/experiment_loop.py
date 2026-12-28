@@ -496,8 +496,8 @@ class ExperimentLoopService:
         # Decision #431: on a night he is on record as having slept away, the room at
         # home and the weather at home describe somewhere he was not, so that night's
         # 04:00-waking observation records neither. The Hive poll keeps reading the
-        # empty bedroom through a holiday; on the 27 Sep-6 Oct holiday nights it read
-        # 18.6-21.1C, and each of those mornings' packets carried it as his night.
+        # empty bedroom through a holiday, and each of those mornings' packets carried it
+        # as his night.
         away_nights = await recorded_away_wake_dates(self.session, player.id, start=start, end=end)
         sleep_by_date = {row.calendar_date: row for row in sleeps}
         manual_by_date: dict[date, ManualEntry] = {}

@@ -1,10 +1,9 @@
 """Batch 264 — the change a coach answer carries, without a database.
 
 The DB-backed half of this lives in ``test_brief_chat.py``; these are the pure
-decisions underneath it, which is where the 2026-09-08 failure actually was.
-Nothing about that morning needed a database to go wrong: the coach composed
-"2×10 min blocks of 35s work / 25s recovery at 125%" in prose, and the only
-thing under the button was ``propose``, which rebuilds the stored session.
+decisions underneath it, which is where the failure actually was. Nothing about it
+needed a database to go wrong: the coach composed a new interval set in prose, and
+the only thing under the button was ``propose``, which rebuilds the stored session.
 """
 
 from __future__ import annotations
@@ -30,8 +29,9 @@ from src.services.interval_workout_editor import (
     format_interval_block,
 )
 
-#: Mark's 2026-09-08 VO2 session exactly as ``plan_no2_import`` wrote it.
-SEPTEMBER_EIGHTH_VO2: dict[str, object] = {
+#: A VO2 session as ``plan_no2_import`` writes one: a warm-up, a primer, two *equal*
+#: 40s/20s @125% blocks around a fixed 4-minute recovery, and a cool-down ramp.
+TWO_BLOCK_VO2: dict[str, object] = {
     "format": "bike",
     "summary": "WarmUp v1.3 · Main 2 × 10-rep blocks of 40s/20s @125% · CoolDown 10 min ramp",
     "steps": [
@@ -64,7 +64,7 @@ INTENSITY = "VO₂ (see prescription)"
 
 
 def _snapshot():  # type: ignore[no-untyped-def]
-    snapshot = editable_snapshot_for(SEPTEMBER_EIGHTH_VO2, INTENSITY)
+    snapshot = editable_snapshot_for(TWO_BLOCK_VO2, INTENSITY)
     assert snapshot is not None
     return snapshot
 
@@ -77,12 +77,12 @@ def _change(payload: str | None, snapshot=None):  # type: ignore[no-untyped-def]
     return _proposed_change(
         payload=payload,
         adjustable_set=_snapshot() if snapshot is None else snapshot,
-        workout_id=uuid.UUID("1795a107-d43f-4985-a92e-f9f097842f28"),
+        workout_id=uuid.UUID("3f6b0c52-8a1d-4e7b-9c44-5d2e7a90b816"),
         workout_version=1,
     )
 
 
-def test_the_agreed_change_is_the_one_mark_asked_for() -> None:
+def test_the_agreed_change_is_the_one_asked_for() -> None:
     change = _change('{"repeat": 10, "workSec": 35, "workPct": 125, "restSec": 25, "restPct": 55}')
 
     assert change["status"] == "proposed"

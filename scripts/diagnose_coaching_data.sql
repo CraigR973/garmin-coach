@@ -9,7 +9,7 @@
 -- SCHEMA NOTE (verified against prod 2026-07-05): all app data lives in the
 -- `coach` schema, NOT `public` (the public.profiles stub is empty). Every table
 -- below is `coach.`-qualified so each block runs standalone. As of the diagnosis
--- there is a single profile (Mark), and history spans 2025-06-24 → present.
+-- there is a single profile (Mark), and history spans a little over a year.
 --
 -- How to run: paste the whole file into the Supabase SQL editor (or via the
 -- Supabase MCP execute_sql), or run one numbered section at a time — each block
@@ -26,8 +26,8 @@ ORDER BY created_at;
 
 -- ===========================================================================
 -- 1. Top-line data coverage  →  B1 "monthly/last-year data is wrong/missing"
---    How much history exists per source, and the date span. (2025-06-24 → now
---    at diagnosis: a full contiguous year, so "last year" is NOT a data gap.)
+--    How much history exists per source, and the date span. (A full contiguous
+--    year at diagnosis, so "last year" is NOT a data gap.)
 -- ===========================================================================
 WITH me AS (SELECT id FROM coach.profiles ORDER BY created_at LIMIT 1)
 -- Batch 205: daily_metrics holds up to two rows per date (the 'morning' wake

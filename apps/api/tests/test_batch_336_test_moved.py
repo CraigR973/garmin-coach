@@ -2,7 +2,7 @@
 
 On a tired morning the engine eased the ramp test (every step above 75% down 13 points,
 capped at 94%) or offered it as easy Zone 2 or tempo. Ridden that way to "the step you
-can't hold", the test gives a meaningless FTP (197 W on his numbers), and the plan's
+can't hold", the test gives a meaningless FTP, far too low, and the plan's
 targets for the next block are set from it. Coaching practice is to test fresh or move
 the test, so a test session's actions are now:
 
@@ -240,7 +240,7 @@ def test_the_replay_names_and_can_force_the_rule() -> None:
 
 
 def test_the_replay_sees_a_test_in_a_stored_morning() -> None:
-    """Stored packets carry the structured workout, so the replay knows a test (20 Oct)."""
+    """Stored packets carry the structured workout, so the replay knows a test."""
     packet = {
         "plannedWorkouts": [
             {
@@ -254,5 +254,5 @@ def test_the_replay_sees_a_test_in_a_stored_morning() -> None:
             }
         ]
     }
-    [row] = _planned_workouts_from_packet(date(2026, 10, 20), packet["plannedWorkouts"])
+    [row] = _planned_workouts_from_packet(date(2032, 6, 8), packet["plannedWorkouts"])
     assert classify_planned_workout(row).is_test is True

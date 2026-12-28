@@ -1,15 +1,14 @@
 """Batch 275 — Mark's observation becomes a testable question.
 
-On 19 September 2026 Mark said his HRV drops in recovery weeks — three cycles, his
-own numbers — and the coach spent three paragraphs declining to call it
-established. It was right that nothing had tested it, and the reason was
-structural: the one comparator that could have answered him read the ``sleep``
-table only, and HRV lives in ``daily_metrics``.
+The question this was built for: does HRV drop in recovery weeks? The coach spent
+three paragraphs declining to call it established. It was right that nothing had
+tested it, and the reason was structural: the one comparator that could have
+answered read the ``sleep`` table only, and HRV lives in ``daily_metrics``.
 
 275.2 is the binding half. Making the comparator generic over the metric without
 giving each metric its own threshold and direction would replace an honest refusal
-with a confident wrong answer, so the fixtures below are built from Mark's real
-measured dispersion rather than from round numbers.
+with a confident wrong answer, so the fixtures below vary as real nights do rather
+than sitting on round numbers.
 """
 
 from __future__ import annotations
@@ -47,15 +46,15 @@ HRV = COMPARABLE_METRICS["hrv_last_night_avg_ms"]
 RESTING_HR = COMPARABLE_METRICS["resting_heart_rate_bpm"]
 SLEEP_SCORE = COMPARABLE_METRICS["age_adjusted_sleep_score"]
 
-#: Mark's measured September HRV, 37–54 ms on a 47 median (SD 5.16 over 120 days).
+#: Seven invented nights, spread as real ones are: a standard deviation near 4 ms.
 #: Seven nights an arm is `GROUP_MIN_PER_GROUP`.
-HRV_BUILD = [47.0, 44.0, 51.0, 45.0, 49.0, 42.0, 53.0]
+HRV_BUILD = [57.0, 53.0, 60.0, 55.0, 58.0, 51.0, 62.0]
 #: The same spread, shifted down by exactly 3 ms — the gap 275.2 names.
-HRV_RECOVERY = [44.0, 41.0, 48.0, 42.0, 46.0, 39.0, 50.0]
+HRV_RECOVERY = [54.0, 50.0, 57.0, 52.0, 55.0, 48.0, 59.0]
 
 
 def _nights(recovery: list[float], build: list[float]) -> list[LabeledNight]:
-    day = date(2026, 9, 1)
+    day = date(2032, 5, 25)
     return [
         LabeledNight(day=day + timedelta(days=i), value=v, group=group)
         for group, values in (("recovery", recovery), ("build", build))
@@ -67,7 +66,7 @@ def _nights(recovery: list[float], build: list[float]) -> list[LabeledNight]:
 
 
 def test_a_three_millisecond_hrv_gap_is_inside_his_noise_and_stays_inconclusive() -> None:
-    """The regression 275.2 exists to prevent. Three milliseconds is 0.6 of Mark's
+    """The regression 275.2 exists to prevent. Three milliseconds is less than one
     night-to-night standard deviation; at seven nights an arm the interval around
     it spans zero, so the honest answer is that this window cannot call it."""
     result = evaluate_group_compare(_nights(HRV_RECOVERY, HRV_BUILD), metric=HRV)
@@ -108,7 +107,7 @@ def test_the_headline_keeps_the_range_inside_its_one_pair_of_brackets() -> None:
 
 def test_each_metric_carries_its_own_threshold_in_its_own_units() -> None:
     """The flat 3.0 was commented "age-adjusted sleep points". Applied to resting
-    heart rate it is two whole standard deviations of a 1.47 bpm spread."""
+    heart rate it is about two whole standard deviations."""
     assert SLEEP_SCORE.units == "points"
     assert HRV.units == "ms"
     assert RESTING_HR.units == "bpm"
@@ -297,17 +296,17 @@ async def test_creating_an_unanswerable_experiment_is_refused_not_stored(
         assert created.id is not None
 
 
-# -- 275.1 / 275.3: the question Mark actually asked, end to end -------------
+# -- 275.1 / 275.3: the question itself, end to end ---------------------------
 
 
 @pytest.mark.asyncio
-async def test_marks_recovery_week_hrv_question_is_answerable_at_all(
+async def test_a_recovery_week_hrv_question_is_answerable_at_all(
     db_conn: AsyncConnection,
 ) -> None:
     """Against today's code this returns ``KIND_NONE`` — a user-created group
     comparison fell to ``_no_evaluator`` and could never be answered, however well
     specified — and the HRV it names was unreachable from the sleep-only reader."""
-    end = date(2026, 9, 22)
+    end = date(2032, 6, 15)
     async with AsyncSession(bind=db_conn, expire_on_commit=False) as session:
         player = Profile(
             id=uuid.uuid4(),
@@ -380,7 +379,7 @@ async def test_marks_recovery_week_hrv_question_is_answerable_at_all(
     assert result.status == STATUS_OK
     assert result.evidence["metric"] == "hrv_last_night_avg_ms"
     assert result.evidence["units"] == "ms"
-    # The 3 ms gap he described, correctly reported as unresolved by this window.
+    # The 3 ms gap, correctly reported as unresolved by this window.
     assert result.recommendation == RECOMMEND_INCONCLUSIVE
 
 
@@ -391,7 +390,7 @@ async def test_the_daily_metrics_reader_takes_the_wake_observation(
     """``daily_metrics`` holds up to two rows per date and they diverge after a
     training day. A recovery-week comparison is about the reads Mark was given at
     wake, so the settled row must not be the one that lands in the arm."""
-    end = date(2026, 9, 22)
+    end = date(2032, 6, 15)
     async with AsyncSession(bind=db_conn, expire_on_commit=False) as session:
         player = Profile(
             id=uuid.uuid4(),
@@ -467,7 +466,7 @@ async def test_the_daily_metrics_reader_takes_the_wake_observation(
 async def test_the_sleep_backed_experiment_still_reads_the_sleep_table(
     db_conn: AsyncConnection,
 ) -> None:
-    end = date(2026, 9, 22)
+    end = date(2032, 6, 15)
     async with AsyncSession(bind=db_conn, expire_on_commit=False) as session:
         player = Profile(
             id=uuid.uuid4(),

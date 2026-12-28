@@ -5,12 +5,10 @@ candidate goes in only if every morning it eases was followed by a normal one (D
 #425's test: the next night's HRV and resting heart rate not off, and no floor). Replayed on
 production, read-only (Decision #446):
 
-* **(b) The catch-up reaches any dip, holiday or not.** Its one eased morning, 27 Sep, was
-  followed by a normal night (48 ms, 43 bpm). Built. Without a holiday it reads as a mild
-  week in the signed-off words, so Mark reads nothing new.
-* **(a), (c) and (d), the readiness candidates, wait for Craig.** Each eases 3 and 4 Oct,
-  and both were followed by a low night (37 and 38 ms). They stay off in production; the
-  replay can force each on to list what it changes.
+* **(b) The catch-up reaches any dip, holiday or not.** It passed the guard. Built. Without
+  a holiday it reads as a mild week in the signed-off words, so Mark reads nothing new.
+* **(a), (c) and (d), the readiness candidates, wait for Craig.** Each failed it. They stay
+  off in production; the replay can force each on to list what it changes.
 """
 
 from __future__ import annotations
@@ -37,9 +35,10 @@ from src.tools.verdict_replay import (
     _with_rules,
     render_rule_comparison,
 )
+from tests.replay_season import DIP_SUN, HOME_WED
 from tests.test_batch_295_verdict_grading import _inputs, _load_fixture, _replayed
 from tests.test_batch_310_hrv_holiday_catch_up import (
-    BACK_FROM_7_OCT,
+    BACK_AT_ONCE,
     _return_morning,
     _week,
     _words,
@@ -65,7 +64,7 @@ def test_a_dip_without_a_holiday_catches_up_once_his_nights_are_back(
     fixture: dict[str, Any],
 ) -> None:
     """310's open question: the same nights with no holiday recorded."""
-    inputs = _return_morning(fixture, date(2026, 10, 8), BACK_FROM_7_OCT, windows=[])
+    inputs = _return_morning(fixture, HOME_WED, BACK_AT_ONCE, windows=[])
     assert inputs.hrv_nights_away == frozenset()
     reading = _week(grade(inputs))
     assert (reading.signal, reading.rating) == (CATCHING_UP_DIP, "mild")
@@ -74,7 +73,7 @@ def test_a_dip_without_a_holiday_catches_up_once_his_nights_are_back(
 
 
 def test_it_reads_as_a_mild_week_in_signed_off_words(fixture: dict[str, Any]) -> None:
-    inputs = _return_morning(fixture, date(2026, 10, 8), BACK_FROM_7_OCT, windows=[])
+    inputs = _return_morning(fixture, HOME_WED, BACK_AT_ONCE, windows=[])
     reading = _week(grade(inputs))
     mild_week = replace(reading, signal="hrv_7_day")
     assert mark_facing_phrase(reading) == mark_facing_phrase(mild_week)
@@ -83,22 +82,22 @@ def test_it_reads_as_a_mild_week_in_signed_off_words(fixture: dict[str, Any]) ->
 
 
 def test_a_holiday_keeps_its_own_words(fixture: dict[str, Any]) -> None:
-    inputs = _return_morning(fixture, date(2026, 10, 8), BACK_FROM_7_OCT)
+    inputs = _return_morning(fixture, HOME_WED, BACK_AT_ONCE)
     reading = _week(grade(inputs))
     assert reading.signal == "hrv_7_day_catching_up"
     assert mark_facing_phrase(reading).startswith(_words(0, 0)[:60])
 
 
 def test_one_night_back_is_not_enough(fixture: dict[str, Any]) -> None:
-    one_back = (38, 38, 38, *[47] * 13)
-    inputs = _return_morning(fixture, date(2026, 10, 8), one_back, windows=[])
+    one_back = (54, 54, 54, *[64] * 13)
+    inputs = _return_morning(fixture, HOME_WED, one_back, windows=[])
     assert _week(grade(inputs)).rating == "marked"
 
 
 def test_a_night_away_last_night_still_does_not_count(fixture: dict[str, Any]) -> None:
     """Holiday or not, last night must be at home: unchanged from 310."""
-    inputs = _return_morning(fixture, date(2026, 10, 8), BACK_FROM_7_OCT, windows=[])
-    away_last_night = replace(inputs, hrv_nights_away=frozenset({date(2026, 10, 8)}))
+    inputs = _return_morning(fixture, HOME_WED, BACK_AT_ONCE, windows=[])
+    away_last_night = replace(inputs, hrv_nights_away=frozenset({HOME_WED}))
     assert _week(grade(away_last_night)).signal != CATCHING_UP_DIP
 
 
@@ -112,16 +111,16 @@ def test_the_flag_is_stored_so_the_replay_grades_a_morning_as_it_was() -> None:
 # -- the replay lists what (b) changes ---------------------------------------------------
 
 
-def test_27_sep_is_eased_as_the_replay_listed(fixture: dict[str, Any]) -> None:
+def test_a_training_dip_is_eased_once_two_nights_are_back(fixture: dict[str, Any]) -> None:
     """A training dip at home: two nights back, so a little off, not clearly off."""
-    today = _replayed(fixture)[date(2026, 9, 27)]
-    before = _replayed(fixture, before=311)[date(2026, 9, 27)]
+    today = _replayed(fixture)[DIP_SUN]
+    before = _replayed(fixture, before=311)[DIP_SUN]
     assert (before.graded_label, _action_list(before)[:1]) == ("Red", [ACTION_RECOVERY])
     assert today.graded_label == "Amber"
     assert _week(today.graded).signal == CATCHING_UP_DIP
 
 
-def test_the_fixture_mornings_it_changes_are_listed(fixture: dict[str, Any]) -> None:
+def test_the_mornings_it_changes_are_listed(fixture: dict[str, Any]) -> None:
     on = _replayed(fixture, rules_on={"hrv_catch_up_any_dip"})
     off = _replayed(fixture, rules_off={"hrv_catch_up_any_dip"})
     days = sorted(on)
@@ -131,14 +130,14 @@ def test_the_fixture_mornings_it_changes_are_listed(fixture: dict[str, Any]) -> 
         if (on[day].graded_label, _action_list(on[day]))
         != (off[day].graded_label, _action_list(off[day]))
     ]
-    assert changed == [date(2026, 9, 27)]
+    assert changed == [DIP_SUN]
     text = render_rule_comparison(
         ReplayReport(start=days[0], end=days[-1], mornings=[on[day] for day in days]),
         ReplayReport(start=days[0], end=days[-1], mornings=[off[day] for day in days]),
         rules_off={"hrv_catch_up_any_dip"},
     )
     assert "Batch 311 (b), the catch-up reaches any dip, holiday or not" in text
-    assert "| Sun 27 Sep | Red | Amber |" in text
+    assert "| Sun 30 May | Red | Amber |" in text
 
 
 # -- the readiness candidates wait for Craig ----------------------------------------------

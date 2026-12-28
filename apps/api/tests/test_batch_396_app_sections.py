@@ -1,11 +1,11 @@
 """Batch 396: the parts of the brief the app writes itself.
 
-The daily reviewer's first findings (29 and 30 Nov 2026) were figures and reasons the
-brief got wrong although the packet held them: a usual taken from the mean beside a gap
-taken from the median, two HRV usuals with neither named, "inside your usual range" for a
-reading outside it, and a rest day explained by his heart readings when the packet said
-holiday. The app now writes the metrics list, the call on a day with no session, and the
-call's opening line. Every figure here is invented.
+The daily reviewer's first findings were figures and reasons the brief got wrong although
+the packet held them: a usual taken from the mean beside a gap taken from the median, two
+HRV usuals with neither named, "inside your usual range" for a reading outside it, and a
+rest day explained by his heart readings when the packet gave another reason. The app now
+writes the metrics list, the call on a day with no session, and the call's opening line.
+Every figure here is invented.
 """
 
 from __future__ import annotations

@@ -223,8 +223,8 @@ def test_prompt_tells_the_coach_to_use_the_wider_app_state() -> None:
 def test_prompt_names_his_own_check_ins_among_what_it_holds() -> None:
     """Batch 255: the enumeration is closed, so anything given must be listed.
 
-    On 2026-09-05 Mark asked about his evening snack and was told, truthfully,
-    that there was no such note — his ``food_json`` was never forwarded. Adding
+    Mark once asked about food he had logged and was told, truthfully, that the
+    coach had no such note — his ``food_json`` was never forwarded. Adding
     it to the block without adding it to this sentence would have replaced that
     with the failure Batch 238 measured on the morning brief, where a four-item
     list written when the brief had four sections deleted the other four: the
@@ -252,7 +252,7 @@ def test_prompt_names_the_four_sections_batch_256_added() -> None:
 def test_prompt_names_the_week_as_the_mornings_left_it() -> None:
     """Batch 289: the same closed-list rule, applied to the section it adds.
 
-    On 24 Sep the coach told Mark a session the morning had halved was
+    The coach once told Mark a session the morning had halved was
     "unmodified". The block now carries each recent morning's cut and whether he
     approved it; a section the enumeration does not name reads as one the coach
     does not have.
@@ -559,9 +559,9 @@ def test_internal_vocabulary_detector_flags_the_old_refusal_and_passes_the_new_o
 
 
 def test_v28_gives_the_coach_the_conversation_and_strength_coaching() -> None:
-    """Batch 350: the 24 Oct dumbbell exchange, rule by rule.
+    """Batch 350: one dumbbell exchange, rule by rule.
 
-    The coach saw only ten exchanges and told Mark his own 15 Oct one might be a
+    The coach saw only ten exchanges and told Mark an earlier one of his might be a
     different conversation; it refused standard reps and rest because its general
     lane named endurance only; and it called him "his" to his face.
     """

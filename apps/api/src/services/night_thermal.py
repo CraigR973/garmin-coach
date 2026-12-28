@@ -4,11 +4,11 @@
 same function twice, and both had the same defect: they attributed *every*
 reading in the period to a night — anything before 18:00 local to that day,
 anything after to the next — and kept the maximum. There was no sleep-window
-filter anywhere in either, so a 21.4 °C afternoon in an empty house was reported
-to Mark as his bedroom overnight peak. Measured across 7–20 September 2026 the
-two contested weeks read 20.0–21.4 °C against true sleep-window peaks of
-17.9–19.7 °C, and the weekly review told him "5 of 7 nights showed thermal
-disruption" on nights that never reached 20 °C at all.
+filter anywhere in either, so a warm afternoon in an empty house was reported
+to Mark as his bedroom overnight peak. Over the two contested weeks every figure
+read a degree or two above the true sleep-window peak, and the weekly review told
+him that most nights "showed thermal disruption" on nights that never reached
+20 °C at all.
 
 The morning brief has never been disputed on the same figures, because it asks a
 different question. This module is that question, extracted once so the two

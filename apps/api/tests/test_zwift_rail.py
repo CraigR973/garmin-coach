@@ -1,8 +1,8 @@
 """Batch 326 — the app says when rides stop reaching Zwift.
 
-On 7 Oct 2026 Mark found the "Intervals.icu" folder gone from Zwift while Home said
-"Already in Zwift, ready to ride.": intervals.icu had paused his free account on 24 Sep,
-90 days after its last website login. The app now reads the account three times a day,
+Mark found the "Intervals.icu" folder gone from Zwift while Home said "Already in Zwift,
+ready to ride.": intervals.icu had paused his free account, 90 days after its last website
+login. The app now reads the account three times a day,
 keeps each reading on its ``job_runs`` row, tells Craig, and the day says what is true.
 """
 
@@ -41,19 +41,19 @@ from src.services.zwift_rail import (
 
 NOW = datetime(2026, 10, 7, 18, 0, tzinfo=UTC)
 
-# Cut from the production answers of 7 Oct 2026, keeping only the fields the rail reads
-# (the repo is public, so nothing else of his account is copied here).
+# The shape of intervals.icu's answers, keeping only the fields the rail reads. The times are
+# invented.
 DORMANT_ATHLETE = {
     "status": "DORMANT",
-    "status_updated": "2026-09-24T17:34:05.407+00:00",
-    "icu_last_seen": "2026-06-26T17:22:01.340+00:00",
+    "status_updated": "2026-09-21T08:15:42.118+00:00",
+    "icu_last_seen": "2026-06-23T08:02:19.604+00:00",
     "plan": "FREE",
     "zwift_upload_workouts": True,
 }
 ACTIVE_ATHLETE = {
     "status": "ACTIVE",
-    "status_updated": "2026-10-07T17:43:15.031+00:00",
-    "icu_last_seen": "2026-10-07T17:42:47.801+00:00",
+    "status_updated": "2026-10-07T09:31:07.255+00:00",
+    "icu_last_seen": "2026-10-07T09:30:44.910+00:00",
     "plan": "FREE",
     "zwift_upload_workouts": True,
 }
@@ -88,13 +88,13 @@ def _stored(
 # -- classing the account ------------------------------------------------------------------
 
 
-def test_the_7_oct_dormant_account_is_paused() -> None:
+def test_a_dormant_account_is_paused() -> None:
     reading = classify(DORMANT_ATHLETE, CONNECTED, now=NOW)
 
     assert reading.state is RailState.paused
-    assert reading.last_login_utc == datetime(2026, 6, 26, 17, 22, 1, 340000, tzinfo=UTC)
+    assert reading.last_login_utc == datetime(2026, 6, 23, 8, 2, 19, 604000, tzinfo=UTC)
     # 90 days after the last login: the hour intervals.icu paused it.
-    assert reading.pause_at_utc == datetime(2026, 9, 24, 17, 22, 1, 340000, tzinfo=UTC)
+    assert reading.pause_at_utc == datetime(2026, 9, 21, 8, 2, 19, 604000, tzinfo=UTC)
 
 
 def test_the_account_after_craigs_login_is_ok() -> None:
@@ -212,7 +212,7 @@ def test_a_reading_is_kept_as_integer_counters() -> None:
 
     assert values == {
         "rail_state": STATE_ORDINAL[RailState.paused],
-        "last_login_epoch": int(datetime(2026, 6, 26, 17, 22, 1, tzinfo=UTC).timestamp()),
+        "last_login_epoch": int(datetime(2026, 6, 23, 8, 2, 19, tzinfo=UTC).timestamp()),
         "free_plan": 1,
         "alerted": 1,
     }

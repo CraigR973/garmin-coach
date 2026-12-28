@@ -1,10 +1,10 @@
 """What each recent morning read did to its day's sessions, for the coach (Batch 289).
 
-Asked from Home at 11:34 BST on 24 Sep 2026, the coach told Mark there was "no
+Asked from Home one lunchtime, the coach told Mark there was "no
 live cutting pattern" this week and that today's sweet spot was "still standing
-as prescribed, unmodified". The morning read had cut it from 94 minutes to 47
-with the hardest interval at 60% FTP, and Mark had approved that at 09:00; the
-day before, 75 minutes of Zone 2 had become 52. An unanchored question sees the
+as prescribed, unmodified". The morning read had halved it, with the hardest
+interval at 60% FTP, and Mark had approved that hours before; the
+day before, a Zone 2 ride had been shortened too. An unanchored question sees the
 plan as imported and the week ahead, but the adjustment lives only in the stored
 morning packet (``verdict.verdictAdjustment``), which such a question never
 loads. The coach corrected itself only after Mark insisted — and then blamed
@@ -17,10 +17,10 @@ fired, in the app's words.
 
 **A cut is only an offer until Mark approves it.** ``regenerate_for_verdict``
 proposes an adjusted session; ``approve_adjustment`` uploads it and records a
-``workout_pushed`` audit tagged ``approve:<workout>:v<n>``. On 19 Sep a Red
-morning cut an easy ride from 90 minutes to 63 and he never approved it, so the
-planned ride stayed on his device. Reporting the morning's figure alone would
-tell him a cut he never took — the mirror image of the 24 Sep error.
+``workout_pushed`` audit tagged ``approve:<workout>:v<n>``. When a Red
+morning shortens an easy ride and he never approves it, the
+planned ride stays on his device. Reporting the morning's figure alone would
+tell him a cut he never took — the mirror image of the first error.
 
 **A morning that rules out riding carries no adjustment.** When an acute signal
 sets ``requiresBikeRest`` the morning packet leaves ``verdictAdjustment`` empty
@@ -323,7 +323,7 @@ def _day(call: MorningCall, audits: Sequence[DeliveryAudit]) -> dict[str, Any]:
 def _swap_offered(swap: Any) -> dict[str, Any] | None:
     """The move a morning offered on Home, in the words Home shows it (Batch 407).
 
-    On 15 Dec the coach denied, across four answers, that the morning had offered to move
+    The coach once denied, across four answers, that the morning had offered to move
     the VO2 session, because this record never carried it.
     """
 

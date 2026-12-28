@@ -103,10 +103,9 @@ ENDURANCE_STRUCTURED = {
         {"label": "Cool-down", "minutes": 10, "target": "easy spin"},
     ],
 }
-# Batch 215: Mark's real 2026-08-08 session, transcribed from the production
-# planned_workouts v1 row. It expands to exactly the IR the stored proposals hold —
-# 300 s warm-up 50→65, 2100 s at 62%, 300 s cool-down 60→45, 2700 s total.
-MARK_0808_STRUCTURED = {
+# Batch 215: a 45-minute easy ride whose warm-up ends above its working power. It expands
+# to 300 s warm-up 50→65, 2100 s at 62%, 300 s cool-down 60→45, 2700 s total.
+EASY_ZONE_TWO_STRUCTURED = {
     "format": "bike",
     "steps": [
         {"ramp": [50, 65], "label": "Warm-up ramp 50→65%", "minutes": 5},
@@ -115,8 +114,8 @@ MARK_0808_STRUCTURED = {
     ],
     "summary": "5 min ramp → 35 min @60–65% (midpoint 62%) → 5 min ramp",
 }
-# A Zone-2 ride carrying a sprint set — the shape of the 2026-08-01 Red, which the
-# recovery substitution was right to gut. Its hardest working step is 185% FTP.
+# A Zone-2 ride carrying a sprint set, which the recovery substitution was right to gut.
+# Its hardest working step is 185% FTP.
 ENDURANCE_WITH_SPRINTS_STRUCTURED = {
     "format": "bike",
     "steps": [
@@ -158,20 +157,20 @@ def _max_work_power(ir: dict) -> int:
     """The hardest *working* interval — what the packet reports and Red splits on.
 
     Distinct from :func:`_max_any_step_power`, which includes warm-up/cool-down ramps: on
-    Mark's 2026-08-08 ride the warm-up ends at 65% while the work sits at 62%.
+    the easy ride above the warm-up ends at 65% while the work sits at 62%.
     """
     work = [s for s in ir["steps"] if str(s.get("phase") or "interval") == "interval"]
     return max(int(step["powerEndPct"]) for step in work or ir["steps"])
 
 
-def test_any_step_and_work_power_diverge_only_on_the_known_0808_shape() -> None:
+def test_any_step_and_work_power_diverge_only_on_the_easy_ride() -> None:
     """Batch 223.6: preserve the audit that justified the explicit helper names."""
 
     fixtures = {
         "vo2": VO2_STRUCTURED,
         "sweet_spot": SWEET_SPOT_STRUCTURED,
         "endurance": ENDURANCE_STRUCTURED,
-        "mark_0808": MARK_0808_STRUCTURED,
+        "easy_zone_two": EASY_ZONE_TWO_STRUCTURED,
         "endurance_with_sprints": ENDURANCE_WITH_SPRINTS_STRUCTURED,
     }
     divergences: list[tuple[str, str, int, int]] = []
@@ -189,9 +188,9 @@ def test_any_step_and_work_power_diverge_only_on_the_known_0808_shape() -> None:
                 divergences.append((fixture_name, variant_name, any_step, work))
 
     assert divergences == [
-        ("mark_0808", "base", 65, 62),
-        ("mark_0808", "amber", 65, 62),
-        ("mark_0808", "red", 65, 62),
+        ("easy_zone_two", "base", 65, 62),
+        ("easy_zone_two", "amber", 65, 62),
+        ("easy_zone_two", "red", 65, 62),
     ]
 
 
@@ -374,15 +373,14 @@ def test_summarize_verdict_adjustment_red_and_green() -> None:
 
 
 def test_red_holds_an_already_endurance_ride_instead_of_gutting_it() -> None:
-    """Batch 215 (Decision #293), pinned on Mark's real 2026-08-08 session.
+    """Batch 215 (Decision #293), pinned on a 45-minute easy ride.
 
-    Pre-fix, Red halved the ride and capped it at 60% FTP: production's stored
-    ``red_substitution`` proposal is 1350 s at 60%, and the brief quoted "22 minutes
-    at 60% FTP". His objection was physiological — sustained easy work builds sleep
-    pressure — and it is the easy ride Red had no reason to delete.
+    Pre-fix, Red halved the ride and capped it at 60% FTP: 1350 s at 60%. The
+    objection was physiological — sustained easy work builds sleep pressure — and it
+    is the easy ride Red had no reason to delete.
     """
-    base = build_structured_workout_ir(_planned_workout(MARK_0808_STRUCTURED), ftp_watts=280)
-    assert base["totalDurationSec"] == 2700  # the stored proposal's own total
+    base = build_structured_workout_ir(_planned_workout(EASY_ZONE_TWO_STRUCTURED), ftp_watts=280)
+    assert base["totalDurationSec"] == 2700
     assert _max_work_power(base) == 62  # already Zone 2
 
     adjusted = adjust_ir_for_verdict(base, "Red")
@@ -423,11 +421,10 @@ def test_red_still_substitutes_recovery_for_anything_harder_than_zone_two() -> N
 def test_a_sprint_set_on_an_easy_ride_is_not_vo2_but_a_real_vo2_block_still_is() -> None:
     """Batch 277, amending Decision #301 (Craig, 2026-09-22).
 
-    The 2026-08-01 shape is a Zone-2 ride with a ``6 × 12s @185%`` sprint set.
-    #301 deliberately had the safety gate treat that as VO2, and on 22 Sep 2026
-    it blocked a swap the app had itself recommended — Mark's ride that day
-    averaged 176 W with a **max heart rate of 125**, which is not a VO2 session
-    by any reading. Alactic work is now exempt.
+    The shape is a Zone-2 ride with a ``6 × 12s @185%`` sprint set. #301
+    deliberately had the safety gate treat that as VO2, and it later blocked a swap
+    the app had itself recommended, for a ride that was not a VO2 session by any
+    reading. Alactic work is now exempt.
 
     The half of #301's intent that survives is asserted underneath: the endurance
     allowance must still not become a route for *genuine* VO2 onto a Red day.
@@ -464,12 +461,12 @@ def test_a_companion_session_withdraws_reds_endurance_allowance() -> None:
     """215.5, and the coach's own caveat to Mark: with a bodyweight session alongside
     a 45-minute Zone 2, the day's total is what matters. The deeper cut returns, and
     it reproduces the pre-fix output value-for-value."""
-    base = build_structured_workout_ir(_planned_workout(MARK_0808_STRUCTURED), ftp_watts=280)
+    base = build_structured_workout_ir(_planned_workout(EASY_ZONE_TWO_STRUCTURED), ftp_watts=280)
 
     adjusted = adjust_ir_for_verdict(base, "Red", companion_session=True)
 
     assert adjusted["origin"] == "red_substitution"
-    assert adjusted["totalDurationSec"] == 1350  # the stored 2026-08-08 proposal
+    assert adjusted["totalDurationSec"] == 1350  # half of it, as before the fix
     assert _max_work_power(adjusted) == RECOVERY_CAP_PCT
     assert adjusted["adjustment"]["companionSession"] is True
 
@@ -489,9 +486,9 @@ def test_the_brief_and_the_delivered_ride_quote_one_number() -> None:
     quotes and ``adjust_ir_for_verdict`` is what gets delivered. They must agree on
     every branch, including the two new Red ones."""
     cases = [
-        (MARK_0808_STRUCTURED, "Red", False),
-        (MARK_0808_STRUCTURED, "Red", True),
-        (MARK_0808_STRUCTURED, "Amber", False),
+        (EASY_ZONE_TWO_STRUCTURED, "Red", False),
+        (EASY_ZONE_TWO_STRUCTURED, "Red", True),
+        (EASY_ZONE_TWO_STRUCTURED, "Amber", False),
         (ENDURANCE_STRUCTURED, "Red", False),
         (VO2_STRUCTURED, "Red", False),
         (SWEET_SPOT_STRUCTURED, "Amber", False),
@@ -536,10 +533,10 @@ def test_upper_endurance_is_classified_at_75_but_prescribed_at_67() -> None:
 
 
 def test_red_endurance_reports_intensity_held_where_it_previously_could_not() -> None:
-    """The packet flag was hardcoded to Amber, so on 2026-08-08 it read False while
+    """The packet flag was hardcoded to Amber, so on a Red morning it read False while
     the ride was already Zone 2 — the read had no way to say the intensity survived,
     because it had not."""
-    base = build_structured_workout_ir(_planned_workout(MARK_0808_STRUCTURED), ftp_watts=280)
+    base = build_structured_workout_ir(_planned_workout(EASY_ZONE_TWO_STRUCTURED), ftp_watts=280)
 
     summary = summarize_verdict_adjustment(base, "Red")
 
@@ -608,7 +605,7 @@ def _duration_load(ir: dict) -> int:
         ENDURANCE_STRUCTURED,
         VO2_STRUCTURED,
         SWEET_SPOT_STRUCTURED,
-        MARK_0808_STRUCTURED,
+        EASY_ZONE_TWO_STRUCTURED,
         ENDURANCE_WITH_SPRINTS_STRUCTURED,
     ],
 )
@@ -1724,11 +1721,11 @@ async def test_regenerate_for_verdict_creates_red_substitution(db_conn: AsyncCon
 async def test_regenerate_for_verdict_holds_zone_two_on_a_red_morning(
     db_conn: AsyncConnection,
 ) -> None:
-    """Batch 215 end to end on the delivery rail: Mark's 2026-08-08 ride is proposed
-    as a shortened Zone 2, not the 22-minute recovery spin he declined."""
+    """Batch 215 end to end on the delivery rail: the easy ride is proposed as a
+    shortened Zone 2, not a recovery spin."""
     user_id = uuid.uuid4()
     workout_id = uuid.uuid4()
-    subject = date(2026, 8, 8)
+    subject = date(2032, 6, 12)
     await _seed_profile(db_conn, user_id)
     async with AsyncSession(bind=db_conn, expire_on_commit=False) as session:
         session.add(
@@ -1737,13 +1734,13 @@ async def test_regenerate_for_verdict_holds_zone_two_on_a_red_morning(
                 user_id=user_id,
                 workout_date=subject,
                 version=1,
-                title="Easy Z2 (No Sprints)",
+                title="Easy Z2",
                 workout_type="bike_endurance",
                 status="planned",
                 is_active=True,
                 planned_duration_min=45,
                 intensity_target="Zone 2 ~65–72% FTP",
-                structured_workout=MARK_0808_STRUCTURED,
+                structured_workout=EASY_ZONE_TWO_STRUCTURED,
                 source="plan_no2_import",
             )
         )
@@ -1770,11 +1767,11 @@ async def test_regenerate_for_verdict_holds_zone_two_on_a_red_morning(
 async def test_regenerate_for_verdict_reverts_to_substitution_when_the_day_is_shared(
     db_conn: AsyncConnection,
 ) -> None:
-    """215.5: on 2026-08-08 Mark also did a 15-minute strength session. With a
-    companion session on the day, the combined load decides and Red cuts deeper."""
+    """215.5: with a companion session on the day, the combined load decides and Red
+    cuts deeper."""
     user_id = uuid.uuid4()
     workout_id = uuid.uuid4()
-    subject = date(2026, 8, 8)
+    subject = date(2032, 6, 12)
     await _seed_profile(db_conn, user_id)
     async with AsyncSession(bind=db_conn, expire_on_commit=False) as session:
         session.add(
@@ -1783,13 +1780,13 @@ async def test_regenerate_for_verdict_reverts_to_substitution_when_the_day_is_sh
                 user_id=user_id,
                 workout_date=subject,
                 version=1,
-                title="Easy Z2 (No Sprints)",
+                title="Easy Z2",
                 workout_type="bike_endurance",
                 status="planned",
                 is_active=True,
                 planned_duration_min=45,
                 intensity_target="Zone 2 ~65–72% FTP",
-                structured_workout=MARK_0808_STRUCTURED,
+                structured_workout=EASY_ZONE_TWO_STRUCTURED,
                 source="plan_no2_import",
             )
         )
@@ -1833,7 +1830,7 @@ async def test_a_skipped_companion_does_not_withdraw_the_endurance_allowance(
 ) -> None:
     """A session he skipped was never load. It must not silently halve his ride."""
     user_id = uuid.uuid4()
-    subject = date(2026, 8, 8)
+    subject = date(2032, 6, 12)
     await _seed_profile(db_conn, user_id)
     async with AsyncSession(bind=db_conn, expire_on_commit=False) as session:
         session.add(
@@ -1842,13 +1839,13 @@ async def test_a_skipped_companion_does_not_withdraw_the_endurance_allowance(
                 user_id=user_id,
                 workout_date=subject,
                 version=1,
-                title="Easy Z2 (No Sprints)",
+                title="Easy Z2",
                 workout_type="bike_endurance",
                 status="planned",
                 is_active=True,
                 planned_duration_min=45,
                 intensity_target="Zone 2 ~65–72% FTP",
-                structured_workout=MARK_0808_STRUCTURED,
+                structured_workout=EASY_ZONE_TWO_STRUCTURED,
                 source="plan_no2_import",
             )
         )
@@ -3525,13 +3522,13 @@ async def test_swap_moves_into_empty_day_and_stays_idempotent(db_conn: AsyncConn
 
 @pytest.mark.asyncio
 async def test_swap_onto_a_skipped_day_deactivates_the_ghost(db_conn: AsyncConnection) -> None:
-    """Batch 213, the exact 08-11 production shape: ``_active_workout_on``
+    """Batch 213, as production once held it: ``_active_workout_on``
     treats a skipped occupant as "no swap partner" (nothing to swap with), but
     that must not leave the skipped row as a second active row once its date
     gets a reslotted replacement — the ghost `weekly_mix` was double-counting."""
     user_id = uuid.uuid4()
     ghost_id, source_id = uuid.uuid4(), uuid.uuid4()
-    mon, wed = date(2026, 8, 10), date(2026, 8, 12)
+    mon, wed = date(2032, 6, 14), date(2032, 6, 16)
     await _seed_bike(db_conn, user_id, source_id, workout_date=mon)
 
     async with AsyncSession(bind=db_conn, expire_on_commit=False) as session:

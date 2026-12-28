@@ -41,7 +41,7 @@ from src.services.garmin_sync import GarminDailyPayloads, GarminSyncService
 from src.services.metric_baselines import MetricBaselineBackfillService, sample_values
 from tests.garmin_fixture_ids import GARMIN_TEST_PROFILE_PK
 
-DAY = date(2026, 7, 30)
+DAY = date(2032, 6, 10)
 
 
 def _row(day: date, phase: str, readiness: int) -> DailyMetric:
@@ -57,27 +57,27 @@ def _row(day: date, phase: str, readiness: int) -> DailyMetric:
 
 
 def test_prefer_morning_takes_the_wake_row_when_both_exist() -> None:
-    """The 30 July case: MODERATE/64 at wake, POOR/19 once the day settled."""
-    rows = [_row(DAY, SETTLED, 19), _row(DAY, MORNING, 64)]
+    """One date read twice: moderate at wake, poor once the day settled."""
+    rows = [_row(DAY, SETTLED, 23), _row(DAY, MORNING, 61)]
 
     chosen = prefer_morning(rows)
 
     assert [row.phase for row in chosen] == [MORNING]
-    assert [row.readiness_score for row in chosen] == [64]
+    assert [row.readiness_score for row in chosen] == [61]
 
 
 def test_prefer_morning_is_order_independent() -> None:
     """A query returning the wake row first must not change the answer."""
-    forwards = prefer_morning([_row(DAY, MORNING, 64), _row(DAY, SETTLED, 19)])
-    backwards = prefer_morning([_row(DAY, SETTLED, 19), _row(DAY, MORNING, 64)])
+    forwards = prefer_morning([_row(DAY, MORNING, 61), _row(DAY, SETTLED, 23)])
+    backwards = prefer_morning([_row(DAY, SETTLED, 23), _row(DAY, MORNING, 61)])
 
-    assert [row.readiness_score for row in forwards] == [64]
-    assert [row.readiness_score for row in backwards] == [64]
+    assert [row.readiness_score for row in forwards] == [61]
+    assert [row.readiness_score for row in backwards] == [61]
 
 
 def test_prefer_morning_falls_back_to_settled_when_the_morning_was_missed() -> None:
     """A day with no stored wake read still contributes, rather than dropping out."""
-    rows = [_row(DAY, SETTLED, 19)]
+    rows = [_row(DAY, SETTLED, 23)]
 
     chosen = prefer_morning(rows)
 
@@ -85,10 +85,10 @@ def test_prefer_morning_falls_back_to_settled_when_the_morning_was_missed() -> N
 
 
 def test_prefer_settled_mirrors_the_preference_and_falls_back() -> None:
-    both = prefer_settled([_row(DAY, MORNING, 64), _row(DAY, SETTLED, 19)])
-    morning_only = prefer_settled([_row(DAY, MORNING, 64)])
+    both = prefer_settled([_row(DAY, MORNING, 61), _row(DAY, SETTLED, 23)])
+    morning_only = prefer_settled([_row(DAY, MORNING, 61)])
 
-    assert [row.readiness_score for row in both] == [19]
+    assert [row.readiness_score for row in both] == [23]
     assert [row.phase for row in morning_only] == [MORNING]
 
 
@@ -105,10 +105,10 @@ def test_collapse_returns_exactly_one_row_per_date_in_date_order() -> None:
 
 def test_day_aggregates_index_is_the_settled_row() -> None:
     """Stress and Body Battery are finished local-day totals, not wake readings."""
-    rows = [_row(DAY, MORNING, 64), _row(DAY, SETTLED, 19)]
+    rows = [_row(DAY, MORNING, 61), _row(DAY, SETTLED, 23)]
 
-    assert index_morning_by_date(rows)[DAY].readiness_score == 64
-    assert index_day_aggregates_by_date(rows)[DAY].readiness_score == 19
+    assert index_morning_by_date(rows)[DAY].readiness_score == 61
+    assert index_day_aggregates_by_date(rows)[DAY].readiness_score == 23
 
 
 # --- write path ------------------------------------------------------------
@@ -143,10 +143,10 @@ async def test_the_closed_day_resync_does_not_mutate_the_wake_row(
         training_readiness=[
             {
                 "calendarDate": DAY.isoformat(),
-                "timestamp": "2026-07-30T06:14:00.0",
-                "score": 64,
+                "timestamp": "2032-06-10T06:14:00.0",
+                "score": 61,
                 "level": "MODERATE",
-                "recoveryTime": 943,
+                "recoveryTime": 905,
             }
         ]
     )
@@ -154,10 +154,10 @@ async def test_the_closed_day_resync_does_not_mutate_the_wake_row(
         training_readiness=[
             {
                 "calendarDate": DAY.isoformat(),
-                "timestamp": "2026-07-30T20:41:00.0",
-                "score": 19,
+                "timestamp": "2032-06-10T20:41:00.0",
+                "score": 23,
                 "level": "POOR",
-                "recoveryTime": 3233,
+                "recoveryTime": 3120,
             }
         ]
     )
@@ -194,8 +194,8 @@ async def test_the_closed_day_resync_does_not_mutate_the_wake_row(
 
     by_phase = {row.phase: row for row in rows}
     assert set(by_phase) == {MORNING, SETTLED}
-    assert (by_phase[MORNING].readiness_score, by_phase[MORNING].recovery_time_min) == (64, 943)
-    assert (by_phase[SETTLED].readiness_score, by_phase[SETTLED].recovery_time_min) == (19, 3233)
+    assert (by_phase[MORNING].readiness_score, by_phase[MORNING].recovery_time_min) == (61, 905)
+    assert (by_phase[SETTLED].readiness_score, by_phase[SETTLED].recovery_time_min) == (23, 3120)
     # What the verdict was computed from is what the wake row still says.
     assert by_phase[MORNING].readiness_level == "MODERATE"
 
@@ -213,7 +213,7 @@ async def test_a_second_wake_sync_of_the_same_day_still_updates_in_place(
             training_readiness=[
                 {
                     "calendarDate": DAY.isoformat(),
-                    "timestamp": "2026-07-30T06:14:00.0",
+                    "timestamp": "2032-06-10T06:14:00.0",
                     "score": score,
                 }
             ]
@@ -233,7 +233,7 @@ async def test_a_second_wake_sync_of_the_same_day_still_updates_in_place(
         await session.flush()
 
         service = GarminSyncService(session)
-        await service.sync_daily(user_id, DAY, readiness(64), phase=MORNING, commit=False)
+        await service.sync_daily(user_id, DAY, readiness(61), phase=MORNING, commit=False)
         await service.sync_daily(user_id, DAY, readiness(66), phase=MORNING, commit=False)
 
         rows = (
@@ -265,8 +265,8 @@ def _seed_phase_pair(session: object, user_id: uuid.UUID, day: date) -> None:
             user_id=user_id,
             calendar_date=day,
             phase=MORNING,
-            readiness_score=64,
-            recovery_time_min=943,
+            readiness_score=61,
+            recovery_time_min=905,
             resting_heart_rate_bpm=44,
             hrv_weekly_avg_ms=48,
             body_battery_charged=30,
@@ -293,8 +293,8 @@ def _seed_phase_pair(session: object, user_id: uuid.UUID, day: date) -> None:
             user_id=user_id,
             calendar_date=day,
             phase=SETTLED,
-            readiness_score=19,
-            recovery_time_min=3233,
+            readiness_score=23,
+            recovery_time_min=3120,
             resting_heart_rate_bpm=51,
             hrv_weekly_avg_ms=41,
             body_battery_charged=62,
@@ -340,7 +340,7 @@ async def test_baselines_use_wake_readiness_and_settled_body_battery(
         timezone="Europe/London",
         is_active=True,
     )
-    days = [date(2026, 6, 11) + timedelta(days=offset) for offset in range(6)]
+    days = [date(2032, 4, 22) + timedelta(days=offset) for offset in range(6)]
 
     async with session_factory() as session:
         session.add(profile)
@@ -364,7 +364,7 @@ async def test_baselines_use_wake_readiness_and_settled_body_battery(
             )
         }
 
-    assert baselines["readiness_score"].median_value == 64
+    assert baselines["readiness_score"].median_value == 61
     assert baselines["resting_heart_rate_bpm"].median_value == 44
     assert baselines["hrv_7_day_avg_ms"].median_value == 48
     # The settled total, not the wake row's partial 30 — and not blanked.
@@ -447,7 +447,7 @@ async def test_readiness_history_is_built_from_wake_readings(
 
         history = await MorningAnalysisService(session)._readiness_history(user_id, DAY)
 
-    assert [score for _, score in history] == [64, 64, 64]
+    assert [score for _, score in history] == [61, 61, 61]
     assert [day for day, _ in history] == sorted(days)
 
 
@@ -540,14 +540,14 @@ def test_recorded_at_is_the_readings_own_garmin_timestamp() -> None:
             training_readiness=[
                 {
                     "calendarDate": DAY.isoformat(),
-                    "timestamp": "2026-07-30T20:41:00.0",
-                    "score": 19,
+                    "timestamp": "2032-06-10T20:41:00.0",
+                    "score": 23,
                 }
             ]
         ),
     )
 
-    assert fields["recorded_at_utc"] == datetime(2026, 7, 30, 20, 41)
+    assert fields["recorded_at_utc"] == datetime(2032, 6, 10, 20, 41)
 
 
 # --- Batch 225: the post-activity field-level exception ---------------------
@@ -571,27 +571,26 @@ def test_post_activity_index_takes_vo2max_off_the_settled_row() -> None:
     prefers it reported ``sampleCount: 0`` for the whole summer.
     """
     rows = [
-        _vo2_row(DAY, MORNING, readiness=64, vo2max=None),
-        _vo2_row(DAY, SETTLED, readiness=19, vo2max=55.2),
+        _vo2_row(DAY, MORNING, readiness=61, vo2max=None),
+        _vo2_row(DAY, SETTLED, readiness=23, vo2max=55.2),
     ]
 
     assert index_post_activity_by_date(rows)[DAY].vo2max == 55.2
     # The same date's recovery reads are untouched — Batch 205 still holds.
-    assert index_morning_by_date(rows)[DAY].readiness_score == 64
+    assert index_morning_by_date(rows)[DAY].readiness_score == 61
     assert index_morning_by_date(rows)[DAY].vo2max is None
 
 
 def test_post_activity_index_keeps_a_morning_only_date_in_the_window() -> None:
-    """2026-06-21 — the first two-phase date, and the only morning row that has
-    ever carried a ``vo2max``. A settled-only lookup would drop both the reading
-    and the date's whole sample."""
-    first_two_phase_day = date(2026, 6, 21)
-    rows = [_vo2_row(first_two_phase_day, MORNING, readiness=58, vo2max=53.5)]
+    """A date whose only row is the wake one, and which carries a ``vo2max``. A
+    settled-only lookup would drop both the reading and the date's whole sample."""
+    morning_only_day = date(2032, 5, 2)
+    rows = [_vo2_row(morning_only_day, MORNING, readiness=56, vo2max=51.8)]
 
     indexed = index_post_activity_by_date(rows)
 
-    assert set(indexed) == {first_two_phase_day}
-    assert indexed[first_two_phase_day].vo2max == 53.5
+    assert set(indexed) == {morning_only_day}
+    assert indexed[morning_only_day].vo2max == 51.8
 
 
 def test_post_activity_and_morning_indexes_cover_the_same_dates() -> None:
@@ -599,8 +598,8 @@ def test_post_activity_and_morning_indexes_cover_the_same_dates() -> None:
     absent from the other would silently drop out of a window."""
     other = DAY + timedelta(days=1)
     rows = [
-        _vo2_row(DAY, MORNING, readiness=64, vo2max=None),
-        _vo2_row(DAY, SETTLED, readiness=19, vo2max=55.2),
+        _vo2_row(DAY, MORNING, readiness=61, vo2max=None),
+        _vo2_row(DAY, SETTLED, readiness=23, vo2max=55.2),
         _vo2_row(other, SETTLED, readiness=61, vo2max=None),
     ]
 

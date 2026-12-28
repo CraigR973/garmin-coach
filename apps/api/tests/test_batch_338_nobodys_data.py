@@ -21,7 +21,9 @@ from typing import Any
 import pytest
 
 from src.config import Settings
+from tests import moved_band
 from tests.garmin_fixture_ids import GARMIN_TEST_ACTIVITY_ID, GARMIN_TEST_PROFILE_PK
+from tests.replay_season import season
 
 REPO = Path(__file__).resolve().parents[3]
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -76,6 +78,15 @@ def test_a_provider_fixture_names_no_person_place_or_account(path: Path) -> None
 
 def test_the_shared_test_ids_are_invented() -> None:
     assert min(GARMIN_TEST_PROFILE_PK, GARMIN_TEST_ACTIVITY_ID) >= INVENTED_FROM
+
+
+def test_the_verdict_tests_read_an_invented_season() -> None:
+    """A real export is full of days already lived, so the invented ones are dated past them."""
+    days = re.findall(r"\b20\d\d-\d\d-\d\d\b", json.dumps(season(), default=str))
+    assert len(set(days)) > 150
+    assert min(days) >= "2031-12-01"
+    assert moved_band.FIRST_DAY.year == 2032
+    assert not list(FIXTURES.glob("verdict_replay*"))
 
 
 def test_no_tracked_file_places_him_closer_than_his_town() -> None:

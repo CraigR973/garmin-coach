@@ -1213,7 +1213,7 @@ describe('v1 shared schemas', () => {
       remainingPlanned: 0,
       atRisk: false,
       basis:
-        'Counted from your own plan for the week of Mon 10 Aug to Sun 16 Aug: 1 VO2 session ' +
+        'Counted from your own plan for the week of Mon 7 Jun to Sun 13 Jun: 1 VO2 session ' +
         "scheduled, 1 completed. The target is your own week's count, not a standing weekly quota.",
     });
     expect(explained.basis).toContain('not a standing weekly quota');
@@ -1590,7 +1590,7 @@ describe('v1 shared schemas', () => {
     });
 
     expect(parsed.data.presets.todaysAdjustment?.work.durationSec).toBe(1695);
-    // It is a different block from the generic "Scale down" — the 2026-08-08 split.
+    // It is a different block from the generic "Scale down" (Batch 215).
     expect(parsed.data.presets.scale.work.durationSec).toBe(1575);
     expect(parsed.data.adjustmentVerdict).toBe('Red');
   });
@@ -1670,14 +1670,14 @@ describe('v1 shared schemas', () => {
     // A field zod does not declare is stripped before the card ever sees it,
     // which is how a whole affordance can go missing silently (Batch 214).
     const turn = briefMessageSchema.parse({
-      id: '042c897f-1492-46cf-b529-9030889c5904',
+      id: 'a4e2d7b1-6c03-4f98-8b5e-1d7f20c94ae6',
       analysisId: null,
       role: 'assistant',
       content: 'That’s the one to confirm below.',
-      proposedPlannedWorkoutId: '1795a107-d43f-4985-a92e-f9f097842f28',
+      proposedPlannedWorkoutId: '3f6b0c52-8a1d-4e7b-9c44-5d2e7a90b816',
       proposedIntervalChange: {
         status: 'proposed',
-        plannedWorkoutId: '1795a107-d43f-4985-a92e-f9f097842f28',
+        plannedWorkoutId: '3f6b0c52-8a1d-4e7b-9c44-5d2e7a90b816',
         plannedWorkoutVersion: 1,
         matchingSets: 2,
         current: {
@@ -1694,7 +1694,7 @@ describe('v1 shared schemas', () => {
         changeToLabel: '10 × 35s/25s @ 125%/55%',
         heldConstant: ['Warm-up ramp 55→80%'],
       },
-      createdAtUtc: '2026-09-08T09:03:16Z',
+      createdAtUtc: '2032-06-08T09:20:00Z',
     });
 
     expect(turn.proposedIntervalChange).toMatchObject({
@@ -1711,7 +1711,7 @@ describe('v1 shared schemas', () => {
       content: 'Not a change I can make here.',
       proposedPlannedWorkoutId: null,
       proposedIntervalChange: { status: 'unavailable', reason: 'out_of_range' },
-      createdAtUtc: '2026-09-08T09:03:16Z',
+      createdAtUtc: '2032-06-08T09:20:00Z',
     });
 
     expect(turn.proposedIntervalChange).toEqual({
@@ -1725,7 +1725,7 @@ describe('v1 shared schemas', () => {
         analysisId: null,
         role: 'assistant',
         content: 'Seven hours, mostly unbroken.',
-        createdAtUtc: '2026-09-08T09:03:16Z',
+        createdAtUtc: '2032-06-08T09:20:00Z',
       }).proposedIntervalChange,
     ).toBeUndefined();
   });

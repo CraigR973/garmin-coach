@@ -1,11 +1,10 @@
 """Batch 368 — strength he does, recorded as he does it.
 
-On 21 and 26 Oct 2026 "Dumbbells A (legs and back)" was completed by his own upper-body
-"Dumbbell Workout" (shoulder press, flye, lateral raise, row, curl, triceps): two weeks with
-no leg session, recorded and reported as done (FC360-01). The plan asked for "one weight up"
-three times with 5 and 10 kg dumbbells (FC360-02); the strength numbers counted his circuits
-as strength sessions (FC360-04); an off-the-bike morning left loaded legs as planned
-(FC360-05 = CI359-04); and the watch push kept no record (FC360-07).
+"Dumbbells A (legs and back)" was completed twice by an upper-body routine of his own: two
+weeks with no leg session, recorded and reported as done (FC360-01). The plan asked for
+"one weight up" three times with 5 and 10 kg dumbbells (FC360-02); the strength numbers
+counted his circuits as strength sessions (FC360-04); an off-the-bike morning left loaded
+legs as planned (FC360-05 = CI359-04); and the watch push kept no record (FC360-07).
 """
 
 from __future__ import annotations
@@ -56,7 +55,7 @@ DRAFT_402 = REPO / "docs" / "drafts" / "2026-12-05-batch-402-wording.md"
 UPPER_BODY_ROUTINE = ["CARDIO", "CURL", "FLYE", "LATERAL_RAISE", "PLANK", "ROW",
                       "SHOULDER_PRESS", "TRICEPS_EXTENSION"]  # fmt: skip
 CIRCUIT = ["BANDED_EXERCISES", "CARDIO", "HIP_STABILITY", "PLANK", "PUSH_UP", "SQUAT"]
-WATCH_A = ["CALF_RAISE", "DEADLIFT", "LUNGE", "PLANK", "ROW", "SQUAT"]  # 2 Nov, from the watch
+WATCH_A = ["CALF_RAISE", "DEADLIFT", "LUNGE", "PLANK", "ROW", "SQUAT"]  # as the watch names them
 
 
 def _planned(title: str, summary: str = "") -> PlannedWorkout:
@@ -81,7 +80,7 @@ def _activity(name: str, categories: list[str] | None) -> Activity:
 
 
 def test_his_upper_body_routine_never_completes_dumbbells_a() -> None:
-    """21 and 26 Oct's shape: the same modality by name, none of A's exercises."""
+    """The same modality by name, none of A's exercises."""
     a = _planned("Dumbbells A (legs and back)")
     deviation = strength_material_difference(a, _activity("Dumbbell Workout", UPPER_BODY_ROUTINE))
     assert deviation is not None and deviation["kind"] == "exercise_mismatch"
@@ -136,15 +135,15 @@ def test_the_plan_never_asks_for_a_weight_he_does_not_have() -> None:
 
 
 def test_the_rollup_counts_loaded_sessions_and_circuits_apart() -> None:
-    as_of = date(2026, 11, 1)
+    as_of = date(2032, 6, 13)
 
     def session(name: str, days_ago: int) -> StrengthSession:
         return StrengthSession(uuid.uuid4(), name, "strength_training",
                                as_of - timedelta(days=days_ago), 12, None)  # fmt: skip
 
     rollup = compute_strength_rollup(
-        [session("Daily Bodyweight Workout", n) for n in (1, 3, 5, 8, 10, 12, 15)]
-        + [session("Dumbbell Workout", 6), session("Dumbbells A · Mon 02 Nov", 0)],
+        [session("Daily Bodyweight Workout", n) for n in (1, 2, 4, 7, 9, 11, 16)]
+        + [session("Dumbbell Workout", 5), session("Dumbbells A · Mon 14 Jun", 0)],
         as_of_date=as_of,
     )
     window = rollup.window_4w

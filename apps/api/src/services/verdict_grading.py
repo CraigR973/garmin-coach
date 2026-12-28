@@ -1,8 +1,8 @@
 """The graded verdict: rate independent domains, then combine (Batch 295).
 
 The rule ladder that set the colour until Batch 296 let the first matching rule decide
-the day, so one marginal signal could turn a morning Red: 21 of Mark's 98 mornings from
-21 Jun to 27 Sep 2026 were Red, 12 of them on one HRV rule (Batch 308 deleted it). The 28 Sep review
+the day, so one marginal signal could turn a morning Red, and one HRV rule alone set more
+than half of Mark's Red mornings (Batch 308 deleted it). The 28 Sep review
 (``docs/reviews/verdict-grading-review-2026-09-28.md``) replaced that with graded
 evidence, and this module is the engine:
 
@@ -26,8 +26,8 @@ evidence, and this module is the engine:
      yesterday before a hard session (Batch 305);
    * **subjective** — his check-in feel against his own mean and spread.
 
-   Garmin readiness mostly restates his sleep and recovery time (r 0.69 and −0.72
-   over 99 mornings), so it never votes on its own: it can only confirm a mild
+   Garmin readiness mostly restates his sleep and recovery time (it correlates strongly
+   with both), so it never votes on its own: it can only confirm a mild
    sleep or load domain into a marked one. Because it restates them, that counts the
    same night twice, and since Batch 305 the engine says so: it is deliberate extra
    weight (Craig, 3 Oct 2026), limited to one domain. Garmin's HRV status and band are
@@ -147,7 +147,7 @@ THRESHOLDS: Final[dict[str, Threshold]] = {
             "the acute HRV rail's window (Batch 246)",
             "His HRV normal is the nights before this morning over the same window the "
             "acute rail uses, so there is one definition of his normal. Replayed, 28, 56 "
-            "and 84 days put 16, 15 and 13 of 75 mornings below the smallest worthwhile "
+            "and 84 days put much the same mornings below the smallest worthwhile "
             "change: the choice barely matters, and 84 is the most stable.",
         ),
         _threshold(
@@ -171,8 +171,8 @@ THRESHOLDS: Final[dict[str, Threshold]] = {
             "SD of nightly HRV above his normal",
             "HS332-06 (Batch 339); Peltola 2012 on ectopic beats inflating HRV",
             "A night this far above his normal is more often the watch or an irregular "
-            "rhythm than recovery, so it is left out of his 7-day reading. His highest night "
-            "to Oct 2026, 60 ms, is under it.",
+            "rhythm than recovery, so it is left out of his 7-day reading. No night of his had "
+            "reached it when it was set.",
         ),
         _threshold(
             "hrv_week_min_nights",
@@ -187,8 +187,8 @@ THRESHOLDS: Final[dict[str, Threshold]] = {
             "SD of nightly HRV",
             "the smallest worthwhile change in the HRV-guided trials (Plews 2013; Javaloyes 2019)",
             "A 7-day mean more than half a standard deviation under his normal is below it "
-            "by more than a worthwhile amount: mild. For him that is about 2.5 ms, and a "
-            "7-night mean is itself uncertain by about 1.9 ms, so a morning near the line "
+            "by more than a worthwhile amount: mild. A 7-night mean is itself uncertain by "
+            "nearly as much, so a morning near the line "
             "could fall either side (ST363-06, Batch 367.4). Once it lasts, it is marked "
             "(the persistence line below).",
         ),
@@ -198,9 +198,8 @@ THRESHOLDS: Final[dict[str, Threshold]] = {
             "SD of nightly HRV",
             "set just past his worst observed value; no trial source; in-sample, to be "
             "re-derived once six months of his data exist (Batch 367.4)",
-            "A week this far down is marked. It was set past his lowest 7-day mean of his "
-            "first three months (0.83 SD under his normal, 22 Sep), and first fired on 4 Oct "
-            "2026, on his holiday's low week (41.3 ms against a line of 41.5). A week-long "
+            "A week this far down is marked. It was set past the lowest 7-day mean of his "
+            "first three months, and first fired on a holiday's low week. A week-long "
             "dip is usually marked by the persistence line first.",
         ),
         _threshold(
@@ -219,7 +218,7 @@ THRESHOLDS: Final[dict[str, Threshold]] = {
             "hrv_catch_up_nights",
             2,
             "nights back in his range",
-            "an engineering choice: one night swings about 5 ms; it departs from the trials, "
+            "an engineering choice: one night swings several ms; it departs from the trials, "
             "which judge the same lagging 7-day mean, only in the 7 days after a holiday",
             "After a holiday the 7-day mean lags his nights. Once his last this-many nights "
             "are each at or above the line the reading uses (his normal, or recovery-week "
@@ -233,7 +232,7 @@ THRESHOLDS: Final[dict[str, Threshold]] = {
             "hrv_recovery_min_nights",
             7,
             "nights",
-            "Batch 275 (his recovery-week HRV averages 45.3 ms against 48.1 ms)",
+            "Batch 275 (his HRV averages lower in recovery weeks)",
             "In a recovery or taper week his HRV is judged against earlier recovery and "
             "taper nights, so the expected dip is not read as strain. With fewer earlier "
             "recovery nights than this, his ordinary normal applies.",
@@ -242,7 +241,7 @@ THRESHOLDS: Final[dict[str, Threshold]] = {
             "resting_hr_rise_mild_bpm",
             4,
             "bpm over his median",
-            "his own spread: about 1.7 bpm, so 4 is about 2.4 SD",
+            "his own spread: 4 is more than 2 SD",
             "One morning this far up is mild; so are two mornings above his usual range "
             "(the review, MD-3), which on its own is no longer a cap.",
         ),
@@ -288,14 +287,14 @@ THRESHOLDS: Final[dict[str, Threshold]] = {
             1.5,
             "SD of his total sleep",
             "set from the replay",
-            "About 6.4 hours for him (usual 7.5 ± 0.75 h): mild. Replayed, 11 of 99 nights.",
+            "More than an hour under his usual: mild. Replayed, about one night in ten.",
         ),
         _threshold(
             "sleep_duration_marked_sd",
             2.5,
             "SD of his total sleep",
             "set from the replay",
-            "About 5.6 hours for him: marked. Replayed, 5 of 99 nights, four of them "
+            "About two hours under his usual: marked. Replayed, a few nights, most of them "
             "already very poor by the score.",
         ),
         _threshold(
@@ -307,8 +306,8 @@ THRESHOLDS: Final[dict[str, Threshold]] = {
             "(Impellizzeri 2020), and Garmin calls up to 1.4 optimal",
             "Used only to replay mornings graded before Batch 316, where a ramp above the "
             "balanced range was mild. Since then the ratio counts only from 1.5, Garmin's "
-            "'high' (acwr_marked): 1.3 to 1.5 is inside what Garmin calls optimal, and 4 of "
-            "the 5 mornings load alone made cautious were followed by a normal one (the 6 "
+            "'high' (acwr_marked): 1.3 to 1.5 is inside what Garmin calls optimal, and most "
+            "mornings load alone made cautious were followed by a normal one (the 6 "
             "Oct review).",
         ),
         _threshold(
@@ -319,8 +318,8 @@ THRESHOLDS: Final[dict[str, Threshold]] = {
             "evidence, as above",
             "A fast ramp is marked, and on its own makes the day Amber. Since Batch 316 it is "
             "the ratio's only line: under it the ratio counts for nothing. Whether a ratio "
-            "from 1.5 should be mild instead, holding the sessions it now eases (15 Oct's "
-            "primer at 1.61), is left for Craig (Decision #445).",
+            "from 1.5 should be mild instead, holding the sessions it now eases, is left for "
+            "Craig (Decision #445).",
         ),
         _threshold(
             "recovery_time_mild_hours",
@@ -336,8 +335,8 @@ THRESHOLDS: Final[dict[str, Threshold]] = {
             48,
             "hours",
             "set just past his worst observed value; Garmin's own estimate, no trial source",
-            "More than two days left is marked, and counts on any day. His highest at wake in "
-            "three months was 47 hours, so this line has never fired; it is for an unusual "
+            "More than two days left is marked, and counts on any day. It was set past his "
+            "highest at wake, so this line has never fired; it is for an unusual "
             "debt.",
         ),
         _threshold(
@@ -347,19 +346,19 @@ THRESHOLDS: Final[dict[str, Threshold]] = {
             "engineering choice, no trial source; it overlaps Garmin's recovery time",
             "A hard day yesterday is mild only when today's session is hard too (Batch "
             "305). Before an easy day it is the recovery his plan set, not something off. "
-            "Replayed on 3 Oct 2026 it was mild on 17 of 103 mornings; on 5 the day's "
-            "session was easy, and those now count for nothing.",
+            "Replayed on 3 Oct 2026, some of the mornings it made mild had an easy "
+            "session, and those now count for nothing.",
         ),
         _threshold(
             "readiness_confirms_domains",
             1,
             "domain",
             "deliberate extra weight (Craig, 3 Oct 2026); readiness restates his sleep "
-            "(r 0.69) and recovery time (r -0.72), so it is not independent evidence",
+            "and recovery time, so it is not independent evidence",
             "Low readiness (Garmin's Low or Poor, or under his own lower quartile) turns "
             "this many mild sleep or load domains marked, sleep first, and never votes on "
             "its own. It counts that night twice on purpose; replayed on 3 Oct 2026 it "
-            "decided 3 of 103 colours (21 and 28 Aug, 4 Sep).",
+            "decided the colour of only a few mornings.",
         ),
         _threshold(
             "feel_window_days",
@@ -380,16 +379,15 @@ THRESHOLDS: Final[dict[str, Threshold]] = {
             "feel_mild_sd",
             1.0,
             "SD of his feel",
-            "the review (his feel tracks his physiology, r 0.4-0.6; Saw 2016)",
-            "Feeling a standard deviation below his usual is mild. For him (6.6 ± 1.0) "
-            "that is 5 or lower.",
+            "the review (his feel tracks his physiology; Saw 2016)",
+            "Feeling a standard deviation below his usual is mild.",
         ),
         _threshold(
             "feel_marked_sd",
             2.0,
             "SD of his feel",
             "the review",
-            "Two standard deviations below is marked: 4 or lower for him.",
+            "Two standard deviations below is marked.",
         ),
         _threshold(
             "feel_rough_max",
@@ -1111,8 +1109,8 @@ def _sleep_score(
 
     Batch 389: ``garmin_score`` is Garmin's own score when ``score`` is the age-adjusted
     one. When the two differ, the reading says it is the age-adjusted score and carries
-    Garmin's beside it; Home's line said "a fair night's sleep (score 71)" on 11 mornings
-    since 1 Oct while Garmin, the brief and the metrics table gave 63. The rating is
+    Garmin's beside it; Home's line used to give one score for a night while Garmin, the
+    brief and the metrics table gave another. The rating is
     unchanged: it is always on ``score``.
     """
 
@@ -1610,7 +1608,7 @@ def _trim(value: float | None, places: int = 2) -> str:
 
 
 def _against(signal: SignalReading) -> str:
-    """``41 ms against 46``, his week against the usual it was judged by.
+    """``48 ms against 53``, his week against the usual it was judged by.
 
     Batch 317: in a recovery week that is his recovery-week usual, not the usual every
     other line quotes, so the words say so.
@@ -1710,7 +1708,7 @@ def _domain_phrase(item: DomainRating) -> str:
     worst = max(item.signals, key=lambda signal: RATING_ORDER[signal.rating])
     if item.confirmed_by_readiness and worst.signal == "sleep_score" and worst.rating == "mild":
         # Batch 317: readiness makes a fair night clearly off, and "clearly off: a fair
-        # night's sleep" said both at once (observed 3 and 4 Oct). The words name what
+        # night's sleep" said both at once. The words name what
         # readiness adds instead.
         return (
             f"last night's sleep ({_sleep_figure(worst)}), which your readiness says left "
@@ -2180,8 +2178,8 @@ def week_nights_away(subject_date: date, windows: Sequence[HolidayWindow]) -> fr
     (:func:`holiday_pause.holiday_windows_away_overnight`): the night dated ``D`` was
     away when ``D - 1`` falls inside a window's ``[start, end)``. He is home on the
     evening of the end date, and the morning he flies out follows a night at home, so
-    a holiday of 27 Sep-6 Oct is away on the nights dated 28 Sep-6 Oct. Reading the
-    morning itself inside ``[start, end]`` would count 27 Sep, a night at home.
+    a holiday of 2-11 May is away on the nights dated 3-11 May. Reading the
+    morning itself inside ``[start, end]`` would count 2 May, a night at home.
     """
 
     week_start = subject_date - timedelta(days=int(_t("hrv_week_nights")) - 1)

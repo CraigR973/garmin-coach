@@ -3,7 +3,7 @@
 ``complete_matched_planned_workout`` matched an activity to a planned row on local
 date and workout *category* alone, and flipped the row to ``completed`` without
 ever testing whether the two described the same session. Mark surfaced both halves
-of that on 22 September 2026:
+of that:
 
 * **the bike** — an easy Zone-2 ride flipped a VO₂ session to completed;
 * **the strength session** — a ``Daily Bodyweight Workout`` flipped
@@ -18,12 +18,12 @@ can prove a contradiction, and abstaining reproduces today's behaviour exactly.
 Bike — *executed intensity against the prescription.*
     A prescription whose hardest sustained step is above Zone 2 demands work the
     ride has to show. Whole-ride average and peak power cannot tell a VO2 session
-    from a Zone-2 ride — the 22 September ride peaked at 517 W, higher than any
-    genuine VO2 session in the plan, because of its 12-second sprints — but
-    *normalised* power can. Measured over every ride with a bike prescription since
-    15 June 2026 (63 pairings): 22 genuinely-performed hard sessions sat at
-    **0.754–0.867** of FTP and the two sessions Mark did not do sat at **0.636 and
-    0.664**, with the 38 endurance prescriptions never consulted at all.
+    from a Zone-2 ride — an easy ride with 12-second sprints can peak higher than any
+    genuine VO2 session in the plan — but
+    *normalised* power can. Measured over every stored ride with a bike prescription,
+    the hard sessions Mark did ride and the ones he did not fall either side of a clear
+    gap in normalised power as a share of FTP, and an endurance prescription is never
+    consulted at all.
     :data:`EXECUTED_ENDURANCE_CEILING` is placed at 0.70 — below the midpoint of
     that gap on purpose, because under-calling a mismatch is the cheaper error.
     A partial attempt at the session is still that session; grading how it went is
@@ -47,7 +47,7 @@ reported — and nothing else.
 Strength, Batch 368.1 (FC360-01) — *the exercises the watch recorded.*
     The names were not enough: his own upper-body ``Dumbbell Workout`` (shoulder press,
     flye, lateral raise, row, curl, triceps) named the same modality as "Dumbbells A
-    (legs and back)" and completed it on 21 and 26 Oct, two weeks with no leg session
+    (legs and back)" and completed it, in weeks with no leg session
     recorded as done. Garmin stores each session's exercise categories
     (``summarizedExerciseSets``), so a planned A or B now needs its signature: A a hinge
     or a lunge (``DEADLIFT`` or ``LUNGE``), never ``SQUAT`` alone, which every one of his

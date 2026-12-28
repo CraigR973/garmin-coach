@@ -50,30 +50,30 @@ def test_is_build1_identifies_first_in_pair() -> None:
 
 
 def test_a_holiday_runs_until_its_end_date_and_then_ends_by_itself() -> None:
-    """Batch 290: Mark's 12-16 Jul window was still "active" on 24 Sep."""
-    july = HolidayWindow(
-        start_date=date(2026, 7, 12),
-        end_date=date(2026, 7, 16),
-        paused_at_utc=datetime(2026, 7, 10, 19, 31),
+    """Batch 290: a window that had ended weeks before was still "active"."""
+    ended = HolidayWindow(
+        start_date=date(2032, 4, 11),
+        end_date=date(2032, 4, 15),
+        paused_at_utc=datetime(2032, 4, 8, 18, 15),
     )
-    assert july.is_active_on(date(2026, 7, 12))
-    assert july.is_active_on(date(2026, 7, 16))  # the last day is still holiday
-    assert not july.is_active_on(date(2026, 7, 17))
-    assert not july.is_active_on(date(2026, 9, 24))
-    assert july.is_active_on(date(2026, 7, 1))  # set in advance, not yet started
+    assert ended.is_active_on(date(2032, 4, 11))
+    assert ended.is_active_on(date(2032, 4, 15))  # the last day is still holiday
+    assert not ended.is_active_on(date(2032, 4, 16))
+    assert not ended.is_active_on(date(2032, 6, 24))
+    assert ended.is_active_on(date(2032, 3, 31))  # set in advance, not yet started
     closed = HolidayWindow(
-        start_date=date(2026, 7, 12),
-        end_date=date(2026, 7, 16),
-        paused_at_utc=datetime(2026, 7, 10, 19, 31),
-        resumed_at_utc=datetime(2026, 7, 14, 8, 0),
+        start_date=date(2032, 4, 11),
+        end_date=date(2032, 4, 15),
+        paused_at_utc=datetime(2032, 4, 8, 18, 15),
+        resumed_at_utc=datetime(2032, 4, 13, 8, 0),
     )
-    assert not closed.is_active_on(date(2026, 7, 14))
+    assert not closed.is_active_on(date(2032, 4, 13))
 
 
 def test_new_rows_take_the_days_highest_slot_not_their_own_version_plus_one() -> None:
-    """Batch 292: on 3 Oct 2026 Z2 + Neuromuscular (v1) + 1 was Bodyweight's slot."""
+    """Batch 292: a ride's own version plus one can be the slot of the row beside it."""
     user_id = uuid.uuid4()
-    saturday, wednesday, friday = date(2026, 10, 3), date(2026, 9, 30), date(2026, 10, 2)
+    saturday, wednesday, friday = date(2032, 6, 5), date(2032, 6, 2), date(2032, 6, 4)
 
     def row(day: date, version: int, title: str) -> PlannedWorkout:
         return PlannedWorkout(
@@ -99,47 +99,47 @@ def test_new_rows_take_the_days_highest_slot_not_their_own_version_plus_one() ->
 
 
 def test_holiday_date_helpers_keep_history_but_only_active_window_means_away() -> None:
-    subject_date = date(2026, 7, 12)
+    subject_date = date(2032, 4, 11)
     resumed = HolidayWindow(
-        start_date=date(2026, 7, 10),
-        end_date=date(2026, 7, 14),
-        paused_at_utc=datetime(2026, 7, 9, 12, 0),
-        resumed_at_utc=datetime(2026, 7, 11, 12, 0),
+        start_date=date(2032, 4, 9),
+        end_date=date(2032, 4, 13),
+        paused_at_utc=datetime(2032, 4, 8, 12, 0),
+        resumed_at_utc=datetime(2032, 4, 10, 12, 0),
     )
     active = HolidayWindow(
-        start_date=date(2026, 7, 12),
-        end_date=date(2026, 7, 20),
-        paused_at_utc=datetime(2026, 7, 11, 18, 0),
+        start_date=date(2032, 4, 11),
+        end_date=date(2032, 4, 19),
+        paused_at_utc=datetime(2032, 4, 10, 18, 0),
     )
 
     assert holiday_windows_covering_date([resumed, active], subject_date) == [resumed, active]
     assert active_holiday_window_for_date([resumed, active], subject_date) is active
     assert active_holiday_window_for_date([resumed], subject_date) is None
-    assert active_holiday_window_for_date([active], date(2026, 7, 21)) is None
+    assert active_holiday_window_for_date([active], date(2032, 4, 20)) is None
 
 
 def test_overnight_away_helpers_are_end_exclusive() -> None:
     active = HolidayWindow(
-        start_date=date(2026, 7, 12),
-        end_date=date(2026, 7, 16),
-        paused_at_utc=datetime(2026, 7, 11, 18, 0),
+        start_date=date(2032, 4, 11),
+        end_date=date(2032, 4, 15),
+        paused_at_utc=datetime(2032, 4, 10, 18, 0),
     )
 
-    assert holiday_windows_away_overnight([active], date(2026, 7, 12)) == [active]
-    assert holiday_windows_away_overnight([active], date(2026, 7, 15)) == [active]
-    assert holiday_windows_away_overnight([active], date(2026, 7, 16)) == []
-    assert overnight_away_window_for_date([active], date(2026, 7, 15)) is active
-    assert overnight_away_window_for_date([active], date(2026, 7, 16)) is None
+    assert holiday_windows_away_overnight([active], date(2032, 4, 11)) == [active]
+    assert holiday_windows_away_overnight([active], date(2032, 4, 14)) == [active]
+    assert holiday_windows_away_overnight([active], date(2032, 4, 15)) == []
+    assert overnight_away_window_for_date([active], date(2032, 4, 14)) is active
+    assert overnight_away_window_for_date([active], date(2032, 4, 15)) is None
 
 
 # ---------------------------------------------------------------------------
 # DB-backed tests
 # ---------------------------------------------------------------------------
 
-WEEK_START = date(2026, 7, 6)  # a Monday
-HOLIDAY_START = date(2026, 7, 13)
-HOLIDAY_END = date(2026, 7, 20)
-POST_WEEK = date(2026, 7, 20)
+WEEK_START = date(2032, 4, 5)  # a Monday
+HOLIDAY_START = date(2032, 4, 12)
+HOLIDAY_END = date(2032, 4, 19)
+POST_WEEK = date(2032, 4, 19)
 
 
 async def _seed_profile(db_conn: AsyncConnection, user_id: uuid.UUID) -> None:
@@ -317,7 +317,7 @@ async def _stored_windows(db_conn: AsyncConnection, user_id: uuid.UUID) -> list[
 async def test_a_new_holiday_can_be_set_once_the_old_one_has_ended(
     db_conn: AsyncConnection,
 ) -> None:
-    """The production case: an unresumed July holiday blocked a new one in September."""
+    """The production case: a holiday never resumed blocked a new one."""
     user_id = uuid.uuid4()
     await _seed_profile(db_conn, user_id)
 
@@ -325,7 +325,7 @@ async def test_a_new_holiday_can_be_set_once_the_old_one_has_ended(
         user = await session.get(Profile, user_id)
         assert user is not None
         service = HolidayPauseService(session)
-        await service.pause(user, HOLIDAY_START, HOLIDAY_END, today=date(2026, 7, 10))
+        await service.pause(user, HOLIDAY_START, HOLIDAY_END, today=date(2032, 4, 9))
 
     async with AsyncSession(bind=db_conn, expire_on_commit=False) as session:
         user = await session.get(Profile, user_id)
@@ -334,13 +334,13 @@ async def test_a_new_holiday_can_be_set_once_the_old_one_has_ended(
         assert await service.get_active_window(user, today=HOLIDAY_END) is not None
         assert await service.get_active_window(user, today=HOLIDAY_END + timedelta(days=1)) is None
         result = await service.pause(
-            user, date(2026, 10, 1), date(2026, 10, 5), today=date(2026, 9, 25)
+            user, date(2032, 7, 1), date(2032, 7, 5), today=date(2032, 6, 25)
         )
-        assert result.window.start_date == date(2026, 10, 1)
+        assert result.window.start_date == date(2032, 7, 1)
 
     assert [w["startDate"] for w in await _stored_windows(db_conn, user_id)] == [
         HOLIDAY_START.isoformat(),
-        "2026-10-01",
+        "2032-07-01",
     ]
 
 
@@ -362,14 +362,14 @@ async def test_resume_after_the_holiday_ended_is_refused_and_rewrites_nothing(
         user = await session.get(Profile, user_id)
         assert user is not None
         service = HolidayPauseService(session)
-        await service.pause(user, HOLIDAY_START, HOLIDAY_END, today=date(2026, 7, 10))
+        await service.pause(user, HOLIDAY_START, HOLIDAY_END, today=date(2032, 4, 9))
 
     async with AsyncSession(bind=db_conn, expire_on_commit=False) as session:
         user = await session.get(Profile, user_id)
         assert user is not None
         service = HolidayPauseService(session)
         with pytest.raises(HTTPException) as exc_info:
-            await service.resume(user, today=date(2026, 9, 25))
+            await service.resume(user, today=date(2032, 6, 25))
         assert exc_info.value.status_code == 404
         rows = await _active_rows(session, user_id)
         assert rows[after].version == 1
@@ -383,10 +383,10 @@ async def test_resume_mid_holiday_restores_from_the_return_day_and_nothing_else(
     user_id = uuid.uuid4()
     await _seed_profile(db_conn, user_id)
     before = HOLIDAY_START - timedelta(days=1)
-    early = [HOLIDAY_START, HOLIDAY_START + timedelta(days=2)]  # 13, 15 Jul
-    back = HOLIDAY_START + timedelta(days=4)  # 17 Jul: he comes home
-    late = [back, HOLIDAY_START + timedelta(days=6)]  # 17, 19 Jul
-    after = HOLIDAY_END + timedelta(days=1)  # 21 Jul, the week after
+    early = [HOLIDAY_START, HOLIDAY_START + timedelta(days=2)]  # 12, 14 Apr
+    back = HOLIDAY_START + timedelta(days=4)  # 16 Apr: he comes home
+    late = [back, HOLIDAY_START + timedelta(days=6)]  # 16, 18 Apr
+    after = HOLIDAY_END + timedelta(days=1)  # 20 Apr, the week after
     async with AsyncSession(bind=db_conn, expire_on_commit=False) as session:
         session.add_all(
             [_planned(user_id, day, "bike_endurance") for day in (before, *early, *late, after)]
@@ -397,7 +397,7 @@ async def test_resume_mid_holiday_restores_from_the_return_day_and_nothing_else(
         user = await session.get(Profile, user_id)
         assert user is not None
         service = HolidayPauseService(session)
-        await service.pause(user, HOLIDAY_START, HOLIDAY_END, today=date(2026, 7, 10))
+        await service.pause(user, HOLIDAY_START, HOLIDAY_END, today=date(2032, 4, 9))
 
     async with AsyncSession(bind=db_conn, expire_on_commit=False) as session:
         user = await session.get(Profile, user_id)
@@ -439,13 +439,13 @@ async def test_resume_before_the_holiday_starts_cancels_it(db_conn: AsyncConnect
         user = await session.get(Profile, user_id)
         assert user is not None
         service = HolidayPauseService(session)
-        await service.pause(user, HOLIDAY_START, HOLIDAY_END, today=date(2026, 7, 10))
+        await service.pause(user, HOLIDAY_START, HOLIDAY_END, today=date(2032, 4, 9))
 
     async with AsyncSession(bind=db_conn, expire_on_commit=False) as session:
         user = await session.get(Profile, user_id)
         assert user is not None
         service = HolidayPauseService(session)
-        result = await service.resume(user, today=date(2026, 7, 11))
+        result = await service.resume(user, today=date(2032, 4, 10))
         assert result.cancelled is True
         assert result.restored_count == 2
         rows = await _active_rows(session, user_id)
@@ -513,19 +513,19 @@ async def _active_on(session: AsyncSession, user_id: uuid.UUID, day: date) -> li
 async def test_a_holiday_can_pause_and_resume_a_day_with_two_sessions(
     db_conn: AsyncConnection,
 ) -> None:
-    """Production, 27 Sep 2026: pausing 27 Sep-6 Oct failed on Sat 3 Oct.
+    """Production: pausing a holiday failed on a Saturday with two sessions.
 
-    ``version`` is a slot shared by every session on a day, so 3 Oct's
+    ``version`` is a slot shared by every session on a day, so that day's
     Z2 + Neuromuscular is v1 and its Bodyweight v2. Writing the skipped copy of
     v1 at "its own version + 1" took Bodyweight's slot and broke
     ``uq_planned_workouts_user_date_version``; the whole pause rolled back. A day
-    an earlier edit versioned (26 Sep carried v1-v4, two of them inactive) must
+    an earlier edit versioned (v1 to v4, two of them inactive) must
     also land above its highest slot, not above the active row's.
     """
     user_id = uuid.uuid4()
     await _seed_profile(db_conn, user_id)
-    saturday = HOLIDAY_START + timedelta(days=5)  # Sat 18 Jul
-    edited = HOLIDAY_START + timedelta(days=2)  # Wed 15 Jul
+    saturday = HOLIDAY_START + timedelta(days=5)  # Sat 17 Apr
+    edited = HOLIDAY_START + timedelta(days=2)  # Wed 14 Apr
     async with AsyncSession(bind=db_conn, expire_on_commit=False) as session:
         session.add_all(
             [
@@ -542,7 +542,7 @@ async def test_a_holiday_can_pause_and_resume_a_day_with_two_sessions(
         user = await session.get(Profile, user_id)
         assert user is not None
         result = await HolidayPauseService(session).pause(
-            user, HOLIDAY_START, HOLIDAY_END, today=date(2026, 7, 10)
+            user, HOLIDAY_START, HOLIDAY_END, today=date(2032, 4, 9)
         )
         assert result.skipped_count == 3
 
@@ -556,7 +556,7 @@ async def test_a_holiday_can_pause_and_resume_a_day_with_two_sessions(
             (4, "Sweet Spot", "skipped"),
         ]
 
-    back = saturday - timedelta(days=1)  # home on Fri 17 Jul
+    back = saturday - timedelta(days=1)  # home on Fri 16 Apr
     async with AsyncSession(bind=db_conn, expire_on_commit=False) as session:
         user = await session.get(Profile, user_id)
         assert user is not None
