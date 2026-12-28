@@ -183,7 +183,7 @@ def test_the_review_is_told_the_week_waits_and_the_version_moved() -> None:
     assert rule in prompt
     assert "every session planned for the week ahead waits on it" in rule
     assert "Never say when it will clear, and never decide for him whether it has." in rule
-    assert reviews.PROMPT_VERSION == "reviews-v17-2026-12-16"
+    assert reviews.PROMPT_VERSION == "reviews-v18-2026-12-28"
 
 
 def test_the_new_words_are_in_the_draft() -> None:

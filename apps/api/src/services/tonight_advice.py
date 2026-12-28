@@ -178,14 +178,13 @@ def tonight_advice(verdict: Mapping[str, Any]) -> TonightAdvice | None:
 
 @dataclass(frozen=True, slots=True)
 class AdviceNight:
-    """One night's advice, his answer the next morning, and that morning's change."""
+    """One night's advice, his answer the next morning, and that morning's readings."""
 
     given_on: date
     key: str
     answer: str | None
-    #: Next morning minus the morning the advice was given.
-    sleep_score_change: float | None
-    hrv_change_ms: float | None
+    next_sleep_score: float | None
+    next_hrv_ms: float | None
 
 
 def _mean_or_none(values: Sequence[float | None]) -> float | None:
@@ -193,11 +192,14 @@ def _mean_or_none(values: Sequence[float | None]) -> float | None:
     return round(mean(present), 1) if present else None
 
 
-def _difference(followed: Sequence[float | None], skipped: Sequence[float | None]) -> float | None:
-    """Followed nights' mean change minus the others', or ``None`` if a side has none."""
+def _next_mornings(nights: Sequence[AdviceNight]) -> dict[str, Any]:
+    """The mornings after these nights: how many, and their average readings."""
 
-    a, b = _mean_or_none(followed), _mean_or_none(skipped)
-    return None if a is None or b is None else round(a - b, 1)
+    return {
+        "nights": len(nights),
+        "averageSleepScore": _mean_or_none([night.next_sleep_score for night in nights]),
+        "averageHrvMs": _mean_or_none([night.next_hrv_ms for night in nights]),
+    }
 
 
 def review_summary(nights: Sequence[AdviceNight]) -> dict[str, Any]:
@@ -207,8 +209,11 @@ def review_summary(nights: Sequence[AdviceNight]) -> dict[str, Any]:
     cannot stand in for the advice (HS332-02's confound), and only with
     :data:`MIN_NIGHTS_EACH` nights on each side. Always labelled weak evidence.
 
-    Batch 367.4 (ST363-08d): each side's change starts from a cautious morning, so both
-    regress toward his normal; only the difference between them is reported.
+    Batch 367.4 (ST363-08d) stopped reporting each side's own change, because every change
+    starts from a cautious morning and tends to bounce back, and gave only the difference
+    between the two. That is a difference between two changes, and the review read it as one
+    between the mornings themselves. Batch 413 gives the next mornings' average readings on
+    each side, with their night counts: figures that mean what they say.
     """
 
     answered = [night for night in nights if night.answer in FOLLOW_ANSWERS]
@@ -226,13 +231,9 @@ def review_summary(nights: Sequence[AdviceNight]) -> dict[str, Any]:
             "advice works or does not."
         ),
         "comparable": comparable,
-        "difference": {
-            "sleepScore": _difference(
-                [n.sleep_score_change for n in followed], [n.sleep_score_change for n in skipped]
-            ),
-            "hrvMs": _difference(
-                [n.hrv_change_ms for n in followed], [n.hrv_change_ms for n in skipped]
-            ),
+        "nextMornings": {
+            "didIt": _next_mornings(followed),
+            "didNot": _next_mornings(skipped),
         }
         if comparable
         else None,

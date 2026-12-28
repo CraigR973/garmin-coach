@@ -925,6 +925,20 @@ counts as given, because the app writes some lines from parts of it the model is
 sent. The chat has no such check. What it replaced is kept in
 `raw_response.wrongNames`. Pure: no model call and no alert.
 
+**The weekly review is given the week itself, and read back (Batch 413, Decision
+#542, reviews v18).** `services/review_week.py` builds the weekly packet's
+`weekByMorning` (each morning's readings, its call in his words and what was off;
+each measure's average against its own usual range, its low, high and latest, and a
+run one way up to the last morning), his dumbbell sessions apart from his circuits,
+and his key sessions by the plan's own type with what happened to each.
+`services/review_check.py` then reads the written review back against that packet:
+runs, ranges, morning figures, dumbbell days and rates, key sessions, causes, the
+early warning, the plan's week, the evening advice, a symptom that still holds, the
+voice and the words. `ReviewService.run` gives what it finds to one repair call
+(`repair_review`), then stores the check in `raw_response.reviewCheck`; anything left,
+or a check that breaks, is a `KIND_BRIEF_CHECK` alert. The review is never held back.
+Weekly only: a monthly review keeps the words repair it had.
+
 **Batch 380 — claims checked before they are made (chat v32, Decisions #486–#487;
 live 8 Nov, PR #441, `f45e3dd`; acceptance on Mark's natural answers pending).**
 `CHECKED_CLAIM_RULE` has the coach

@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 from datetime import date, timedelta
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -235,7 +235,37 @@ def _periodisation_packet(
         ],
         acknowledgements=acknowledgements,
     )
-    return audit.to_packet(focus_week_number=focus.sequence_index)
+    return {
+        **audit.to_packet(focus_week_number=focus.sequence_index),
+        "focusWeek": _focus_week(sequence_blocks, focus),
+    }
+
+
+def _focus_week(sequence_blocks: Sequence[PlanBlock], focus: PlanBlock) -> dict[str, object]:
+    """Where the coming week stands: its number in the plan and its place in its own run.
+
+    Batch 413: only the plan's week number was given, so the review called it a week of the
+    build block, which is a few weeks long at most.
+    """
+
+    kinds = {
+        block.sequence_index: str(block.block_type or "unknown").lower()
+        for block in sequence_blocks
+    }
+    number = cast(int, focus.sequence_index)
+    kind = kinds[number]
+    first = last = number
+    while kinds.get(first - 1) == kind:
+        first -= 1
+    while kinds.get(last + 1) == kind:
+        last += 1
+    return {
+        "planWeek": number,
+        "planWeeks": len(kinds),
+        "kind": kind,
+        "weekOfRun": number - first + 1,
+        "runWeeks": last - first + 1,
+    }
 
 
 def _block_summary(

@@ -428,8 +428,8 @@ def test_both_stored_reads_carry_the_rule_verbatim() -> None:
     assert GRADED_SYSTEM_PROMPT.count(KNOWN_DISRUPTION_RULE) == 1
     assert GRADED_SYSTEM_PROMPT.count(DISRUPTION_RECORD_NOTE) == 1
     assert GRADED_PROMPT_VERSION == "morning-analysis-v74-2026-12-25"
-    assert REVIEW_PROMPT_VERSION == "reviews-v17-2026-12-16"
-    assert REVIEW_PACKET_VERSION == 4
+    assert REVIEW_PROMPT_VERSION == "reviews-v18-2026-12-28"
+    assert REVIEW_PACKET_VERSION == 5
 
 
 def test_the_rule_names_the_fields_the_record_writes() -> None:
@@ -673,7 +673,7 @@ async def test_the_weekly_review_packet_carries_the_record(db_conn: AsyncConnect
         "2026-10-13",
         STAGE_SETTLING,
     )
-    assert preview.packet["packetVersion"] == 4
+    assert preview.packet["packetVersion"] == 5
     assert (
         "give_recorded_disruption_first_as_likely_cause"
         in (preview.packet["prompt"]["outputRules"])

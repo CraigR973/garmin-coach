@@ -53,7 +53,8 @@ from src.services.morning_verdict import (
     graded_plan_adjustments,
     graded_verdict_packet,
 )
-from src.services.reviews import cautious_day_rollup, key_session_rollup
+from src.services.review_week import key_session_rollup
+from src.services.reviews import cautious_day_rollup
 from src.services.verdict_grading import (
     ENGINE_GRADED,
     ENGINE_LADDER,
@@ -482,9 +483,9 @@ def test_the_review_counts_key_sessions_and_cautious_days_by_cause() -> None:
     easy.intensity_target = "64-70% FTP"
     easy.planned_duration_min = 60
 
-    sessions = key_session_rollup([vo2, missed, easy])
+    sessions = key_session_rollup([vo2, missed, easy], as_of=vo2.workout_date + timedelta(days=1))
     assert (sessions.planned, sessions.completed) == (2, 1)
-    assert sessions.by_kind == {"vo2": {"planned": 2, "completed": 1}}
+    assert sessions.by_kind == {"VO2": {"planned": 2, "completed": 1}}
 
     def row(verdict: str, **fields: Any) -> Mock:
         values = {"held": None, "engine": None, "floor": None, "domains": None, **fields}
@@ -508,7 +509,14 @@ def test_the_review_counts_key_sessions_and_cautious_days_by_cause() -> None:
     cautious = cautious_day_rollup(mornings)
     assert cautious.cautious_days == 3
     assert cautious.held_days == 1
-    assert cautious.by_cause == {"autonomic": 1, "sleep": 1, "floor": 1, "ladder": 1}
+    # Batch 413: in words he knows. A heart domain or floor that names no signal is both of
+    # his heart readings, and a morning from before the graded call says it holds no cause.
+    assert cautious.by_cause == {
+        "HRV": 2,
+        "resting heart rate": 2,
+        "sleep": 1,
+        "not recorded": 1,
+    }
 
 
 # -- 296.2: the brief's prompt -----------------------------------------------------------

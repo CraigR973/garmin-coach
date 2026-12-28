@@ -123,7 +123,7 @@ def unfenced(reply: str) -> str:
     return match.group("body").strip()
 
 
-def _take_reply(reply: str, record: dict[str, Any]) -> str:
+def take_reply(reply: str, record: dict[str, Any]) -> str:
     """The repair's reply as the markdown to check and keep. ``record`` notes a code block
     taken off it (``unfenced``), so how often the model wraps one can be counted."""
 
@@ -154,7 +154,7 @@ async def repair_statistics_words(markdown: str, *, call: RepairCall) -> tuple[s
     record: dict[str, Any] = {"attempted": True, "words": list(leaks)}
     user_prompt = f"Words to remove: {', '.join(_leaked_words(markdown))}.\n\n{markdown}"
     try:
-        repaired = _take_reply(await call(REPAIR_SYSTEM_PROMPT, user_prompt), record)
+        repaired = take_reply(await call(REPAIR_SYSTEM_PROMPT, user_prompt), record)
     except Exception as exc:  # noqa: BLE001 - the original read always stands
         return markdown, {**record, "outcome": OUTCOME_ERROR, "error": type(exc).__name__}
     left = statistics_wording_leaks(repaired)
@@ -194,7 +194,7 @@ async def repair_internal_words(
     record: dict[str, Any] = {"attempted": True, "internalWords": found.to_packet()}
     user_prompt = f"Words to remove: {', '.join(found.words)}.\n\n{markdown}"
     try:
-        repaired = _take_reply(await call(INTERNAL_WORDS_REPAIR_SYSTEM_PROMPT, user_prompt), record)
+        repaired = take_reply(await call(INTERNAL_WORDS_REPAIR_SYSTEM_PROMPT, user_prompt), record)
     except Exception as exc:  # noqa: BLE001 - the original read always stands
         return markdown, {**record, "outcome": OUTCOME_ERROR, "error": type(exc).__name__}
     left = internal_words(repaired, packet, prompt_text=prompt_text)
@@ -379,7 +379,7 @@ async def repair_brief(
     if words:
         asks.append(f"Remove the words: {', '.join(words)}.")
     try:
-        repaired = _take_reply(
+        repaired = take_reply(
             await call(BRIEF_REPAIR_SYSTEM_PROMPT, "\n".join(asks) + "\n\n" + markdown), record
         )
     except Exception as exc:  # noqa: BLE001 - the original brief always stands
