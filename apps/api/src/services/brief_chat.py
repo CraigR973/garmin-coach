@@ -1539,10 +1539,10 @@ class BriefChatService:
             )
 
         # Batch 264 retires the keyword gate on Mark's own words. It was a proxy
-        # for "he asked for a change" and it was wrong in both directions: on
-        # 2026-09-08 it fired on *"had to slightly adjust last week"*, a
-        # retrospective clause, and it would have blocked a plain "can we do
-        # 35/25 instead?" because "instead" is not one of its ten words. What
+        # for "he asked for a change" and it was wrong in both directions: it
+        # fired on a clause about the week before, and it would have blocked a
+        # plain "can we do 35/25 instead?" because "instead" is not one of its
+        # ten words. What
         # replaces it is a stronger deterministic gate than any wording test —
         # the offer must resolve to a validated block that differs from what
         # today's live plan row actually prescribes.

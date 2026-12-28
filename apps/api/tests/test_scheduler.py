@@ -49,7 +49,6 @@ from src.scheduler import (
     run_weekly_review_delivery,
     run_workout_autopush,
 )
-from src.seeds import MARK_GARMIN_USER_PROFILE_PK
 from src.services.anthropic_text import AnthropicApiError
 from src.services.backup import BackupInfo
 from src.services.dreo_fan import DreoFanError, DreoFanState
@@ -73,6 +72,7 @@ from src.services.wake_detection import (
     WAKE_CHECK_ANALYSIS_TYPE,
     WakeDecision,
 )
+from tests.garmin_fixture_ids import GARMIN_TEST_PROFILE_PK
 
 LONDON = ZoneInfo("Europe/London")
 _SLEEP_END = datetime(2026, 6, 24, 7, 0)  # UTC-naive, == 08:00 BST
@@ -83,7 +83,7 @@ def _profile(timezone: str = "Europe/London") -> MagicMock:
     profile.id = uuid.uuid4()
     # Batch 283: bound to the account the Garmin fixtures belong to, or every
     # Garmin job would (correctly) skip it as naming no account.
-    profile.garmin_user_profile_pk = MARK_GARMIN_USER_PROFILE_PK
+    profile.garmin_user_profile_pk = GARMIN_TEST_PROFILE_PK
     profile.timezone = timezone
     profile.latitude = None
     profile.longitude = None
@@ -1771,7 +1771,7 @@ async def test_wake_check_refuses_sleep_that_belongs_to_another_account() -> Non
     """Batch 283: Mark's night must not decide another profile's morning."""
     other = _profile()
     other.garmin_user_profile_pk = 1234567
-    marks_sleep = {"dailySleepDTO": {"userProfilePK": MARK_GARMIN_USER_PROFILE_PK}}
+    marks_sleep = {"dailySleepDTO": {"userProfilePK": GARMIN_TEST_PROFILE_PK}}
     with _wake_patches(profiles=[other], now=_local(8, 25), client=_FakeGarmin(marks_sleep)) as m:
         result = await run_wake_check()
 
@@ -1835,7 +1835,7 @@ async def _seed_profile(db_conn: AsyncConnection, user_id: uuid.UUID) -> None:
             Profile(
                 id=user_id,
                 display_name="Wake Test",
-                garmin_user_profile_pk=MARK_GARMIN_USER_PROFILE_PK,
+                garmin_user_profile_pk=GARMIN_TEST_PROFILE_PK,
                 role=UserRole.admin,
                 timezone="Europe/London",
                 is_active=True,

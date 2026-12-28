@@ -15,7 +15,7 @@ behind it, history and the turn cap belong to the thread rather than to a read,
 and the propose affordance follows today's real plan state from any entry point.
 
 Batch 264 makes the offer carry the change. The keyword check on Mark's own
-words is gone — it fired on *"had to slightly adjust last week"* and would have
+words is gone — it fired on a clause about the week before and would have
 missed *"can we do 35/25 instead?"* — and what replaces it is stricter: the
 answer must resolve to a block that validates against today's live plan row and
 differs from it.
@@ -536,9 +536,8 @@ async def test_the_september_eighth_exchange_now_carries_the_agreed_session(
 ) -> None:
     """The replay this batch exists for.
 
-    At 09:03:16 Mark wrote *"Yes propose 35/25"* and the coach answered *"I'll
-    get that queued up for you to confirm - 2x10 min blocks of 35s work / 25s
-    recovery at 125%"*. Both taps beneath it wrote the unchanged 40s/20s
+    Mark agreed to shorter efforts and the coach said it had queued them for him to
+    confirm. Both taps beneath it wrote the unchanged 40s/20s
     session, because ``WorkoutDeliveryService.propose`` builds the IR from the
     stored plan row and takes no adjustment. The turn now carries the block
     itself, and the numbers are the ones he agreed to.
@@ -602,10 +601,10 @@ async def test_an_answer_that_makes_no_offer_carries_no_change(
 async def test_a_retrospective_mention_of_adjusting_no_longer_offers_anything(
     db_conn: AsyncConnection,
 ) -> None:
-    """The keyword gate's false positive, in Mark's own words.
+    """The keyword gate's false positive.
 
-    His 08:58 question on 2026-09-08 contained *"had to slightly adjust last
-    week"* — a clause about the past — and the old check attached the affordance
+    A question of his mentioned adjusting the week before — a clause about the
+    past — and the old check attached the affordance
     to a turn that was still discussing the idea. Only the change decides now.
     """
     session_factory = async_sessionmaker(bind=db_conn, expire_on_commit=False)
@@ -618,8 +617,8 @@ async def test_a_retrospective_mention_of_adjusting_no_longer_offers_anything(
             user,
             analysis.id,
             question=(
-                "My instinct is the 40/20 jump is too sharp, especially as I had to "
-                "slightly adjust last week. What do you think?"
+                "Is the step up to 40/20 too big for me, given I eased the last one "
+                "a touch? Tell me your view."
             ),
             client=FakeBriefChatClient("Your instinct is well-grounded. Here's the reasoning."),
         )

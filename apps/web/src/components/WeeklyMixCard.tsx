@@ -8,8 +8,8 @@ import { cn } from '@/lib/utils';
  *  re-patches to (e.g. "→ Sat"); `showShortfall` additionally renders the coach's
  *  full note (used on the Plan page, where the verdict text isn't shown).
  *
- *  Batch 217 adds the disclosure. On 2026-08-15 Mark asked where "VO2 has 1 of a
- *  2-session target done" came from, and the chip alone could not tell him: the
+ *  Batch 217 adds the disclosure. Mark asked where a target of two VO2 sessions
+ *  came from, and the chip alone could not tell him: the
  *  target is a count of the sessions his own plan carries that week, not a
  *  standing quota. Each bucket now carries that sentence, folded away so the chip
  *  row stays scannable and the answer is one tap rather than a conversation. */

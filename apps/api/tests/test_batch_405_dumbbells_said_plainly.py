@@ -726,8 +726,8 @@ async def test_on_postgres_a_real_morning_carries_it_and_the_engine_leaves_the_s
             display_name=f"Morning {uuid.uuid4().hex[:6]}",
             role=UserRole.admin,
             timezone="Europe/London",
-            latitude=55.6045,
-            longitude=-4.5249,
+            latitude=55.61,
+            longitude=-4.5,
             is_active=True,
         )
         session.add(player)

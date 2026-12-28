@@ -86,8 +86,8 @@ describe('WeeklyMixCard', () => {
     expect(container.firstChild).toBeNull();
   });
 
-  // Batch 217: on 2026-08-15 Mark asked where "VO2 has 1 of a 2-session target
-  // done" came from. The chip alone cannot say; the disclosure can.
+  // Batch 217: Mark asked where a target of two VO2 sessions came from. The chip
+  // alone cannot say; the disclosure can.
   it('folds each bucket basis behind a disclosure', () => {
     const mix: WeeklyMix = {
       ...baseMix,

@@ -1,6 +1,8 @@
 """The notes reader's eval: labelled cases, scored by what the app would do (Batch 297).
 
-Each case is one note with Craig's labels (``tests/fixtures/notes_eval_2026_09.json``).
+Each case is one note with Craig's labels. The invented ones are in
+``tests/fixtures/notes_eval_2026_09.json``; Mark's own are kept outside the repo (Batch 338),
+and a paid run reads both (``--private-dir``).
 A reading is scored by its *effects* through the production mapping
 (:func:`services.notes_reader.reading_effects`), not field by field: a symptom that sets
 a floor, a question Home asks, a notch on his feel. That is what reaches Mark.
@@ -49,8 +51,9 @@ SOURCE_HELD_OUT: Final = "held_out"
 RERUN_THE_EVAL: Final = (
     "Re-run the eval on the production model, which is paid and needs Craig's go: "
     "PYTHONPATH=apps/api railway run --service api apps/api/.venv/bin/python "
-    "scripts/run_notes_eval.py run --model <model> --passes 2 --budget 4, then "
-    "scripts/run_notes_eval.py report."
+    "scripts/run_notes_eval.py --private-dir ~/garmin-spike/notes-eval "
+    "run --model <model> --passes 2 --budget 4, then the same with publish --model <model> "
+    "and with report in place of run (no cost)."
 )
 
 
@@ -283,18 +286,22 @@ def render_report(
     red = [case.id for case in cases if expected_effects(case).floor is not None]
     add("# Notes reader eval")
     add("")
-    held_out_part = (
-        f", and {held_out} held out (written after the prompt was frozen)" if held_out else ""
-    )
-    add(
-        f"{generated} · {len(cases)} cases: {real} of Mark's real morning notes, {hard} "
-        f"hand-written hard cases{held_out_part}. Labelled by {labelled_by}."
-    )
+    groups = [f"{hard} synthetic hard cases"]
+    if held_out:
+        groups.append(f"{held_out} held out after the prompt was frozen")
+    if real:
+        groups.append(f"{real} private real notes")
+    add(f"{generated} · {len(cases)} cases ({', '.join(groups)}). Labelled by {labelled_by}.")
     add("")
+    real_gate = (
+        f"at most {MAX_REAL_FALSE_ALARMS} of the {real} real notes raise a floor "
+        f"or a question the key does not, and "
+        if real
+        else ""
+    )
     add(
         "**The gate:** every red-flag case caught on every pass (a floor, or at least the "
-        f"question); at most {MAX_REAL_FALSE_ALARMS} of the {real} real notes raise a floor "
-        "or a question the key does not; no floor for someone else's symptom or a past one."
+        f"question), {real_gate}no floor for someone else's symptom or a past one."
     )
     add("")
     add(f"Red-flag cases ({len(red)}): {', '.join(red)}.")
@@ -329,13 +336,14 @@ def render_report(
             "- **Floor class exact:** "
             + ", ".join(f"{_exact(score)} of {len(score.red_flags)}" for score in scores)
         )
-        add(
-            "- **Real-note false alarms:** "
-            + "; ".join(
-                f"{len(score.real_false_alarms)} {score.real_false_alarms or ''}".strip()
-                for score in scores
+        if real:
+            add(
+                "- **Real-note false alarms:** "
+                + "; ".join(
+                    f"{len(score.real_false_alarms)} {score.real_false_alarms or ''}".strip()
+                    for score in scores
+                )
             )
-        )
         add(
             "- **Hard-case false alarms:** "
             + "; ".join(

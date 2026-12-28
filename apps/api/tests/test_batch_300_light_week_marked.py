@@ -517,8 +517,8 @@ async def test_one_very_poor_night_eases_the_hard_session_in_the_real_packet(
             display_name="Light Week Marked",
             role=UserRole.admin,
             timezone="Europe/London",
-            latitude=55.6045,
-            longitude=-4.5249,
+            latitude=55.61,
+            longitude=-4.5,
             is_active=True,
         )
         session.add(player)

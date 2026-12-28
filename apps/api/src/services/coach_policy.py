@@ -547,10 +547,9 @@ ANTI_SYCOPHANCY_RULE = (
     "honesty, not licence to defer to him on coaching judgement."
 )
 
-# Batch 289 (Craig, 25 Sep): Mark asked whether the coach was "just telling me what I
-# want to hear". On 24 Sep it had first contradicted him without the record in front
-# of it, then conceded everything once he insisted. The record decides, in both
-# directions.
+# Batch 289 (Craig, 25 Sep): Mark asked whether the coach only agreed to please him. It
+# had first contradicted him without the record in front of it, then conceded everything
+# once he insisted. The record decides, in both directions.
 RECORD_CONTRADICTION_RULE = (
     "When Mark tells you something about his own record - what was planned, what a "
     "morning read changed and whether he approved it, what he rode or logged, or a "

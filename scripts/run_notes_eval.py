@@ -10,13 +10,18 @@ the production model only: 125 cases, two passes, $2.23.
 From the repo root, with production's key:
 
     PYTHONPATH=apps/api railway run --service api apps/api/.venv/bin/python \
-        scripts/run_notes_eval.py run --model claude-sonnet-5 --passes 3 --budget 3.5
+        scripts/run_notes_eval.py --private-dir ~/garmin-spike/notes-eval \
+        run --model claude-sonnet-5 --passes 2 --budget 4
 
-    PYTHONPATH=apps/api apps/api/.venv/bin/python scripts/run_notes_eval.py report
+then, at no cost, the same command with ``publish --model claude-sonnet-5`` and with
+``report`` in place of ``run``.
 
-``run`` writes ``apps/api/tests/fixtures/notes_eval_recorded/<model>.json``; CI scores the
-production model's recording against the gate (``tools.notes_eval``). ``report``
-renders every recording into ``docs/reviews/notes-reader-eval-<date>.md``.
+Batch 338: Mark's own notes live in that private folder, never here. It holds every case
+(``cases.json``), and all a private run writes stays in it. The folder must be outside any
+Git checkout and open to its owner only. ``publish`` copies the readings of the invented
+cases, and only those, into ``apps/api/tests/fixtures/notes_eval_recorded/<model>.json``,
+which CI scores against the gate (``tools.notes_eval``): one paid run serves both.
+Without ``--private-dir``, ``run`` and ``report`` use the invented cases alone.
 """
 
 from __future__ import annotations
@@ -24,11 +29,14 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from src.tools.notes_eval import (
+    SOURCE_REAL,
+    EvalCase,
     gate_failures,
     load_cases,
     recorded_passes,
@@ -46,38 +54,31 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "apps/api/tests/fixtures/notes_eval_2026_09.json"
 RECORD_DIR = ROOT / "apps/api/tests/fixtures/notes_eval_recorded"
 
-#: What happened before the recorded runs, kept in the report so it is not overstated.
-HISTORY: tuple[str, ...] = (
-    "**Batch 297, 30 Sep 2026: the v1 prompt.** A 2-cent smoke (2 notes per model) "
-    "confirmed both models answer the strict schema.",
-    "The first Sonnet 5 run (3 passes, $2.53) missed H04 and H43 on 2 and 3 passes: it read "
-    '"since yesterday" as past, because the prompt defined earlier as "before last night". '
-    "The prompt now says a symptom still going on is now, however long ago it started. Its "
-    'examples name "since yesterday", the phrase in both misses, so those two cases are no '
-    "longer unseen. Nothing else changed.",
-    "The recorded runs below are after that fix. Total spend on the eval: $4.89 of Craig's $5.",
-    "Both models caught every red flag. Haiku 4.5 set no floor for H07 (chest tightness on "
-    "the stairs) on either pass, only the question, where Sonnet 5 set the chest floor; "
-    "and its real-note false alarms sat at the limit on both passes.",
-    "**Batch 303, 2 Oct 2026: the v2 prompt.** Breathlessness that is unusual for him joins "
-    "the chest flag, with two rules for what is not one (his breathing exercises, and "
-    "breathing hard in a hard effort). 25 cases were added and confirmed by Craig before "
-    "the run: 15 on breathlessness (B01-B15) and 10 held out (X01-X10), written after the "
-    "prompt was frozen.",
-    "A 2-cent smoke (B02 and B08) confirmed the v2 prompt answers the schema. The recorded "
-    "run is the first and only v2 run: Sonnet 5, 2 passes, $2.23. The prompt was not changed "
-    "after it. Total spend on this re-run: $2.25 of Craig's $5.",
-    "Every red flag was caught on both passes, the 10 new ones included. B03 (woke gasping "
-    "in the night) set the chest floor on one pass and only asked on the other; since Batch "
-    "303 that question also eases a hard session until he answers. The two real notes that "
-    "mention his breathing exercises (R33, R42) stayed quiet on both passes, and the "
-    "real-note false alarms are the same two notes as under v1 (R29, R35).",
-    "One held-out note raised a question it should not have, on one pass of two: X07, a "
-    "stitch in his side on a walk, read as a possible chest symptom. The prompt was not "
-    "changed to fit it. One tap of None on Home clears it.",
-    "Haiku 4.5 was not re-run: it is not the production model. Its v1 recording is kept and "
-    "named below, not scored.",
-)
+
+def _private_eval_paths(directory: Path) -> tuple[Path, Path, Path]:
+    base = directory.resolve(strict=True)
+    if not base.is_dir() or base.stat().st_mode & 0o077:
+        raise ValueError(
+            "The private eval directory must be accessible only to its owner."
+        )
+    if any((parent / ".git").exists() for parent in (base, *base.parents)):
+        raise ValueError("The private eval directory must be outside any Git checkout.")
+    cases, recordings, reports = (
+        base / "cases.json",
+        base / "recordings",
+        base / "reports",
+    )
+    if any(path.is_symlink() for path in (cases, recordings, reports)):
+        raise ValueError("Private eval inputs and outputs must not be symbolic links.")
+    return cases, recordings, reports
+
+
+def _eval_cases(fixture: Path) -> list[EvalCase]:
+    cases = load_cases(fixture)
+    if fixture == FIXTURE and any(case.source == SOURCE_REAL for case in cases):
+        raise ValueError("Real cases require a private eval directory.")
+    return cases
+
 
 #: US dollars per million tokens, in and out (docs/claude-api-review.md, 31 Aug 2026).
 PRICES: dict[str, tuple[float, float]] = {
@@ -87,9 +88,15 @@ PRICES: dict[str, tuple[float, float]] = {
 
 
 async def run(
-    model: str, passes: int, budget: float, concurrency: int, reasoning: str
+    model: str,
+    passes: int,
+    budget: float,
+    concurrency: int,
+    reasoning: str,
+    fixture: Path,
+    record_dir: Path,
 ) -> None:
-    cases = load_cases(FIXTURE)
+    cases = _eval_cases(fixture)
     price_in, price_out = PRICES[model]
     results: dict[str, list[Any]] = {case.id: [] for case in cases}
     ledger = {"inputTokens": 0, "outputTokens": 0, "costUsd": 0.0}
@@ -137,22 +144,24 @@ async def run(
         "usage": {**ledger, "costUsd": round(float(ledger["costUsd"]), 4)},
         "cases": results,
     }
-    RECORD_DIR.mkdir(parents=True, exist_ok=True)
-    out = RECORD_DIR / f"{model}.json"
+    record_dir.mkdir(parents=True, exist_ok=True)
+    out = record_dir / f"{model}.json"
+    if out.is_symlink():
+        raise ValueError("The recording file must not be a symbolic link.")
     out.write_text(json.dumps(recording, indent=1, ensure_ascii=False) + "\n")
     scores = [score_pass(cases, readings) for readings in recorded_passes(recording)]
     failures = gate_failures(scores)
-    print(f"wrote {out.relative_to(ROOT)}; gate {'met' if not failures else 'NOT MET'}")
+    print(f"wrote {out.name}; gate {'met' if not failures else 'NOT MET'}")
     for failure in failures:
         print(f"  {failure}")
 
 
-def report() -> None:
-    cases = load_cases(FIXTURE)
-    labelled_by = str(json.loads(FIXTURE.read_text(encoding="utf-8"))["labelledBy"])
+def report(fixture: Path, record_dir: Path, report_dir: Path) -> None:
+    cases = _eval_cases(fixture)
+    labelled_by = str(json.loads(fixture.read_text(encoding="utf-8"))["labelledBy"])
     runs = []
     not_rerun = []
-    for path in sorted(RECORD_DIR.glob("*.json")):
+    for path in sorted(record_dir.glob("*.json")):
         recording = json.loads(path.read_text(encoding="utf-8"))
         # Batch 303: a recording answers the prompt it was made under. One made under
         # an earlier prompt is named in the report, not scored against today's cases.
@@ -173,17 +182,53 @@ def report() -> None:
         cases,
         runs,
         generated=now.strftime("Generated %-d %b %Y %H:%M UTC"),
-        history=HISTORY,
         labelled_by=labelled_by,
         not_rerun=not_rerun,
     )
-    out = ROOT / f"docs/reviews/notes-reader-eval-{now:%Y-%m-%d}.md"
+    report_dir.mkdir(parents=True, exist_ok=True)
+    out = report_dir / f"notes-reader-eval-{now:%Y-%m-%d}.md"
+    if out.is_symlink():
+        raise ValueError("The report file must not be a symbolic link.")
     out.write_text(text + "\n")
-    print(f"wrote {out.relative_to(ROOT)}")
+    print(f"wrote {out.name}")
+
+
+def publish(
+    model: str,
+    private_fixture: Path,
+    private_recordings: Path,
+    *,
+    fixture: Path = FIXTURE,
+    record_dir: Path = RECORD_DIR,
+) -> None:
+    """The invented cases' half of a private run, with no second paid run (Batch 338)."""
+    public = {case.id: case for case in _eval_cases(fixture)}
+    if any(case.source == SOURCE_REAL for case in public.values()):
+        raise ValueError("A real case never leaves the private directory.")
+    private = {case.id: case for case in load_cases(private_fixture)}
+    if any(private.get(case_id) != case for case_id, case in public.items()):
+        raise ValueError("The private directory's invented cases differ from these.")
+    recording = json.loads(
+        (private_recordings / f"{model}.json").read_text(encoding="utf-8")
+    )
+    missing = sorted(set(public) - set(recording["cases"]))
+    if missing:
+        raise ValueError(f"The private run has no reading for {', '.join(missing)}.")
+    recording["cases"] = {
+        case_id: readings
+        for case_id, readings in recording["cases"].items()
+        if case_id in public
+    }
+    out = record_dir / f"{model}.json"
+    out.write_text(
+        json.dumps(recording, indent=1, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    print(f"wrote {out.name}: {len(recording['cases'])} invented cases")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--private-dir", type=Path)
     sub = parser.add_subparsers(dest="command", required=True)
     run_parser = sub.add_parser("run")
     run_parser.add_argument("--model", required=True, choices=sorted(PRICES))
@@ -194,10 +239,34 @@ if __name__ == "__main__":
         "--reasoning", choices=("configured", "none"), default="configured"
     )
     sub.add_parser("report")
+    publish_parser = sub.add_parser("publish")
+    publish_parser.add_argument("--model", required=True, choices=sorted(PRICES))
     args = parser.parse_args()
-    if args.command == "run":
+    if args.command == "publish" and args.private_dir is None:
+        parser.error("publish copies from a private run: pass --private-dir.")
+    fixture, record_dir, report_dir = FIXTURE, RECORD_DIR, ROOT / "docs/reviews"
+    if args.private_dir is not None:
+        try:
+            fixture, record_dir, report_dir = _private_eval_paths(
+                args.private_dir.expanduser()
+            )
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+        if args.command != "publish":
+            os.umask(0o077)
+    if args.command == "publish":
+        publish(args.model, fixture, record_dir)
+    elif args.command == "run":
         asyncio.run(
-            run(args.model, args.passes, args.budget, args.concurrency, args.reasoning)
+            run(
+                args.model,
+                args.passes,
+                args.budget,
+                args.concurrency,
+                args.reasoning,
+                fixture,
+                record_dir,
+            )
         )
     else:
-        report()
+        report(fixture, record_dir, report_dir)

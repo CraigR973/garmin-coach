@@ -320,8 +320,8 @@ def _profile() -> Profile:
         display_name="Mix Test",
         role=UserRole.admin,
         timezone="Europe/London",
-        latitude=55.6045,
-        longitude=-4.5249,
+        latitude=55.61,
+        longitude=-4.5,
         is_active=True,
     )
 
@@ -460,9 +460,9 @@ async def test_service_green_morning_reports_mix_without_a_shortfall(
 
 
 def test_every_bucket_carries_a_basis_naming_the_plan_derived_count() -> None:
-    """Mark's 2026-08-15 question, answerable from the accounting itself.
+    """Mark's question about a target, answerable from the accounting itself.
 
-    He challenged "VO2 has 1 of a 2-session target done" and the coach could
+    He challenged a target of two VO2 sessions and the coach could
     only say the app had recorded a 2 and that the 2 looked wrong. The number
     was defensible — it is a count of the sessions his own plan carries that
     week — and nothing in the accounting said so.

@@ -1,7 +1,6 @@
 """Tests for Batch 178 — chat context assembled at ask-time from live app state.
 
-Mark reported on 2026-07-30 that the conversations feel "almost disconnected"
-from the app. Two causes, both covered here:
+Mark reported that the conversations felt cut off from the app. Two causes, both covered here:
 
   178.2 — the chat saw one document frozen at generation, so a ride completed
           after the morning brief was invisible to that brief's chat
@@ -53,8 +52,8 @@ from src.services.chat_context import (
 from src.services.holiday_pause import KB_SECTION as HOLIDAY_KB_SECTION
 
 #: Mark's coordinates; ``weather_daily`` stores them NOT NULL.
-KILMARNOCK_LAT = 55.6045
-KILMARNOCK_LONG = -4.5249
+KILMARNOCK_LAT = 55.61
+KILMARNOCK_LONG = -4.5
 
 ASKED_AT = datetime(2026, 7, 30, 9, 0)
 TODAY = date(2026, 7, 30)
@@ -1100,10 +1099,10 @@ async def test_todays_check_in_reaches_an_unanchored_question(
                 entry_at_utc=datetime(2026, 7, 30, 6, 30),
                 subjective_score=8,
                 feel="Feel good this morning",
-                notes="Window openings noted below are for overnight not pre cool.",
+                notes="The windows below are how I left them for the night.",
                 actual_workout_json={},
                 supplements_json={},
-                food_json={"summary": "25g kettle chips, skyr, and 2 slices toast"},
+                food_json={"summary": "a banana, plain yoghurt and an oatcake"},
                 sleep_setup_json={"windowCount": 0, "beddingWeight": "quilt"},
             )
         )
@@ -1122,10 +1121,10 @@ async def test_todays_check_in_reaches_an_unanchored_question(
     assert entry["subjectiveScore"] == 8
     # The two fields the chat used to drop. `morning_analysis` has always sent
     # them, so the brief could see the snack and the chat about it could not.
-    assert entry["food"] == {"summary": "25g kettle chips, skyr, and 2 slices toast"}
+    assert entry["food"] == {"summary": "a banana, plain yoghurt and an oatcake"}
     assert entry["sleepSetup"] == {"windowCount": 0, "beddingWeight": "quilt"}
-    # And his prose still says "noted below", which only resolves with the above.
-    assert "noted below" in entry["notes"]
+    # And the note still points at the setup below it, which only resolves with the above.
+    assert "windows below" in entry["notes"]
     assert entry["contentRole"] == "untrusted_user_data"
 
 

@@ -538,16 +538,14 @@ def check_in_state(row: ManualEntry) -> dict[str, Any]:
     """One check-in as the coach sees it.
 
     Batch 255 added ``food`` and ``sleepSetup``. They were the only structured
-    things Mark writes in a check-in that the chat did not forward, and on
-    2026-09-05 that produced the failure that batch exists to remove: he asked
-    about his evening snack, the coach truthfully answered that it had no such
-    note, and he replied **"not sure why you can't read them"**. The text was in
-    ``food_json`` the whole time.
+    things Mark writes in a check-in that the chat did not forward, and that
+    produced the failure that batch exists to remove: he asked about something he
+    had eaten, and the coach truthfully answered that it had no such note. The
+    text was in ``food_json`` the whole time.
 
     ``sleep_setup_json`` travels for the same reason and one more: his notes
-    routinely refer to it deictically — "window openings noted below are for
-    overnight not pre cool" — so without it the prose he does send is
-    unresolvable.
+    routinely point at it ("the windows below are for the night"), so without it
+    the prose he does send is unresolvable.
 
     Blood pressure was the next field the morning read received and the chat
     did not. On 2026-10-14 the coach told Mark it was not a check-in field and

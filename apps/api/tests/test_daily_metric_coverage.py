@@ -172,7 +172,7 @@ def test_the_values_array_arrives_as_a_boolean_and_still_picks_the_source() -> N
     """
     document = {
         "body_battery": {
-            "bodyBatteryValuesArray": [[1785452400000, 12]],
+            "bodyBatteryValuesArray": [[1785477600000, 24]],
             "startTimestampLocal": "2026-07-31T00:00:00.0",
             "endTimestampLocal": "2026-07-31T08:44:00.0",
         },
@@ -275,13 +275,7 @@ def _fixture(name: str) -> Any:
 
 
 def _stored_documents() -> list[tuple[date, Any]]:
-    """Documents built by the real write path from real Garmin responses.
-
-    Every stored production row has this one shape — all three sections objects,
-    the ten keys present with their usual types (measured 2026-09-23, 550 rows) —
-    in a partial morning window and a closed day. The rest are the shapes the
-    Python reader has always tolerated.
-    """
+    """Synthetic documents through the normal write path, with partial and closed windows."""
     day = date(2026, 7, 31)
     complete = parse_daily_metric_fields(
         day,
@@ -306,7 +300,7 @@ def _stored_documents() -> list[tuple[date, Any]]:
                     "drained": 1,
                     "startTimestampLocal": "2026-07-31T00:00:00.0",
                     "endTimestampLocal": "2026-07-31T08:44:00.0",
-                    "bodyBatteryValuesArray": [[1785452400000, 12]],
+                    "bodyBatteryValuesArray": [[1785477600000, 24]],
                 }
             ],
         ),

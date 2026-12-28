@@ -260,8 +260,8 @@ async def test_generate_and_store_morning_analysis_packet_and_output(
             display_name="Morning Analysis Test",
             role=UserRole.admin,
             timezone="Europe/London",
-            latitude=55.6045,
-            longitude=-4.5249,
+            latitude=55.61,
+            longitude=-4.5,
             is_active=True,
         )
         session.add(player)
@@ -348,8 +348,8 @@ async def test_generate_and_store_morning_analysis_packet_and_output(
                     user_id=user_id,
                     calendar_date=subject_date,
                     source="open_meteo",
-                    latitude=55.6045,
-                    longitude=-4.5249,
+                    latitude=55.61,
+                    longitude=-4.5,
                     overnight_low_c=4.2,
                     overnight_wind_max_mph=18.0,
                     overnight_wind_gust_mph=34.0,
@@ -677,8 +677,7 @@ async def test_morning_packet_real_0731_0801_reds_now_both_count(
                     entry_at_utc=datetime(2026, 7, 31, 7, 30),
                     subjective_score=4,
                     notes=(
-                        "Presumably due to a harder day's training yesterday and cumulative "
-                        "3 day training load."
+                        "Probably the long hill walk on Wednesday, with two rides on top of it."
                     ),
                 ),
                 saturday_entry := ManualEntry(
@@ -687,8 +686,8 @@ async def test_morning_packet_real_0731_0801_reds_now_both_count(
                     entry_date=subject_date,
                     entry_at_utc=datetime(2026, 8, 1, 8, 44),
                     subjective_score=3,
-                    feel="Have a bit of a hangover today",
-                    notes="Was out last night drinking, around 13 UK units.",
+                    feel="Rough head this morning",
+                    notes="A wedding last night, about 11 UK units.",
                 ),
             ]
         )
@@ -698,11 +697,11 @@ async def test_morning_packet_real_0731_0801_reds_now_both_count(
             [
                 _stored_reading(
                     friday_entry,
-                    training_load=("now", "harder day's training yesterday"),
+                    training_load=("now", "the long hill walk on Wednesday"),
                 ),
                 _stored_reading(
                     saturday_entry,
-                    alcohol=("last_night", "out last night drinking, around 13 UK units"),
+                    alcohol=("last_night", "A wedding last night, about 11 UK units"),
                 ),
             ]
         )
@@ -940,8 +939,8 @@ async def test_a_failed_brief_leaves_the_graded_morning_stored_and_a_retry_fills
             display_name="Morning Analysis Truncation Test",
             role=UserRole.admin,
             timezone="Europe/London",
-            latitude=55.6045,
-            longitude=-4.5249,
+            latitude=55.61,
+            longitude=-4.5,
             is_active=True,
         )
         session.add(player)
@@ -993,8 +992,8 @@ async def test_amber_morning_leads_with_week_swap_and_keeps_softening(
             display_name="Swap First Test",
             role=UserRole.admin,
             timezone="Europe/London",
-            latitude=55.6045,
-            longitude=-4.5249,
+            latitude=55.61,
+            longitude=-4.5,
             is_active=True,
         )
         session.add(player)
@@ -1115,8 +1114,8 @@ async def test_green_morning_has_no_swap_suggestion(db_conn: AsyncConnection) ->
             display_name="Green No Swap Test",
             role=UserRole.admin,
             timezone="Europe/London",
-            latitude=55.6045,
-            longitude=-4.5249,
+            latitude=55.61,
+            longitude=-4.5,
             is_active=True,
         )
         session.add(player)
@@ -1500,8 +1499,8 @@ async def test_cautious_morning_says_no_vo2_this_week_when_it_cannot_be_repatche
             display_name="No VO2 This Week Test",
             role=UserRole.admin,
             timezone="Europe/London",
-            latitude=55.6045,
-            longitude=-4.5249,
+            latitude=55.61,
+            longitude=-4.5,
             is_active=True,
         )
         session.add(player)
@@ -2213,7 +2212,7 @@ _RAW_PAYLOAD_WITH_LOAD = {
     "training_status": {
         "mostRecentTrainingStatus": {
             "latestTrainingStatusData": {
-                "3508557070": {
+                "900003001": {
                     "trainingStatus": 7,
                     "acuteTrainingLoadDTO": {
                         "dailyTrainingLoadAcute": 1074,
@@ -2224,7 +2223,7 @@ _RAW_PAYLOAD_WITH_LOAD = {
         },
         "mostRecentTrainingLoadBalance": {
             "metricsTrainingLoadBalanceDTOMap": {
-                "3508557070": {"trainingBalanceFeedbackPhrase": "BALANCED"}
+                "900003001": {"trainingBalanceFeedbackPhrase": "BALANCED"}
             }
         },
     },

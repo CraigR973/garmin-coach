@@ -284,8 +284,8 @@ async def test_on_postgres_the_morning_finds_yesterdays_jump_in_the_stored_trace
         display_name="Ride Jump",
         role=UserRole.admin,
         timezone="Europe/London",
-        latitude=55.6045,
-        longitude=-4.5249,
+        latitude=55.61,
+        longitude=-4.5,
         is_active=True,
     )
     session.add(player)
@@ -542,8 +542,8 @@ async def test_on_postgres_the_medicines_route_records_the_answer_and_stops_aski
             display_name="Medicines",
             role=UserRole.admin,
             timezone="Europe/London",
-            latitude=55.6045,
-            longitude=-4.5249,
+            latitude=55.61,
+            longitude=-4.5,
             is_active=True,
         )
         session.add(player)

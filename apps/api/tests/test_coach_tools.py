@@ -801,7 +801,7 @@ def test_each_exchange_pairs_his_question_with_the_answer_newest_first() -> None
     oct_15 = datetime(2026, 10, 15, 8, 11, 46)
     oct_24 = datetime(2026, 10, 24, 8, 55, 18)
     rows = [
-        (oct_15, "user", "can you give me the two dumbbell workouts again", "next_plan", None),
+        (oct_15, "user", "show me both dumbbell sessions one more time", "next_plan", None),
         (oct_15, "assistant", "Dumbbells A - legs and back ...", "next_plan", None),
         (oct_24, "assistant", "Your weekly review is ready.", "week", date(2026, 10, 24)),
     ]
@@ -815,7 +815,7 @@ def test_each_exchange_pairs_his_question_with_the_answer_newest_first() -> None
         "about": "2026-10-24",
         "you": "Your weekly review is ready.",
     }
-    assert exchanges[1]["mark"] == "can you give me the two dumbbell workouts again"
+    assert exchanges[1]["mark"] == "show me both dumbbell sessions one more time"
     assert exchanges[1]["you"] == "Dumbbells A - legs and back ..."
     assert "plan builder" in exchanges[1]["page"]
 
@@ -859,7 +859,7 @@ async def test_the_15_october_exchange_can_be_found_and_no_other_profiles(
                     id=uuid.uuid4(),
                     user_id=mark.id,
                     role="user",
-                    content="Can you give me the two dumbbell workouts again with weights",
+                    content="Show me both dumbbell sessions with the loads",
                     created_utc=asked,
                     origin_kind="next_plan",
                 ),
@@ -912,5 +912,5 @@ async def test_the_15_october_exchange_can_be_found_and_no_other_profiles(
     matched = json.loads(found.content)
     assert matched["rowCount"] == 1
     assert matched["rows"][0]["you"].startswith("Dumbbells A - legs and back")
-    assert matched["rows"][0]["mark"].startswith("Can you give me the two dumbbell")
+    assert matched["rows"][0]["mark"].startswith("Show me both dumbbell sessions")
     assert "other profile" not in found.content

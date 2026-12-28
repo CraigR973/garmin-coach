@@ -202,8 +202,8 @@ column on `refresh_tokens` and no in-app device list. That is **DS237-06**.
 
 **Repository.** `.env.example` contains placeholders only; no real key, token or
 password appears in it. The one real identifier committed is
-`INTERVALS_ATHLETE_ID=i618709` (also a `config.py` default) — an account
-identifier, not a credential.
+`INTERVALS_ATHLETE_ID` (also a `config.py` default, until Batch 338 took both out) — an
+account identifier, not a credential.
 
 **Railway `api` service** holds 15 non-platform variables. `SENTRY_DSN_BACKEND`
 is **not** among them, and neither is `ADMIN_ALERT_USER_ID`, `SCHEDULER_ENABLED`,

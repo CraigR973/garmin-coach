@@ -22,7 +22,7 @@ decision — if you change course, add a new entry that supersedes the old one.
 
 ### 2026-06-18 — Data sources (all validated against real data)
 11. **Hive unattended sync = stored-creds re-login**, not refresh token. *Why:* his Hive account has no 2FA (so full login is headless), and pyhiveapi's `refresh_token` is bugged + Cognito device-tracking rejects bare refresh.
-12. **Weather = Open-Meteo** (keyless). *Why:* free, no API key, has recent-history + forecast; KA1 2SD → lat 55.6045 / long -4.5249.
+12. **Weather = Open-Meteo** (keyless). *Why:* free, no API key, has recent-history + forecast; Kilmarnock → lat 55.61 / long -4.5.
 
 ### 2026-06-19 — Product shape
 13. **Knowledge-base layer is core.** *Why:* his hand-written "handover docs" exist because AIs forget context — the app's job is to hold that as living state.
@@ -3420,3 +3420,15 @@ Merge and deploy follow the close-out gate; no paid call, nothing regenerated (C
 - **Monthly reviews** get the new prompt but no read-back: they are run by hand, and hold no mornings to check against.
 - **Nothing is withdrawn or regenerated;** the first review at v18 is Sunday 3 Jan 2027. The morning brief, the daily call and their prompts are unchanged.
 - **Rejected:** prompt rules alone (the earlier versions had them, and the faults came back); a second model as the judge (paid every week, and it can be wrong in its own way); holding a review back when a claim is left (Mark is waiting for it).
+
+### 28 Dec 2026 — Nobody's data in the public repo's tests, samples and defaults
+
+543. **Craig's yes (27 Dec, ask 6 of that evening's report): Mark's data comes out of the repo's test files (Batch 338).** The repo stays public and its history is not rewritten; that choice (Decision #462, item 8) has not moved. Codex's unfinished work was the starting point. Before release, what the app holds about him was compared with every tracked file, offline, and only counts were kept.
+
+- **Part one (28 Dec):** the account, home and device numbers and the names in the Garmin and Hive samples; his notes in the notes reader's evaluation, the readings recorded from them and both reports; and sentences of his quoted in code comments and tests. Invented ones stand in their place. A place is the town, to two decimals, and no account number is a default any more: production sets its own, and a profile's own place comes first.
+- **Part two:** the readings in test data, above all the season the verdict replay runs on. Invented ones take their place, and each test must still fail when the rule it guards is broken.
+- **The evaluation keeps its full set in a private folder** (`~/garmin-spike/notes-eval`, open to its owner only). CI scores the 69 invented cases, which hold every red flag. A paid run reads the full set, and `run_notes_eval.py publish` copies the invented cases' half into the repo at no cost, so one run still serves both. The limit on false alarms over his real notes is now held by the paid run, no longer by CI.
+- **The seed asks for the Garmin and Hive ids** (`SEED_GARMIN_USER_PROFILE_PK`, `SEED_HIVE_HOME_ID`) when it creates a profile, and leaves them alone on one that exists.
+- **A guard** (`tests/test_batch_338_nobodys_data.py`) checks the samples, the defaults and every tracked file for the shape of real data. What it cannot check, a copied sentence or figure, is a rule in `AGENTS.md`.
+- **Not in this batch:** the documents and the starter profile in the code. Measured, and put to Craig.
+- **Rejected:** masking the real samples (one missed field is a leak); the real notes encrypted in the repo (CI would need the key); a test that looks for the real values (it would have to state them).

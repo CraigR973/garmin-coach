@@ -3,17 +3,15 @@
 The failure this covers is not that the reason was missing. Twice it was
 present and unusable:
 
-* **2026-08-20.** Mark asked *"What was the basis of the 23:15 sleep protocol
-  target as don't recall setting it?"* The packet held
-  ``knowledgeBase.sections[sleep_protocol].source = "batch_5_seed"`` and the
-  coach answered *"the app doesn't show me the reasoning ... but I'd be
-  speculating."* It was reading an internal build token that
-  :data:`NO_PLUMBING_RULE` correctly forbids it from repeating to him.
-* **2026-08-15.** He challenged *"VO2 has 1 of a 2-session target done"* and the
-  coach conceded the number looked wrong rather than explaining that a target is
-  a count of the sessions his own plan carries that week.
+* Mark asked where his bedtime target came from, since he had not set it. The packet
+  held ``knowledgeBase.sections[sleep_protocol].source = "batch_5_seed"`` and the
+  coach said it could not see the reasoning. It was reading an internal build token
+  that :data:`NO_PLUMBING_RULE` correctly forbids it from repeating to him.
+* He challenged a target of two VO2 sessions, and the coach conceded the number looked
+  wrong rather than explaining that a target is a count of the sessions his own plan
+  carries that week.
 
-And on **2026-08-14**, challenged on a tag it could not explain at all, it
+And, challenged on a tag it could not explain at all, it
 invented a mechanism — a Garmin skin-temperature outlier — asserted it twice and
 carried the invention into an unrelated answer the next day.
 

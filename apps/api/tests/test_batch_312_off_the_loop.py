@@ -31,7 +31,6 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 from src.models.coaching import Activity, Analysis, DailyMetric, Sleep, TemperatureReading
 from src.models.profile import Profile, UserRole
 from src.scheduler import run_garmin_activity_poll, run_hive_temperature_poll, run_wake_check
-from src.seeds import MARK_GARMIN_USER_PROFILE_PK
 from src.services.environment_sync import HiveClient, HivePayloads
 from src.services.garmin_sync import (
     GarminActivityPayloads,
@@ -43,13 +42,14 @@ from src.services.morning_inputs import MorningInputPresence
 from src.services.morning_pipeline import MorningBriefPipeline, sync_garmin_daily
 from src.services.retry import retry_sync
 from src.services.wake_detection import WAKE_CHECK_ANALYSIS_TYPE, WakeDecision
+from tests.garmin_fixture_ids import GARMIN_TEST_PROFILE_PK
 from tests.test_environment_sync import open_meteo_payload
 
 FIXTURES = Path(__file__).parent / "fixtures"
-MARK = MARK_GARMIN_USER_PROFILE_PK
+MARK = GARMIN_TEST_PROFILE_PK
 LONDON = ZoneInfo("Europe/London")
 DAY = date(2026, 6, 18)
-HIVE_HOME = "aa1fbb37-6b65-4622-b609-5d75534fafd3"
+HIVE_HOME = "fixture-home"
 
 
 def _fixture(name: str) -> Any:

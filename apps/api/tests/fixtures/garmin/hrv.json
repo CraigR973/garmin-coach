@@ -1,14 +1,14 @@
 {
-  "userProfilePk": 9048542,
+  "userProfilePk": 900001001,
   "hrvSummary": {
     "calendarDate": "2026-06-18",
-    "weeklyAvg": 49,
-    "lastNightAvg": 55,
+    "weeklyAvg": 54,
+    "lastNightAvg": 51,
     "baseline": {
       "balancedLow": 43,
-      "balancedUpper": 56
+      "balancedUpper": 61
     },
     "status": "BALANCED",
-    "createTimeStamp": "2026-06-18T06:16:17.183"
+    "createTimeStamp": "2026-06-18T05:18:00"
   }
 }

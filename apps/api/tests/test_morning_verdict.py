@@ -287,8 +287,8 @@ def test_rhr_two_consecutive_mornings_above_q3_uses_proportionate_path() -> None
 def test_a_small_rise_is_one_thing_a_little_off_without_rest_or_illness_talk() -> None:
     """Batch 293 — 27 Sep 2026: 47 bpm after 46, against a median of 44 and a quartile of 45.
 
-    Mark accepted the cap and called the illness and GP talk "totally over the top
-    when there are clear and obvious explanations". Since Batch 298 the notice says it
+    Mark accepted the cap and found the illness and GP talk far too much when the cause
+    was plain. Since Batch 298 the notice says it
     is one thing a little off, already counted in today's call (signed off 1 Oct 2026),
     and since Batch 308 the rail writes those words itself.
     """

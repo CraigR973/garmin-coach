@@ -1,13 +1,13 @@
 [
   {
-    "userProfilePK": 9048542,
+    "userProfilePK": 900001001,
     "calendarDate": "2026-06-18",
-    "timestamp": "2026-06-18T12:34:40.0",
+    "timestamp": "2026-06-18T06:04:00",
+    "score": 43,
+    "sleepScore": 71,
     "level": "POOR",
-    "score": 12,
-    "sleepScore": 79,
-    "recoveryTime": 4317,
-    "acuteLoad": 1074,
-    "hrvWeeklyAverage": 49
+    "recoveryTime": 690,
+    "acuteLoad": 342.5,
+    "hrvWeeklyAverage": 53
   }
 ]

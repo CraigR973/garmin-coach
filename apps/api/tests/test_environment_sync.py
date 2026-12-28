@@ -49,8 +49,8 @@ def hive_payloads() -> HivePayloads:
 
 def open_meteo_payload() -> dict[str, object]:
     return {
-        "latitude": 55.6045,
-        "longitude": -4.5249,
+        "latitude": 55.61,
+        "longitude": -4.5,
         "timezone": "Europe/London",
         "daily": {
             "time": ["2026-06-18", "2026-06-19"],
@@ -82,17 +82,17 @@ def open_meteo_payload() -> dict[str, object]:
     }
 
 
-def test_parse_hive_temperature_fields_from_real_spike_fixtures() -> None:
+def test_parse_hive_temperature_fields_from_synthetic_fixtures() -> None:
     rows = parse_hive_temperature_fields(hive_payloads())
 
     assert len(rows) == 1
     row = rows[0]
     assert row["source"] == "hive"
-    assert row["product_id"] == "f3e3c059-308c-411b-9bcc-d5bb5cc54c8b"
-    assert row["device_id"] == "1f56cad1-b481-4242-9b59-1fb4d964fdf6"
-    assert row["captured_at_utc"] == datetime(2026, 6, 16, 15, 10, 56, 874000)
-    assert row["temperature_c"] == pytest.approx(18.66)
-    assert row["target_temperature_c"] == pytest.approx(9)
+    assert row["product_id"] == "fixture-heating-product"
+    assert row["device_id"] == "fixture-thermostat"
+    assert row["captured_at_utc"] == datetime(2026, 6, 18, 8, 30)
+    assert row["temperature_c"] == pytest.approx(20.25)
+    assert row["target_temperature_c"] == pytest.approx(17)
     # Batch 387: no copy of Hive's documents rides along; the column keeps its default.
     assert "raw_payload" not in row
 
@@ -204,7 +204,7 @@ def test_hive_resumes_a_pre_348_blob_through_the_known_client(
         "ClientId": HIVE_COGNITO_CLIENT_ID,
         "AuthParameters": {"REFRESH_TOKEN": "r3fr3sh-t0ken"},
     }
-    assert parse_hive_temperature_fields(payloads)[0]["temperature_c"] == pytest.approx(18.66)
+    assert parse_hive_temperature_fields(payloads)[0]["temperature_c"] == pytest.approx(20.25)
     assert _NoPasswordLogin.created == 0
 
 
@@ -312,8 +312,8 @@ def test_parse_open_meteo_daily_fields_captures_daily_and_overnight_weather() ->
     assert len(rows) == 2
     first = rows[0]
     assert first["calendar_date"] == date(2026, 6, 18)
-    assert first["latitude"] == pytest.approx(55.6045)
-    assert first["longitude"] == pytest.approx(-4.5249)
+    assert first["latitude"] == pytest.approx(55.61)
+    assert first["longitude"] == pytest.approx(-4.5)
     assert first["temp_high_c"] == pytest.approx(17.8)
     assert first["temp_low_c"] == pytest.approx(8.9)
     assert first["overnight_low_c"] == pytest.approx(8.4)
@@ -363,9 +363,9 @@ async def test_environment_sync_upserts_without_duplicate_rows(
                 display_name="Environment Sync Test",
                 role=UserRole.admin,
                 timezone="Europe/London",
-                hive_home_id="aa1fbb37-6b65-4622-b609-5d75534fafd3",
-                latitude=55.6045,
-                longitude=-4.5249,
+                hive_home_id="fixture-home",
+                latitude=55.61,
+                longitude=-4.5,
                 is_active=True,
             )
         )
@@ -393,8 +393,8 @@ async def test_environment_sync_upserts_without_duplicate_rows(
         )
 
     assert len(temps) == 1
-    assert temps[0].temperature_c == pytest.approx(18.66)
-    assert temps[0].target_temperature_c == pytest.approx(9)
+    assert temps[0].temperature_c == pytest.approx(20.25)
+    assert temps[0].target_temperature_c == pytest.approx(17)
     # Batch 387: the stored reading carries no copy of Hive's documents.
     assert temps[0].raw_payload == {}
     assert len(weather) == 2
