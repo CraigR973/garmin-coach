@@ -18,7 +18,7 @@
 - *Merge:* 11:34 GMT, every check green on both waves, no loop PR open. The first CI run failed on the secret scan, which took a line of two variable names for a key; the line was reworded and nothing was exempted.
 - *Gate:* pytest 4,919 passed, 0 skipped on a throwaway PostgreSQL; ruff, format and mypy clean; `pnpm -r test` 65 + 745, web build, lint 0 errors.
 - *Production:* both hosts serve `b460e445`, readiness `db: ok`, daily-loop and coach messages 401, web `/` and `/login` 200, `/health/jobs` ok. Nothing was withdrawn or regenerated.
-- *Queue:* 77050170, b457123e, 8baf06f0 and c3687d73 are closed as shipped late in the afternoon of 28 Dec, not at the merge. Their notice would have replaced the unread one answering f0c6f47e, which went out at 11:28 GMT (`src.tools.answer_suggestion`, on Craig's yes).
+- *Queue:* 77050170, b457123e, 8baf06f0 and c3687d73 were still open at 20:12 GMT on 28 Dec. They were held past the merge because their notice would have replaced the unread one answering f0c6f47e, which went out at 11:28 GMT (`src.tools.answer_suggestion`, on Craig's yes), and that afternoon's window for them (14:00–20:00 London) then passed. They move to shipped in the same window on 29 Dec; the queue itself says where they stand.
 
 **28 Dec — Batch 338, part one: the tests, samples and defaults carry nobody's data ([PR #520](https://github.com/CraigR973/garmin-coach/pull/520), Decision #543).** Names, account numbers, places, notes and quoted sentences are now invented ones. The repo stays public and its history is not rewritten. A guard test looks for the shape of real data, and `AGENTS.md` holds the rule it cannot check.
 - *Production is unchanged:* it sets its own intervals.icu athlete number, and a profile's own place comes before the default.
@@ -33,7 +33,7 @@
 - *Closed on Craig's yes:* three old alerts, 8cab3311, a5f09411 and 262b7a61.
 - *28 Dec's brief* (v74) is the first written with the wrong-name check: its own check passed and nothing was replaced.
 
-**Next** — A plan for the 21 older points in the queue, for Craig, and his word on the documents. Sunday 3 Jan 2027: the first review at v18 (18:00 London), the digest (`/health/digest` ok by 20:15) and the nightly reviewer (`/health/review` ok by 22:15).
+**Next** — Batch 413's four queue items to shipped on 29 Dec, 14:00–20:00 London (read their state first). A plan for the 21 older points in the queue, for Craig, and his word on the documents. Sunday 3 Jan 2027: the first review at v18 (18:00 London), the digest (`/health/digest` ok by 20:15) and the nightly reviewer (`/health/review` ok by 22:15).
 
 **27 Dec (afternoon) — The wrong-name check covers the morning brief and the weekly and monthly reviews too ([PR #518](https://github.com/CraigR973/garmin-coach/pull/518), Decision #541; no batch), and four tests no longer need local settings on the new Mac.** Craig's "Yes, add it" (27 Dec), all in one PR. The check runs last, just before a brief or a review is stored. For the brief, a name anywhere in the stored morning counts as given, because the app writes some lines from parts of it the model is not sent. No prompt change, no model call, no migration. The chat stays without the check: Craig's choice.
 - *Replay (read-only):* none of the 227 stored briefs and reviews changes.
