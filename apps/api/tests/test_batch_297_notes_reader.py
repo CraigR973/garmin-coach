@@ -292,7 +292,7 @@ def test_the_brief_prompt_carries_the_rule() -> None:
 
 
 def test_batch_212s_bedroom_notes_are_not_illness_and_a_real_cold_is() -> None:
-    # 14 and 15 Aug: "felt cold from drafts", "too cold". The reader keys them absent.
+    # A room that feels cold is not a cold: the reader keys it absent.
     assert reading_causes(_reading()) == ()
     assert reading_causes(_reading(head_cold=_flag("present", words="streaming cold"))) == (
         ("illness", "streaming cold"),
@@ -400,6 +400,9 @@ class FakeNotesClient:
         return self.reading
 
 
+POOR_NIGHT = date(2026, 8, 5)
+
+
 async def _seed(session: Any, notes: str) -> tuple[Profile, ManualEntry]:
     user_id = uuid.uuid4()
     player = Profile(
@@ -413,7 +416,7 @@ async def _seed(session: Any, notes: str) -> tuple[Profile, ManualEntry]:
     )
     session.add(player)
     await session.flush()
-    await _seed_one_poor_night(session, user_id, date(2026, 9, 7))
+    await _seed_one_poor_night(session, user_id, POOR_NIGHT)
     await session.flush()
     entry = await session.scalar(select(ManualEntry).where(ManualEntry.user_id == user_id))
     assert entry is not None
@@ -454,7 +457,7 @@ async def test_a_failed_reading_is_stored_retried_and_leaves_the_colour_alone(
     db_conn: AsyncConnection,
 ) -> None:
     session_factory = async_sessionmaker(bind=db_conn, expire_on_commit=False)
-    day = date(2026, 9, 7)
+    day = POOR_NIGHT
     async with session_factory() as session:
         player, entry = await _seed(session, "Woke with a sore throat and a runny nose.")
         failing = FakeNotesClient(error=True)
@@ -464,7 +467,7 @@ async def test_a_failed_reading_is_stored_retried_and_leaves_the_colour_alone(
         verdict = result.analysis.context_packet["verdict"]
         assert failing.calls == 1
         assert verdict["notesReading"]["status"] == STATUS_FAILED
-        # 7 Sep's shape without the note: one very poor night, graded Amber (Batch 296).
+        # Without the note: one very poor night, graded Amber (Batch 296).
         assert verdict["status"] == "Amber"
         assert verdict["acutePhysiology"]["symptoms"]["answer"] is None
         stored = await session.scalar(
@@ -530,6 +533,7 @@ def test_the_replay_reproduces_a_morning_a_note_made_worse() -> None:
     from src.models.coaching import PlanBlock, Sleep
     from src.services.morning_verdict import graded_verdict_packet
     from src.tools.verdict_replay import replay_morning
+    from tests.replay_season import RECOVERY_SUN
     from tests.test_batch_295_verdict_grading import _load_fixture, _metrics, _replayed
     from tests.test_batch_296_graded_colour import (
         _graded_read,
@@ -539,7 +543,7 @@ def test_the_replay_reproduces_a_morning_a_note_made_worse() -> None:
 
     fixture = _load_fixture()
     replayed = _replayed(fixture)
-    day = date(2026, 9, 20)  # Green, nothing off: a note is the only thing that can move it
+    day = RECOVERY_SUN  # Green, nothing off: a note is the only thing that can move it
     morning = replayed[day]
     noted = replace(
         morning.graded,

@@ -193,12 +193,12 @@ async def _make_analysis(
     return analysis
 
 
-#: Mark's real 2026-09-08 session, as ``plan_no2_import`` wrote it: a warm-up,
-#: a primer, two *equal* 40s/20s @125% blocks around a fixed 4-minute recovery,
-#: and a cool-down ramp. Batch 264's default because the affordance now depends
-#: on the session actually holding an editable interval set — a placeholder with
-#: no steps is correctly not adjustable, which is a different test.
-SEPTEMBER_EIGHTH_VO2: dict[str, object] = {
+#: A VO2 session as ``plan_no2_import`` writes one: a warm-up, a primer, two *equal*
+#: 40s/20s @125% blocks around a fixed 4-minute recovery, and a cool-down ramp.
+#: Batch 264's default because the affordance now depends on the session actually
+#: holding an editable interval set — a placeholder with no steps is correctly not
+#: adjustable, which is a different test.
+TWO_BLOCK_VO2: dict[str, object] = {
     "format": "bike",
     "summary": "WarmUp v1.3 · Main 2 × 10-rep blocks of 40s/20s @125% · CoolDown 10 min ramp",
     "steps": [
@@ -267,7 +267,7 @@ async def _make_planned_workout(
         # Copied per row: a shared dict in JSONB would let one test's edit reach
         # another's fixture.
         structured_workout=(
-            deepcopy(SEPTEMBER_EIGHTH_VO2) if structured_workout is None else structured_workout
+            deepcopy(TWO_BLOCK_VO2) if structured_workout is None else structured_workout
         ),
     )
     session.add(workout)
@@ -744,7 +744,7 @@ async def test_a_session_with_no_editable_interval_set_is_not_adjustable(
         await _make_planned_workout(
             session,
             user.id,
-            structured_workout={**SEPTEMBER_EIGHTH_VO2, "delivery": "outdoor"},
+            structured_workout={**TWO_BLOCK_VO2, "delivery": "outdoor"},
         )
         analysis = await _make_analysis(session, user.id)
         client = FakeBriefChatClient(f"Here it is. {_marker()}")

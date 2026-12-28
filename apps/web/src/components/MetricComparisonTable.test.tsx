@@ -212,19 +212,19 @@ describe('MetricComparisonTable', () => {
       {
         metricKey: 'body_battery_charge',
         label: 'Body Battery charge',
-        currentValue: 69,
-        baselineMedian: 68,
-        lowerQuartile: 59.5,
-        upperQuartile: 72,
+        currentValue: 66,
+        baselineMedian: 65,
+        lowerQuartile: 56.5,
+        upperQuartile: 70,
         basis: "Garmin's overnight charge accumulated from midnight to this morning's sync.",
       },
       {
         metricKey: 'body_battery_drain',
         label: 'Body Battery drain',
         currentValue: null,
-        baselineMedian: 67,
-        lowerQuartile: 57.5,
-        upperQuartile: 75,
+        baselineMedian: 63,
+        lowerQuartile: 54.5,
+        upperQuartile: 71,
         unavailableReason:
           'This drain is still a part-day value at the morning sync; compare it with your full-day baseline after the day closes.',
       },
@@ -233,13 +233,13 @@ describe('MetricComparisonTable', () => {
     render(<MetricComparisonTable rows={rows} ageComparison={{ rows: [] }} />);
 
     const charge = rowFor('Body Battery charge');
-    expect(within(charge).getByText('69')).toBeTruthy();
+    expect(within(charge).getByText('66')).toBeTruthy();
     expect(within(charge).getByText(/overnight charge accumulated from midnight/i)).toBeTruthy();
 
     const drain = rowFor('Body Battery drain');
     expect(within(drain).getByText('—')).toBeTruthy();
     expect(within(drain).getByText(/still a part-day value/i)).toBeTruthy();
-    expect(within(drain).queryByText('57.5–75')).toBeNull();
+    expect(within(drain).queryByText('54.5–71')).toBeNull();
   });
 
   it('renders a fallback when there is no history yet', () => {
@@ -249,53 +249,53 @@ describe('MetricComparisonTable', () => {
 
   // --- Batch 230.6: the tolerance stops claiming membership of a printed range
   //
-  // Mark's 2026-08-26 table: HRV current 50, printed range 45–49, centre 47, so
-  // tol = max(47 × 0.03, 0.5) = 1.41 and the real bound is 50.41. The row read
-  // "in range" — a claim he could disprove by looking at it. The next morning
-  // HRV 51 against the same printed range read "2 above". Same range, one point
-  // apart, opposite verdicts, with the boundary between them invisible.
+  // With an HRV centre of 56 and a printed range of 54–58, tol = max(56 × 0.03,
+  // 0.5) = 1.68 and the real bound is 59.68. At 59 the row read "in range" — a
+  // claim he could disprove by looking at it. At 60, against the same printed
+  // range, it read "2 above". Same range, one point apart, opposite verdicts,
+  // with the boundary between them invisible.
   describe('the near-miss band (Batch 230)', () => {
     const hrv = (currentValue: number): MetricBaselineRow[] => [
       {
         metricKey: 'hrv_7_day_avg_ms',
         label: 'HRV (7-day)',
         currentValue,
-        baselineMedian: 47,
-        lowerQuartile: 45,
-        upperQuartile: 49,
+        baselineMedian: 56,
+        lowerQuartile: 54,
+        upperQuartile: 58,
       },
     ];
 
     it('still reads "in range" strictly inside the printed range', () => {
-      render(<MetricComparisonTable rows={hrv(49)} ageComparison={{ rows: [] }} />);
+      render(<MetricComparisonTable rows={hrv(58)} ageComparison={{ rows: [] }} />);
       const row = rowFor('HRV (7-day)');
-      expect(within(row).getByText('45–49')).toBeTruthy();
+      expect(within(row).getByText('54–58')).toBeTruthy();
       expect(within(row).getByText('in range')).toBeTruthy();
     });
 
     it('names the near-miss instead of claiming a range the value is outside', () => {
-      render(<MetricComparisonTable rows={hrv(50)} ageComparison={{ rows: [] }} />);
+      render(<MetricComparisonTable rows={hrv(59)} ageComparison={{ rows: [] }} />);
       const row = rowFor('HRV (7-day)');
       // The printed range is still his quartile range — the subtraction he can do.
-      expect(within(row).getByText('45–49')).toBeTruthy();
+      expect(within(row).getByText('54–58')).toBeTruthy();
       expect(within(row).queryByText('in range')).toBeNull();
       expect(within(row).getByText('just above, still typical')).toBeTruthy();
       // Not a deviation, so the number stays green.
-      expect(within(row).getByText('50').className).toContain('text-success-text');
+      expect(within(row).getByText('59').className).toContain('text-success-text');
     });
 
     it('names a near-miss below the range too', () => {
-      render(<MetricComparisonTable rows={hrv(44)} ageComparison={{ rows: [] }} />);
+      render(<MetricComparisonTable rows={hrv(53)} ageComparison={{ rows: [] }} />);
       const row = rowFor('HRV (7-day)');
       expect(within(row).getByText('just below, still typical')).toBeTruthy();
     });
 
     it('measures the deviation from the printed quartile, not the hidden bound', () => {
-      // 51 is past 49 + 1.41, so it is a real deviation — and "2 above" is
-      // 51 − 49, which reconciles against the range on the same line. Measuring
-      // from the tolerance bound instead would print 0.6 and reconcile with
+      // 60 is past 58 + 1.68, so it is a real deviation — and "2 above" is
+      // 60 − 58, which reconciles against the range on the same line. Measuring
+      // from the tolerance bound instead would print 0.3 and reconcile with
       // nothing the table shows.
-      render(<MetricComparisonTable rows={hrv(51)} ageComparison={{ rows: [] }} />);
+      render(<MetricComparisonTable rows={hrv(60)} ageComparison={{ rows: [] }} />);
       const row = rowFor('HRV (7-day)');
       expect(within(row).getByText('2 above')).toBeTruthy();
     });

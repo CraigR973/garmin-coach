@@ -1,12 +1,9 @@
 """Batch 272 — the app catches itself contradicting itself, before Mark does.
 
-For two weeks in September 2026 the weekly review said Mark's bedroom peaked about
-2 °C warmer every night than the morning brief had said, from the same readings.
-The per-night figures below are his, read from production for Batch 268
-(``tests.test_night_thermal.PRODUCTION_NIGHTS``): ``old_rule_peak`` is what the review
-and Trends computed before 268, ``sleep_window_peak`` is what the brief showed. The
-stored review packets agree with the old column to the decimal: 7-13 Sep stated
-``avgIndoorPeakC`` 20.9 and 14-20 Sep 20.5.
+For two weeks the weekly review said Mark's bedroom peaked warmer every night than the
+morning brief had said, from the same readings. The nights below are the invented ones of
+Batch 268's tests (``tests.test_night_thermal.NIGHTS``): ``old_rule_peak`` is what the
+review and Trends computed before 268, ``sleep_window_peak`` is what the brief showed.
 """
 
 from __future__ import annotations
@@ -57,7 +54,7 @@ from src.services.trends import (
     compute_trend_windows,
     compute_year_on_year,
 )
-from tests.test_night_thermal import PRODUCTION_NIGHTS, _production_fixture, _utc
+from tests.test_night_thermal import NIGHTS, _two_readings_a_night, _utc
 from tests.test_reviews import AS_OF, WEEK_START, FakeReviewClient, _seed_profile, _seed_week
 
 LONDON = "Europe/London"
@@ -65,7 +62,7 @@ REVIEW_FIGURES = ("rollup.thermal.avgIndoorPeakC", "rollup.thermal.disruptionNig
 
 
 def _nights(start: date, end: date) -> list[Any]:
-    return [night for night in PRODUCTION_NIGHTS if start <= night.wake_date <= end]
+    return [night for night in NIGHTS if start <= night.wake_date <= end]
 
 
 def _stored_week_check(start: date, end: date, stated: float) -> AgreementCheck | None:
@@ -81,9 +78,9 @@ def _stored_week_check(start: date, end: date, stated: float) -> AgreementCheck 
     )
 
 
-def _real_week_check(start: date, end: date) -> AgreementCheck | None:
+def _same_rows_check(start: date, end: date) -> AgreementCheck | None:
     """The same week through today's code: both derivations over the same rows."""
-    rows, sleeps = _production_fixture(uuid.uuid4(), tuple(_nights(start, end)))
+    rows, sleeps = _two_readings_a_night(uuid.uuid4(), tuple(_nights(start, end)))
     shared = night_indoor_peaks(rows, sleeps, start=start, end=end, timezone_name=LONDON)
     brief = brief_night_peaks(rows, sleeps, start=start, end=end, timezone_name=LONDON)
     values = [peak.peak_c for peak in shared.values()]
@@ -102,8 +99,8 @@ def _real_week_check(start: date, end: date) -> AgreementCheck | None:
 @pytest.mark.parametrize(
     ("start", "end", "stated", "expected_gap"),
     [
-        (date(2026, 9, 7), date(2026, 9, 13), 20.9, 2.15),
-        (date(2026, 9, 14), date(2026, 9, 20), 20.5, 1.66),
+        (date(2032, 6, 7), date(2032, 6, 13), 21.4, 2.99),
+        (date(2032, 6, 14), date(2032, 6, 20), 20.6, 2.39),
     ],
 )
 def test_the_contested_weeks_fail_naming_the_figure_and_both_sources(
@@ -126,14 +123,14 @@ def test_the_contested_weeks_fail_naming_the_figure_and_both_sources(
 
 
 @pytest.mark.parametrize(
-    ("start", "end"),
+    ("start", "end", "stated"),
     [
-        (date(2026, 9, 7), date(2026, 9, 13)),
-        (date(2026, 9, 14), date(2026, 9, 20)),
+        (date(2032, 6, 7), date(2032, 6, 13), 18.4),
+        (date(2032, 6, 14), date(2032, 6, 20), 18.2),
     ],
 )
-def test_the_same_weeks_after_268_pass(start: date, end: date) -> None:
-    check = _real_week_check(start, end)
+def test_the_same_weeks_after_268_pass(start: date, end: date, stated: float) -> None:
+    check = _same_rows_check(start, end)
     assert check is not None
     section = evaluate_agreement([check])
 
@@ -142,19 +139,19 @@ def test_the_same_weeks_after_268_pass(start: date, end: date) -> None:
     [entry] = section["checked"]
     assert entry["status"] == "agrees"
     assert entry["nightsCompared"] == 7
-    assert entry["stated"]["value"] == 18.8
+    assert entry["stated"]["value"] == stated
 
 
 def test_a_clean_week_produces_no_findings() -> None:
-    """15-21 Sep, the week with the one genuinely warm night (21 Sep, 20.25 °C)."""
-    check = _real_week_check(date(2026, 9, 15), date(2026, 9, 21))
+    """15-21 Jun, the week with the one genuinely warm night (21 Jun, 20.6 °C)."""
+    check = _same_rows_check(date(2032, 6, 15), date(2032, 6, 21))
     assert check is not None
     assert evaluate_agreement([check])["findings"] == []
 
 
 def test_the_brief_derivation_reproduces_what_the_brief_showed() -> None:
-    nights = _nights(date(2026, 9, 7), date(2026, 9, 22))
-    rows, sleeps = _production_fixture(uuid.uuid4(), tuple(nights))
+    nights = _nights(date(2032, 6, 7), date(2032, 6, 22))
+    rows, sleeps = _two_readings_a_night(uuid.uuid4(), tuple(nights))
     brief = brief_night_peaks(
         rows,
         sleeps,
@@ -328,7 +325,7 @@ def _samples(month: int, shared: float, brief: float) -> list[TrendSample]:
 
 
 def test_trends_checks_each_shown_window_and_names_the_year_on_year_mean() -> None:
-    samples = _samples(8, 19.6, 19.6) + _samples(9, 20.9, 18.8)
+    samples = _samples(8, 19.6, 19.6) + _samples(9, 21.4, 18.4)
     windows = compute_trend_windows(samples, bucket=BUCKET_MONTH)
     comparison = compute_year_on_year(windows, bucket=BUCKET_MONTH, target_key="2026-09")
     section = evaluate_agreement(bedroom_window_checks(samples, windows, comparison))
@@ -347,20 +344,20 @@ def test_each_finding_is_alerted_at_error_level_before_the_read(
 ) -> None:
     log = Mock()
     monkeypatch.setattr(cross_surface_agreement, "log", log)
-    check = _stored_week_check(date(2026, 9, 7), date(2026, 9, 13), 20.9)
+    check = _stored_week_check(date(2032, 6, 7), date(2032, 6, 13), 21.4)
     assert check is not None
     sent = alert_disagreements(
         evaluate_agreement([check]),
         surface="weekly_review",
         user_id=uuid.uuid4(),
-        subject="2026-09-07",
+        subject="2032-06-07",
     )
     assert sent == 1
     log.error.assert_called_once()
     event, fields = log.error.call_args.args[0], log.error.call_args.kwargs
     assert event == "cross_surface_disagreement"
     assert fields["pair"] == PAIR_BEDROOM_PEAK
-    assert fields["stated"] == 20.9
+    assert fields["stated"] == 21.4
     assert fields["reference_by"] == "coach_sections.thermal_review"
 
 
@@ -582,8 +579,8 @@ def test_the_shared_night_calculation_does_not_depend_on_row_order() -> None:
     """Batch 272 sorts the readings once and slices each night by binary search, so
     the 800-day window Trends and every coach turn load costs milliseconds, not
     seconds. The answer must not depend on the order the rows arrive in."""
-    nights = _nights(date(2026, 9, 7), date(2026, 9, 22))
-    rows, sleeps = _production_fixture(uuid.uuid4(), tuple(nights))
+    nights = _nights(date(2032, 6, 7), date(2032, 6, 22))
+    rows, sleeps = _two_readings_a_night(uuid.uuid4(), tuple(nights))
     start, end = nights[0].wake_date, nights[-1].wake_date
     forwards = night_indoor_peaks(rows, sleeps, start=start, end=end, timezone_name=LONDON)
     backwards = night_indoor_peaks(

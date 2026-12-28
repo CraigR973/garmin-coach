@@ -909,9 +909,9 @@ describe('CheckInPage', () => {
   });
 
   it('puts his own words above the fold, not behind "More" (Batch 253, UX241-09)', async () => {
-    // His free text is where his intent enters the system: the 2026-09-01 note
-    // about window draughts opened the brief's second paragraph, and his
-    // post-workout question got its own heading in the read that answered it. It
+    // His free text is where his intent enters the system: a note can open the
+    // brief's second paragraph, and a
+    // post-workout question gets its own heading in the read that answers it. It
     // used to be two taps down, summarised alongside blood pressure and
     // supplements — the fields he mostly leaves blank.
     const queryClient = new QueryClient();

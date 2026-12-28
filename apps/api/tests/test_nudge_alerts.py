@@ -715,7 +715,7 @@ async def test_workout_analysis_pushes_once_per_activity(db_conn: AsyncConnectio
         activity = Activity(
             user_id=profile.id,
             garmin_activity_id=987654,
-            activity_name="East Ayrshire ride",
+            activity_name="Riverside ride",
             activity_type="road_biking",
             start_utc=datetime(2026, 7, 3, 7, 30),
             duration_sec=3600,

@@ -18,8 +18,8 @@ false grade, in the order they bite:
 1. **The clock.** A pause stops the workout but not the ride. Garmin's
    ``sumElapsedDuration`` counts paused seconds; the IR's planned windows are
    timer time. Segmenting on elapsed time therefore shifts every window after a
-   pause by its whole length — 110 s on the 08-13 ride, on which 31 of Mark's
-   last 57 rides carry a pause over 30 s. Segment on the pause-excluding clock
+   pause by its whole length, and a pause over 30 s is
+   common on Mark's rides. Segment on the pause-excluding clock
    whenever the trace carries one.
 2. **The statistic.** A neuromuscular sprint is prescribed as a *peak*, not a
    held average: a 12 s window's mean is dragged down by its own acceleration
@@ -351,9 +351,9 @@ def summarize_execution(
         "boundarySourceNote": _boundary_source_note(boundary_source),
         "clockSource": clock_source,
         "pausedSec": paused_sec,
-        # Batch 273: the basis a grade was reached on, beside the grade. On 8 Sep
-        # Mark checked five "under" calls against Garmin and found every one above
-        # 350 W at its peak - both readings were right, because grading a sustained
+        # Batch 273: the basis a grade was reached on, beside the grade. Mark once
+        # checked a ride's "under" calls against Garmin and found every one above
+        # its target at its peak - both readings were right, because grading a sustained
         # effort uses its held average and he was reading its peak. A panel that
         # says which statistic was used settles that without an argument.
         "provenance": provenance_packet(
@@ -485,8 +485,8 @@ def _withhold_inconsistent_grades(intervals: list[dict[str, Any]]) -> None:
 
     A work interval recording *below* an adjacent recovery valley is not a
     performance result — nobody rests harder than they sprint — it is a sign the
-    window is not sitting on the effort. On Mark's 08-13 ride this fired on all six
-    sprints before the clock was fixed and on none of them after, which is the
+    window is not sitting on the effort. On the ride that showed the clock fault this
+    fired on every sprint before the clock was fixed and on none of them after, which is the
     property that makes it a detector rather than a blanket suppressor. The grade is
     removed and the reason recorded, so the read says it could not measure rather
     than inventing a reason the athlete fell short.

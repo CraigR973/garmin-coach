@@ -20,29 +20,28 @@ reconciled against the ``deep_sleep_sec`` / ``light_sleep_sec`` / ``rem_sleep_se
 recent nights every stage agreed to within rounding — deltas of 0.0 to 0.6
 minutes — which fixes the mapping in :data:`STAGE_BY_ACTIVITY_LEVEL`.
 
-**What the 212 measured nights say** (production, 2026-09-03; the series exists
-on 215 of 437 nights, from 2026-02-01 onward, and those nights carry a mean REM
-of 10.47% against 9.69% on the nights without it, so the window is representative
-of the outcome in question):
+**What the measured nights say** (production, 2026-09-03; the series exists from
+2026-02-01 onward, about half the stored nights, and those nights carry much the same
+mean REM as the rest, so the window is representative of the outcome in question):
 
-* **The architecture is real, and emphatically so.** REM by quarter of the night
-  runs **4.4% → 11.1% → 33.6% → 50.9%**; 84.5% of it falls in the back half, and
-  **198 of 212 nights are back-loaded**. Noise does not do this. Half of his REM
-  is in the final quarter of the night, which confirms the *mechanism* behind the
-  ``protect_last_cycle`` lever for the first time.
+* **The architecture is real, and emphatically so.** REM climbs from each quarter of the
+  night to the next, most of it falls in the back half, and **nearly every night is
+  back-loaded**. Noise does not do this. The final quarter holds the largest share,
+  which confirms the *mechanism* behind the ``protect_last_cycle`` lever for the first
+  time.
 * **But two features are not what a genuine, normally-architected REM deficit
-  looks like.** Median REM latency is **239 minutes** against a physiological
-  norm of 70–120, and the first *detected* episode already averages **17.2
-  minutes** where physiology expects the night's shortest, 1–10. Episodes fail to
-  lengthen through the night on 54% of nights — a coin flip.
+  looks like.** Median REM latency is far past the physiological norm of 70–120
+  minutes, and the first *detected* episode is already long where physiology expects
+  the night's shortest, 1–10 minutes. Episodes fail to lengthen through the night about
+  half the time — a coin flip.
 * **Those three facts have one parsimonious joint explanation:** a detector that
   fires only on long, unambiguous REM episodes would miss the short early ones,
   and would therefore report a late first episode, an atypically long "first"
   episode, heavy back-loading, no lengthening trend, and a low total.
 * **Part of the long latency is real physiology, and it is measured rather than
-  assumed.** Latency correlates with the deep-sleep minutes preceding it at
-  **r = +0.387 (95% CI +0.266 to +0.496)** — high early slow-wave pressure genuinely
-  delays REM, and Mark's deep sleep runs high. But that explains about a sixth of
+  assumed.** Latency correlates with the deep-sleep minutes preceding it, by an
+  interval clear of zero — high early slow-wave pressure genuinely
+  delays REM. But that explains a small part of
   the variance, not the gap.
 
 The honest conclusion is therefore neither of the two the review offered. The
@@ -184,7 +183,7 @@ def parse_sleep_segments(levels: Any) -> tuple[SleepSegment, ...]:
     """Read ``raw_payload['sleepLevels']`` into typed segments.
 
     Returns empty for anything unusable, which is the common case: the series is
-    JSON ``null`` on 222 of 437 stored nights (every night before 2026-02-01), so
+    JSON ``null`` on every night before 2026-02-01, so
     a caller that assumed a list would fail on half the history.
     """
     if not isinstance(levels, list):
@@ -297,7 +296,7 @@ class ArchitectureSummary:
         """The review's decision rule: real REM clusters in the back half.
 
         Deliberately *not* conditioned on the episodes lengthening. On Mark's own
-        data the clustering is emphatic (198 of 212 nights) while the lengthening
+        data the clustering is emphatic (nearly every night) while the lengthening
         is a coin flip, and requiring both would have discarded the one signal the
         data states clearly in order to honour a criterion the data cannot answer.
         """

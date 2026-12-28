@@ -33,9 +33,9 @@ ADVICE_LOAD: Final = "load_refuel"
 ADVICE_FEEL: Final = "easy_evening"
 
 #: Batch 396: what "Your heart readings are down" meant, from the signals that were off. The
-#: phrase reached the brief's model, which on 29 and 30 Nov 2026 told him about "heart-rate
+#: phrase reached the brief's model, which told him about "heart-rate
 #: readings" that were low and a "heart-rate recovery signal", a different Garmin measure,
-#: on mornings his resting heart rate sat on his usual. Draft for Craig's sign-off
+#: on mornings when only his HRV was off. Draft for Craig's sign-off
 #: (docs/drafts/2026-12-01-batch-396-wording.md).
 REASON_HRV_WEEK: Final = "Your 7-day HRV average is below your usual"
 REASON_HRV_NIGHT: Final = "Last night's HRV was below your usual"

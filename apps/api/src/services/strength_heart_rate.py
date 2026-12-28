@@ -1,28 +1,27 @@
 """A strength session's heart rate, read against Mark's own range for that workout (Batch 288).
 
-On three consecutive Daily Bodyweight Workouts the post-strength read called a peak
-of 96 bpm "modest and unremarkable" (22 Sep 2026), 98 bpm "a normal, unremarkable
-range" (23 Sep), then 96 bpm "a notably high relative bump" (24 Sep). The packet held
-that session's figures and nothing else, so each read invented its own yardstick —
-on 24 Sep, the gap to resting heart rate, which had been larger on the day called
-modest. Mark checked Garmin (his usual peak for the workout is 94–100) and the coach
-conceded twice.
+On three consecutive Daily Bodyweight Workouts the post-strength read called one peak
+"modest and unremarkable", the next "a normal, unremarkable range", then the first
+figure again "a notably high relative bump". The packet held that session's figures and
+nothing else, so each read invented its own yardstick — the last time, the gap to resting
+heart rate, which had been larger on the day called modest. Mark checked Garmin and the
+coach conceded twice.
 
 This module hands the model the comparison instead: the same workout's recent range
 and a deterministic classification of today against it. The prompt may describe
 heart rate only through that classification.
 
-**The rule, chosen from Mark's 136 stored strength sessions at ``/batch-start``:**
+**The rule, chosen by replaying his stored strength sessions at ``/batch-start``:**
 the usual range for a metric is the lowest to the highest of his last
 :data:`USUAL_RANGE_SESSIONS` sessions of the same workout inside the last
 :data:`USUAL_RANGE_LOOKBACK_DAYS` days, and it exists only when at least
 :data:`USUAL_RANGE_MIN_SESSIONS` of them carry that reading.
 
 * **Lowest-to-highest, not a trimmed or statistical band**, because Mark reconciles
-  figures against Garmin. "96 sat within 92–100 over your last 10 sessions" is
-  something he can check session by session; a percentile band is not, and trimming
-  the extremes classified more ordinary sessions as outside (32 of 113 peaks against
-  14 of 113, replayed over every stored session).
+  figures against Garmin. "Within the range of your last 10 sessions" is something he
+  can check session by session; a percentile band is not, and trimming the extremes
+  classified more than twice as many ordinary sessions as outside, replayed over every
+  stored session.
 * **No tolerance around the range**, for the same reason: a value classified
   ``within_usual`` is always literally inside the range the read quotes. How far
   outside a value sits travels as ``bpmOutsideUsual`` instead, so a 1 bpm excursion
@@ -30,16 +29,16 @@ the usual range for a metric is the lowest to the highest of his last
 * **Ten sessions within twelve weeks.** Ten is two weeks of the daily workout and
   ten weeks of a weekly one; the twelve-week window is the consistency read's own
   (``WINDOW_12W_DAYS``), so the rows are already loaded and a range never rests on
-  a workout he stopped doing months ago. Replayed, it puts 22, 23 and 24 Sep all
-  within usual, and 14 Sep (average 90 against 80–86, peak 100 against 87–97) above.
+  a workout he stopped doing months ago. Replayed, it puts all three of those sessions
+  within usual, and one genuinely harder one above.
 * **At least five**, so a workout he has done twice has no "usual" yet. Below that
   the classification is ``no_usual_range`` and the read gives the figures without
   calling them anything.
 
-A peak far above the range is more often a wrist-sensor spike than effort — the
-stored history has peaks of 141, 146 and 163 bpm on sessions averaging 77–98. The
-classification reports it; it does not decide it is real. Advisory only, like the
-rest of the strength read (#49): nothing here feeds a verdict or a recovery decision.
+A peak far above the range is more often a wrist-sensor spike than effort: the stored
+history has a few on sessions whose average never moved. The classification reports it; it
+does not decide it is real. Advisory only, like the rest of the strength read (#49):
+nothing here feeds a verdict or a recovery decision.
 """
 
 from __future__ import annotations

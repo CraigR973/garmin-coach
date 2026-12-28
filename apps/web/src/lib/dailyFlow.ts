@@ -126,8 +126,8 @@ export function measuredSleepSeconds(sleep: {
   return total > 0 ? total : null;
 }
 
-/** Batch 369.3 (UX362-06, HS361-03): "your 65–90 min range" was not his range (his REM
- *  runs about 10% of the night, near 45 minutes), so Home "missed" it most nights while
+/** Batch 369.3 (UX362-06, HS361-03): "your 65–90 min range" was not his own range, so
+ *  Home "missed" it most nights while
  *  the Sleep page judged the same night against his own usual. Home now gives his minutes
  *  and their share of the measured night; the one comparison, his own usual range, is on
  *  Sleep. */

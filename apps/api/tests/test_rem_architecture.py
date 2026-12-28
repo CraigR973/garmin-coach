@@ -1,9 +1,8 @@
 """Batch 250 / HS240-05: does the REM in the stage series have the shape of REM?
 
-The numbers asserted at the bottom are the production finding, computed by this
-module against Mark's real 215 nights on 2026-09-03. They are pinned here so a
-later change to the parsing or the quartering cannot quietly move the result the
-batch was decided on.
+The summary near the end has the shape the batch was decided on, in invented figures:
+REM clustered late in the night, its first episode late and long, and no clear
+lengthening. A later change to the rules cannot quietly move that conclusion.
 """
 
 from __future__ import annotations
@@ -47,19 +46,19 @@ def test_the_stage_mapping_is_the_one_reconciled_against_the_columns() -> None:
 
     ``activityLevel`` is an unlabelled float. This mapping was established by
     summing seconds per level and reconciling against ``deep_sleep_sec`` and
-    friends across twelve production nights, every stage agreeing to within 0.6
-    minutes. Pinned because reading it the wrong way round would silently invert
+    friends across twelve stored nights, every stage agreeing to within rounding.
+    Pinned because reading it the wrong way round would silently invert
     the entire finding.
     """
     assert STAGE_BY_ACTIVITY_LEVEL == {0.0: "deep", 1.0: "light", 2.0: "rem", 3.0: "awake"}
 
 
 def test_half_the_history_carries_no_stage_series_at_all() -> None:
-    """``sleepLevels`` is JSON ``null`` on 222 of 437 stored nights.
+    """``sleepLevels`` is JSON ``null`` on about half the stored nights.
 
-    A caller that assumed a list would fail on every night before 2026-02-01, so
-    the parser returns empty rather than raising — and the analysis reports the
-    215 nights it has instead of pretending to 437.
+    A caller that assumed a list would fail on every one of them, so the parser
+    returns empty rather than raising — and the analysis reports the nights it has
+    instead of pretending to the rest.
     """
     assert parse_sleep_segments(None) == ()
     assert parse_sleep_segments([]) == ()
@@ -127,7 +126,7 @@ def test_latency_and_the_deep_that_preceded_it_are_both_measured() -> None:
 
     High early slow-wave pressure genuinely delays REM, so the deep minutes
     before the first episode travel with the latency and the two can be
-    correlated — on production they are, at r = +0.387.
+    correlated.
     """
     segments = parse_sleep_segments(_night((30, 1.0), (70, 0.0), (20, 1.0), (30, 2.0), (250, 1.0)))
     arch = night_architecture(segments)
@@ -180,29 +179,26 @@ def test_episodes_lengthen_compares_the_halves_not_just_the_ends() -> None:
     assert not flat.episodes_lengthen
 
 
-def test_the_summary_reproduces_the_production_finding() -> None:
-    """The shape of the real result, asserted on the shape that produced it.
-
-    Driven against Mark's 215 stored nights on 2026-09-03 this module returned
-    exactly these figures, and the batch was decided on them.
-    """
+def test_real_architecture_can_still_lack_what_a_normal_deficit_shows() -> None:
+    """The shape the batch was decided on: clustered late, but late to start and no longer
+    towards morning."""
     summary = ArchitectureSummary(
-        nights=215,
-        nights_with_rem=212,
-        mean_episodes=2.74,
-        mean_episode_min=19.0,
-        median_latency_min=239.0,
-        mean_first_episode_min=17.2,
-        quarter_share_pct=(4.4, 11.1, 33.6, 50.9),
-        back_loaded_nights=198,
-        lengthening_nights=113,
+        nights=180,
+        nights_with_rem=176,
+        mean_episodes=3.1,
+        mean_episode_min=21.5,
+        median_latency_min=250.0,
+        mean_first_episode_min=15.5,
+        quarter_share_pct=(6.0, 14.0, 35.0, 45.0),
+        back_loaded_nights=150,
+        lengthening_nights=90,
     )
     # The architecture is real: REM clusters in the back half, emphatically.
-    assert round(summary.back_half_pct, 1) == 84.5
+    assert round(summary.back_half_pct, 1) == 80.0
     assert summary.architecture_is_real
     # And the two features that are not what a normal REM deficit looks like.
     assert not summary.latency_is_physiological
-    # 239 against an upper bound of 120: essentially twice the physiological norm.
+    # 250 against an upper bound of 120: twice the physiological norm.
     assert summary.median_latency_min / NORMAL_REM_LATENCY_MIN[1] > 1.9
     assert summary.mean_first_episode_min > 10
     # The lengthening criterion is a coin flip and must not be read as support.
@@ -212,34 +208,34 @@ def test_the_summary_reproduces_the_production_finding() -> None:
 def test_the_verdict_does_not_require_the_lengthening_criterion() -> None:
     """Clustering alone decides ``architecture_is_real``, and deliberately so.
 
-    The review's rule was "clusters in the back half *and* lengthens". On Mark's
-    data the clustering is emphatic and the lengthening is a coin flip, so
-    requiring both would have thrown away the signal the data states clearly in
-    order to honour a criterion the data cannot answer either way.
+    The review's rule was "clusters in the back half *and* lengthens". Over the
+    stored nights the first was emphatic and the second a coin flip, so requiring
+    both would have thrown away the signal the data states clearly in order to
+    honour a criterion the data cannot answer either way.
     """
     clustered_but_flat = ArchitectureSummary(
-        nights=212,
-        nights_with_rem=212,
-        mean_episodes=2.7,
-        mean_episode_min=19.0,
-        median_latency_min=239.0,
-        mean_first_episode_min=17.2,
-        quarter_share_pct=(4.4, 11.1, 33.6, 50.9),
-        back_loaded_nights=198,
+        nights=176,
+        nights_with_rem=176,
+        mean_episodes=3.1,
+        mean_episode_min=21.5,
+        median_latency_min=250.0,
+        mean_first_episode_min=15.5,
+        quarter_share_pct=(6.0, 14.0, 35.0, 45.0),
+        back_loaded_nights=150,
         lengthening_nights=0,
     )
     assert clustered_but_flat.architecture_is_real
 
     noise = ArchitectureSummary(
-        nights=212,
-        nights_with_rem=212,
-        mean_episodes=2.7,
-        mean_episode_min=19.0,
+        nights=176,
+        nights_with_rem=176,
+        mean_episodes=3.1,
+        mean_episode_min=21.5,
         median_latency_min=100.0,
         mean_first_episode_min=8.0,
         quarter_share_pct=(25.0, 25.0, 25.0, 25.0),
-        back_loaded_nights=106,
-        lengthening_nights=106,
+        back_loaded_nights=88,
+        lengthening_nights=88,
     )
     assert not noise.architecture_is_real
 

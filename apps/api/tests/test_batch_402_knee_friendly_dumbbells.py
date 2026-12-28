@@ -1,6 +1,6 @@
 """Batch 402 — knee-friendly dumbbell sessions (Decision #524).
 
-On 24 Nov 2026 two dumbbell moves were reported as hard on his knees: Dumbbells A's reverse
+Two dumbbell moves were reported as hard on the knees: Dumbbells A's reverse
 lunge and Dumbbells B's step-up. The coach suggested alternatives and passed nothing on, and
 every upcoming session kept both. Craig chose a glute bridge (A) and a goblet squat (B).
 """

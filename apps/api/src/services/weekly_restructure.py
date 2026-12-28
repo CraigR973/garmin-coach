@@ -96,8 +96,8 @@ MIN_GAP_DAYS = 2  # ≥2 calendar days apart = at least one clear day between th
 HARD_CATEGORIES: frozenset[str] = frozenset({CATEGORY_VO2, CATEGORY_SWEET_SPOT, CATEGORY_THRESHOLD})
 
 # Never move or schedule a *hard* bike session onto these weekdays (Mark,
-# 2026-07-09, Batch 70 #143): Monday is his Dumbbells / Gran's day and Friday is
-# a coffee/rest day. Monday=0 … Sunday=6. Opt-in per call (default empty) so the
+# Batch 70 #143): Monday is his Dumbbells day and Friday is
+# a rest day. Monday=0 … Sunday=6. Opt-in per call (default empty) so the
 # Batch 66 pure swap engine is unchanged for existing callers; the production
 # morning path passes this set so both the swap-first lead and the Batch 70
 # re-patch keep hard rides off protected days.

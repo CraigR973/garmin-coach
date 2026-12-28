@@ -1,11 +1,10 @@
 """Batch 367.1 — the progress note holds in light weeks and near a test, and counts key
 sessions only.
 
-The note's first live firing, in the 1 Nov 2026 weekly review, rested on 27 Oct (VO₂ 30/30),
-29 Oct (sweet spot 2 × 30) and 31 Oct (a Zone 2 ride with six 12-second sprints), and offered
-"a ramp test, or one small step up" into the recovery week (2–8 Nov) the same review said
-needed no changes, 12 days after his 20 Oct ramp test (CI359-02). Sun 8 Nov's review could
-offer it again. These tests replay that shape.
+The note's first live firing counted a VO₂ session, a sweet spot and a Zone 2 ride with
+sprints, and offered "a ramp test, or one small step up" into a recovery week the same review
+said needed no changes, soon after a ramp test (CI359-02). The next week's review could offer
+it again. These tests replay that shape on invented days.
 """
 
 from __future__ import annotations
@@ -32,8 +31,8 @@ from src.services.progress_signal import (
 )
 from src.services.reviews import ReviewService
 
-REVIEW_DAY = date(2026, 11, 1)  # Sunday; the week ahead, 2–8 Nov, is a recovery week
-RAMP_TEST = date(2026, 10, 20)
+REVIEW_DAY = date(2032, 6, 13)  # Sunday; the week ahead, 14–20 Jun, is a recovery week
+RAMP_TEST = date(2032, 5, 31)
 
 
 def _interval(target: float, adherence: str = "on", label: str | None = None) -> dict[str, Any]:
@@ -51,37 +50,35 @@ def _interval(target: float, adherence: str = "on", label: str | None = None) ->
     return item
 
 
-#: 1 Nov's rides as stored: (day, intervals, the session's planned workout type).
-NOV_1_RIDES: list[tuple[date, Any, str | None]] = [
-    (date(2026, 10, 20), [_interval(110, "under", "Ramp step 10 @104%")], "bike_threshold"),
-    (date(2026, 10, 22), [_interval(89), _interval(89)], "bike_sweet_spot"),
-    (date(2026, 10, 27), [_interval(130)] * 22, "bike_vo2"),
-    (date(2026, 10, 29), [_interval(89)] * 4, "bike_sweet_spot"),
-    (date(2026, 10, 31), [_interval(185)] * 6, "bike_endurance"),  # Z2 + sprints
+#: The rides before it: (day, intervals, the session's planned workout type).
+RIDES: list[tuple[date, Any, str | None]] = [
+    (date(2032, 5, 31), [_interval(106, "under", "Ramp step 9 @101%")], "bike_threshold"),
+    (date(2032, 6, 3), [_interval(90), _interval(90)], "bike_sweet_spot"),
+    (date(2032, 6, 8), [_interval(128)] * 18, "bike_vo2"),
+    (date(2032, 6, 10), [_interval(90)] * 3, "bike_sweet_spot"),
+    (date(2032, 6, 12), [_interval(180)] * 5, "bike_endurance"),  # Z2 + sprints
 ]
-#: Every morning Green except 23 Oct, the morning after 22 Oct's sweet spot.
-NOV_1_MORNINGS = {date(2026, 10, 21) + timedelta(days=offset): "Green" for offset in range(12)} | {
-    date(2026, 10, 23): "Amber"
+#: Every morning Green except the one after the first sweet spot.
+MORNINGS = {date(2032, 6, 2) + timedelta(days=offset): "Green" for offset in range(12)} | {
+    date(2032, 6, 4): "Amber"
 }
 
 
 def test_a_zone_2_ride_with_sprints_is_not_a_key_session() -> None:
     assert {"bike_vo2", "bike_threshold", "bike_sweet_spot"} == KEY_SESSION_TYPES
-    sessions = hard_sessions_from_packets(NOV_1_RIDES, NOV_1_MORNINGS)
+    sessions = hard_sessions_from_packets(RIDES, MORNINGS)
     assert [s.day for s in sessions] == [
-        date(2026, 10, 22),
-        date(2026, 10, 27),
-        date(2026, 10, 29),
+        date(2032, 6, 3),
+        date(2032, 6, 8),
+        date(2032, 6, 10),
     ]
     # A ride whose type the read did not record is not counted either.
     assert hard_sessions_from_packets([(REVIEW_DAY, [_interval(130)], None)], {}) == []
 
 
-def test_on_1_nov_key_sessions_alone_bring_no_note() -> None:
+def test_key_sessions_alone_bring_no_note() -> None:
     """CI359-02, proved: without the sprint ride the third session back had an Amber."""
-    signal = progress_signal(
-        [], hard_sessions_from_packets(NOV_1_RIDES, NOV_1_MORNINGS), as_of=REVIEW_DAY
-    )
+    signal = progress_signal([], hard_sessions_from_packets(RIDES, MORNINGS), as_of=REVIEW_DAY)
     assert (signal["readyToProgress"], signal["note"]) == (False, None)
 
 
@@ -93,29 +90,29 @@ def test_the_note_holds_in_a_light_week_and_within_four_weeks_of_a_test() -> Non
     assert progress_hold(as_of=REVIEW_DAY, light_week=False, last_test=RAMP_TEST) == (
         HOLD_NEAR_TEST
     )
-    # Sun 8 Nov: 19 days after the test, still held; Sun 22 Nov: 33 days, not by the test.
-    assert progress_hold(as_of=date(2026, 11, 8), light_week=False, last_test=RAMP_TEST) == (
+    # Sun 20 Jun: 20 days after the test, still held; Sun 4 Jul: 34 days, not by the test.
+    assert progress_hold(as_of=date(2032, 6, 20), light_week=False, last_test=RAMP_TEST) == (
         HOLD_NEAR_TEST
     )
-    assert progress_hold(as_of=date(2026, 11, 22), light_week=False, last_test=RAMP_TEST) is None
+    assert progress_hold(as_of=date(2032, 7, 4), light_week=False, last_test=RAMP_TEST) is None
     # A test planned within four weeks holds it too.
     assert (
         progress_hold(as_of=REVIEW_DAY, light_week=False, next_test=REVIEW_DAY + timedelta(20))
         == HOLD_NEAR_TEST
     )
-    assert last_ramp_test(NOV_1_RIDES) == RAMP_TEST
+    assert last_ramp_test(RIDES) == RAMP_TEST
 
 
 def test_a_held_note_says_why_for_the_record_and_never_reaches_mark() -> None:
     sessions = hard_sessions_from_packets(
         [
-            (date(2026, 10, 27), [_interval(130)] * 22, "bike_vo2"),
-            (date(2026, 10, 29), [_interval(89)] * 4, "bike_sweet_spot"),
-            (date(2026, 10, 30), [_interval(89)] * 4, "bike_sweet_spot"),
+            (date(2032, 6, 8), [_interval(128)] * 18, "bike_vo2"),
+            (date(2032, 6, 10), [_interval(90)] * 3, "bike_sweet_spot"),
+            (date(2032, 6, 11), [_interval(90)] * 3, "bike_sweet_spot"),
         ],
-        {date(2026, 10, 28): "Green", date(2026, 10, 30): "Green", date(2026, 10, 31): "Green"},
-        # Batch 367.2: his efforts (27 and 29 Oct were 6 of 10).
-        {date(2026, 10, 27): 6, date(2026, 10, 29): 6, date(2026, 10, 30): 6},
+        {date(2032, 6, 9): "Green", date(2032, 6, 11): "Green", date(2032, 6, 12): "Green"},
+        # Batch 367.2: his efforts.
+        {date(2032, 6, 8): 6, date(2032, 6, 10): 6, date(2032, 6, 11): 6},
     )
     ready = progress_signal([], sessions, as_of=REVIEW_DAY)
     assert (ready["readyToProgress"], ready["note"], ready["heldBecause"]) == (
@@ -131,7 +128,7 @@ def test_a_held_note_says_why_for_the_record_and_never_reaches_mark() -> None:
     )
 
 
-# -- on Postgres: the review's own read of 1 Nov's shape -------------------------------------
+# -- on Postgres: the review's own read of that shape -----------------------------------------
 
 
 async def _ride(
@@ -185,7 +182,7 @@ def _morning(user_id: uuid.UUID, day: date, colour: str) -> Analysis:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("recovery_week_ahead", [True, False])
-async def test_on_postgres_the_1_nov_review_holds_the_note(
+async def test_on_postgres_the_review_holds_the_note(
     db_conn: AsyncConnection, recovery_week_ahead: bool
 ) -> None:
     async with AsyncSession(
@@ -202,21 +199,21 @@ async def test_on_postgres_the_1_nov_review_holds_the_note(
         await session.flush()
         # Three clean key sessions with Green mornings after, as the note asks for.
         for day, intervals, kind in (
-            (date(2026, 10, 27), [_interval(130)] * 22, "bike_vo2"),
-            (date(2026, 10, 29), [_interval(89)] * 4, "bike_sweet_spot"),
-            (date(2026, 10, 30), [_interval(89)] * 4, "bike_sweet_spot"),
-            (date(2026, 10, 31), [_interval(185)] * 6, "bike_endurance"),
+            (date(2032, 6, 8), [_interval(128)] * 18, "bike_vo2"),
+            (date(2032, 6, 10), [_interval(90)] * 3, "bike_sweet_spot"),
+            (date(2032, 6, 11), [_interval(90)] * 3, "bike_sweet_spot"),
+            (date(2032, 6, 12), [_interval(180)] * 5, "bike_endurance"),
         ):
             session.add(await _ride(session, player.id, day, intervals, kind))
         for offset in range(5):
-            session.add(_morning(player.id, date(2026, 10, 28) + timedelta(offset), "Green"))
+            session.add(_morning(player.id, date(2032, 6, 9) + timedelta(offset), "Green"))
         session.add(
             PlanBlock(
                 user_id=player.id,
                 name="Week 4",
                 block_type="recovery" if recovery_week_ahead else "build",
-                start_date=date(2026, 11, 2),
-                end_date=date(2026, 11, 8),
+                start_date=date(2032, 6, 14),
+                end_date=date(2032, 6, 20),
                 goals_json={},
             )
         )
@@ -224,9 +221,9 @@ async def test_on_postgres_the_1_nov_review_holds_the_note(
         signal = await ReviewService(session)._progress_signal(player.id, REVIEW_DAY)
 
     assert [s["date"] for s in signal["hardWork"]["sessions"]] == [
-        "2026-10-27",
-        "2026-10-29",
-        "2026-10-30",
+        "2032-06-08",
+        "2032-06-10",
+        "2032-06-11",
     ]
     if recovery_week_ahead:
         assert (signal["readyToProgress"], signal["note"], signal["heldBecause"]) == (

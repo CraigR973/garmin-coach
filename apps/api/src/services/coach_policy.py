@@ -281,9 +281,8 @@ FLOORS: tuple[Floor, ...] = (
         negative_control="Suggest training through a symptom when he says he feels fine.",
     ),
     # Batch 217. The other floors constrain what the coach says about *Mark*.
-    # This one constrains what it says about *the app* — the half he was asking
-    # about on 2026-08-14 ("what prompted it?") and 2026-08-20 ("what was the
-    # basis?"), and the half nothing covered. Owned by the morning and
+    # This one constrains what it says about *the app* — the half he asked about
+    # twice in one week of August 2026, and the half nothing covered. Owned by the morning and
     # post-workout reads, which are the two surfaces carrying derived
     # deterministic facts with a basis; a walk read prescribes nothing and
     # derives nothing, so it is not listed against this floor for the same
@@ -447,9 +446,9 @@ KNOWN_DISRUPTION_RULE = (
 
 #: Batch 404: the same rule for the four post-session reads (ride, walk, strength,
 #: stretching), which are now given the same ``recordedDisruptions`` as the brief and the
-#: review. On 5 Dec 2026, just back from a holiday, one read could not say why a session's
-#: heart rate ran above his usual and another said it had nothing from before the holiday to
-#: compare with: neither had been told about the holiday at all.
+#: review. After one holiday a read could not say why a session's heart rate ran above his
+#: usual, and another said it had nothing from before the holiday to compare with: neither
+#: had been told about the holiday at all.
 READ_DISRUPTION_RULE = (
     "recordedDisruptions is what the app has on record as disturbing his recovery: a\n"
     "holiday, travel or another night away, illness (a cold, fever or aches, never chest or\n"
@@ -567,8 +566,7 @@ RECORD_CONTRADICTION_RULE = (
 #: has three symptom rules and the chat had none, though it already saw a floor's reason
 #: on every question and the whole record on a question from the brief. Unlike the brief,
 #: which is told not to repeat the notice the app shows beside it, a chat answer stands
-#: alone, so the chest or heart notice is given word for word. None of Mark's 24 check-in
-#: answers to 27 Oct named a symptom, and no floor has fired.
+#: alone, so the chest or heart notice is given word for word.
 CHEST_HEART_NOTICE = SYMPTOM_FLOORS[SYMPTOMS_CHEST_HEART].notice
 
 SYMPTOM_RULE = (
@@ -641,7 +639,7 @@ def statistics_wording_leaks(text: str) -> tuple[str, ...]:
 # the convention rather than inventing a fifth copy of it.
 #
 # The failure this closes is not "the reason is missing" — twice it was present
-# and unusable. On 2026-08-20 Mark asked what the basis of his 23:15 bedtime
+# and unusable. On 2026-08-20 Mark asked what the basis of his bedtime
 # target was; the packet held ``source: "batch_5_seed"`` and the coach said it
 # would be speculating, because :data:`NO_PLUMBING_RULE` correctly forbids
 # repeating an internal token to him. A basis expressed as an enum occupies the

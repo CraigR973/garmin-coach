@@ -2,13 +2,11 @@
 
 ``complete_matched_planned_workout`` matched on local date + workout category and
 nothing else, so whatever bike row sat on the date was flipped to ``completed`` by
-whatever bike activity arrived. Mark surfaced both halves on 22 September 2026: a
-Zone-2 ride recorded as ``VO₂ (5 × 2:30 @ 119%)``, and a ``Daily Bodyweight
-Workout`` recorded as ``Dumbbells (full-body)``.
+whatever bike activity arrived. Mark surfaced both halves: a Zone-2 ride recorded as
+a VO₂ session, and a bodyweight workout recorded as the dumbbell one.
 
-Every fixture below is a real production shape. The ride numbers are his actual
-22 September activity (normalised power 186 W against FTP 280) and the
-prescriptions are the exact ``structured_workout`` JSON that sat on those rows.
+The fixtures have production's shape, with invented figures: a ride at 171 W
+normalised, against an FTP of 260.
 """
 
 from __future__ import annotations
@@ -30,10 +28,9 @@ from src.services.workout_match import (
     strength_material_difference,
 )
 
-FTP_WATTS = 280
+FTP_WATTS = 260
 
-# The three prescriptions that mattered on 22 September, byte-for-byte from
-# ``coach.planned_workouts.structured_workout``.
+# Prescriptions in the shape of ``coach.planned_workouts.structured_workout``.
 VO2_PRESCRIPTION = {
     "steps": [
         {"ramp": [55, 80], "label": "Warm-up ramp 55→80%", "minutes": 10},
@@ -47,16 +44,16 @@ VO2_PRESCRIPTION = {
         {"label": "Warm-up @55%", "target": "55%", "minutes": 2},
         {
             "block": {
-                "rest": {"powerPct": 60, "durationSec": 210},
-                "work": {"powerPct": 119, "cadenceRpm": 95, "durationSec": 150},
-                "repeat": 5,
+                "rest": {"powerPct": 60, "durationSec": 180},
+                "work": {"powerPct": 116, "cadenceRpm": 95, "durationSec": 180},
+                "repeat": 4,
             },
-            "label": "VO₂ 5×2:30 @119%",
+            "label": "VO₂ 4×3:00 @116%",
         },
         {"ramp": [70, 45], "label": "Cool-down ramp", "minutes": 10},
     ],
     "format": "bike",
-    "summary": "WarmUp v1.3 · Main 5 × 2:30 @119% (3:30 @60% recover) · CoolDown 10 min ramp",
+    "summary": "WarmUp · Main 4 × 3:00 @116% (3:00 @60% recover) · CoolDown 10 min ramp",
 }
 
 Z2_NEUROMUSCULAR_PRESCRIPTION = {
@@ -117,7 +114,7 @@ def _planned(
     return PlannedWorkout(
         id=uuid.uuid4(),
         user_id=user_id or uuid.uuid4(),
-        workout_date=date(2026, 9, 22),
+        workout_date=date(2032, 6, 15),
         version=1,
         title=title,
         workout_type=workout_type,
@@ -131,34 +128,34 @@ def _planned(
 def _ride(
     name: str = "Indoor Cycling",
     *,
-    normalized_power_watts: int | None = 186,
+    normalized_power_watts: int | None = 171,
 ) -> Activity:
-    """Mark's real 22 September ride: 58 min, avg 176 W, max 517 W, NP 186 W."""
+    """An easy ride with a few sprints: 55 min, average 158 W, 171 W normalised."""
     return Activity(
         id=uuid.uuid4(),
         user_id=uuid.uuid4(),
         garmin_activity_id=1,
         activity_name=name,
         activity_type="indoor_cycling",
-        start_utc=datetime(2026, 9, 22, 10, 57),
-        duration_sec=3480.5,
-        avg_power_watts=176,
-        max_power_watts=517,
+        start_utc=datetime(2032, 6, 15, 9, 40),
+        duration_sec=3305.0,
+        avg_power_watts=158,
+        max_power_watts=468,
         normalized_power_watts=normalized_power_watts,
-        avg_heart_rate_bpm=111,
-        max_heart_rate_bpm=125,
+        avg_heart_rate_bpm=118,
+        max_heart_rate_bpm=133,
         raw_summary={},
     )
 
 
-def _strength_activity(name: str, duration_sec: float = 630.6) -> Activity:
+def _strength_activity(name: str, duration_sec: float = 655.0) -> Activity:
     return Activity(
         id=uuid.uuid4(),
         user_id=uuid.uuid4(),
         garmin_activity_id=2,
         activity_name=name,
         activity_type="strength_training",
-        start_utc=datetime(2026, 9, 22, 8, 9),
+        start_utc=datetime(2032, 6, 15, 7, 30),
         duration_sec=duration_sec,
         exclude_from_recovery=True,
         raw_summary={},
@@ -170,14 +167,14 @@ def _strength_activity(name: str, duration_sec: float = 630.6) -> Activity:
 
 def test_a_zone_2_ride_is_not_the_vo2_session_it_was_recorded_as() -> None:
     deviation = bike_material_difference(
-        _planned("VO₂ (5 × 2:30 @ 119%)", "bike_vo2", VO2_PRESCRIPTION),
+        _planned("VO₂ (4 × 3:00 @ 116%)", "bike_vo2", VO2_PRESCRIPTION),
         _ride(),
         ftp_watts=FTP_WATTS,
     )
     assert deviation is not None
     assert deviation["kind"] == "intensity_mismatch"
-    assert deviation["prescribed"]["sustainedWorkPctFtp"] == 119
-    assert deviation["executed"]["normalisedFractionOfFtp"] == 0.664
+    assert deviation["prescribed"]["sustainedWorkPctFtp"] == 116
+    assert deviation["executed"]["normalisedFractionOfFtp"] == 0.658
 
 
 def test_the_ride_he_actually_did_is_still_recorded_as_completed() -> None:
@@ -192,10 +189,10 @@ def test_the_ride_he_actually_did_is_still_recorded_as_completed() -> None:
 @pytest.mark.parametrize(
     ("label", "normalized_power_watts"),
     [
-        # Every genuinely-performed hard session since 15 June 2026 sat at or above
-        # 0.754 of FTP. These are the two closest to the threshold.
-        ("Sweet Spot Touch, 2026-07-02", 211),
-        ("Sweet Spot Light 1×20 @89%, 2026-09-17", 218),
+        # The threshold sits below every hard session he had really ridden. These two are
+        # just above it, in invented watts.
+        ("a short sweet spot", 197),
+        ("one light sweet-spot block", 203),
     ],
 )
 def test_a_real_attempt_at_a_hard_session_is_never_called_a_deviation(
@@ -205,7 +202,7 @@ def test_a_real_attempt_at_a_hard_session_is_never_called_a_deviation(
     assert normalized_power_watts / FTP_WATTS >= EXECUTED_ENDURANCE_CEILING, label
     assert (
         bike_material_difference(
-            _planned("VO₂ (5 × 2:30 @ 119%)", "bike_vo2", VO2_PRESCRIPTION),
+            _planned("VO₂ (4 × 3:00 @ 116%)", "bike_vo2", VO2_PRESCRIPTION),
             _ride(normalized_power_watts=normalized_power_watts),
             ftp_watts=FTP_WATTS,
         )
@@ -226,7 +223,7 @@ def test_an_endurance_prescription_makes_no_claim_at_all() -> None:
 
 @pytest.mark.parametrize(
     ("normalized_power_watts", "ftp_watts"),
-    [(None, FTP_WATTS), (186, None), (186, 0)],
+    [(None, FTP_WATTS), (171, None), (171, 0)],
 )
 def test_the_bike_rule_abstains_rather_than_guessing_a_denominator(
     normalized_power_watts: int | None,
@@ -234,7 +231,7 @@ def test_the_bike_rule_abstains_rather_than_guessing_a_denominator(
 ) -> None:
     assert (
         bike_material_difference(
-            _planned("VO₂ (5 × 2:30 @ 119%)", "bike_vo2", VO2_PRESCRIPTION),
+            _planned("VO₂ (4 × 3:00 @ 116%)", "bike_vo2", VO2_PRESCRIPTION),
             _ride(normalized_power_watts=normalized_power_watts),
             ftp_watts=ftp_watts,
         )
@@ -243,8 +240,8 @@ def test_the_bike_rule_abstains_rather_than_guessing_a_denominator(
 
 
 def test_a_prescription_written_as_prose_abstains() -> None:
-    """The 8 July 2026 row's target was ``VO₂ (see prescription)``, which resolves to
-    no percentage at all. A rule that cannot read the prescription says nothing."""
+    """A target of ``VO₂ (see prescription)`` resolves to no percentage at all. A rule
+    that cannot read the prescription says nothing."""
     planned = _planned(
         "VO₂ (5 × 2 min @ 120%)",
         "bike_vo2",
@@ -265,10 +262,10 @@ def test_a_prescription_written_as_prose_abstains() -> None:
 # -- the strength rule -------------------------------------------------------
 
 
-def test_a_bodyweight_workout_is_not_the_dumbbell_session_mark_flagged() -> None:
+def test_a_bodyweight_workout_is_not_the_dumbbell_session() -> None:
     deviation = strength_material_difference(
         _planned("Dumbbells (full-body)", "strength_maintenance", DUMBBELL_PRESCRIPTION),
-        _strength_activity("Daily Bodyweight Workout"),
+        _strength_activity("Morning Bodyweight"),
     )
     assert deviation is not None
     assert deviation["kind"] == "modality_mismatch"
@@ -280,8 +277,8 @@ def test_a_bodyweight_workout_is_not_the_dumbbell_session_mark_flagged() -> None
     ("planned_title", "prescription", "activity_name"),
     [
         ("Dumbbells (full-body)", DUMBBELL_PRESCRIPTION, "Dumbbell Workout"),
-        ("Bodyweight", BODYWEIGHT_PRESCRIPTION, "Daily Bodyweight Workout"),
-        ("Bodyweight", BODYWEIGHT_PRESCRIPTION, "Weekly Bodyweight Workout"),
+        ("Bodyweight", BODYWEIGHT_PRESCRIPTION, "Morning Bodyweight"),
+        ("Bodyweight", BODYWEIGHT_PRESCRIPTION, "Bodyweight Circuit"),
     ],
 )
 def test_a_strength_session_that_agrees_with_its_prescription_still_completes(
@@ -301,11 +298,10 @@ def test_a_strength_session_that_agrees_with_its_prescription_still_completes(
 @pytest.mark.parametrize(
     ("planned_title", "prescription", "activity_name"),
     [
-        # The activity names no modality — 86 of Mark's strength activities are
-        # ``Recovery Morning Routine`` and the app cannot tell what is in one.
+        # The activity names no modality: the app cannot tell what is in a routine.
         ("Bodyweight", BODYWEIGHT_PRESCRIPTION, "Recovery Morning Routine"),
         # The prescription names none.
-        ("Strength maintenance", {}, "Daily Bodyweight Workout"),
+        ("Strength maintenance", {}, "Morning Bodyweight"),
         ("Recovery Strength + Mobility", {}, "Dumbbell Workout"),
     ],
 )
@@ -359,13 +355,13 @@ def _persisted_ride(user_id: uuid.UUID, garmin_id: int = 9_000_001) -> Activity:
 
 
 @pytest.mark.asyncio
-async def test_the_22_sep_ride_no_longer_completes_the_vo2_row(
+async def test_an_easy_ride_no_longer_completes_the_vo2_row(
     db_conn: AsyncConnection,
 ) -> None:
     async with AsyncSession(bind=db_conn, expire_on_commit=False) as session:
         player = await _seed(session)
         workout = _planned(
-            "VO₂ (5 × 2:30 @ 119%)",
+            "VO₂ (4 × 3:00 @ 116%)",
             "bike_vo2",
             VO2_PRESCRIPTION,
             user_id=player.id,
@@ -415,7 +411,7 @@ async def test_the_bodyweight_session_no_longer_completes_the_dumbbell_row(
             DUMBBELL_PRESCRIPTION,
             user_id=player.id,
         )
-        activity = _strength_activity("Daily Bodyweight Workout")
+        activity = _strength_activity("Morning Bodyweight")
         activity.user_id = player.id
         activity.garmin_activity_id = 9_000_003
         session.add_all([workout, activity])
@@ -432,7 +428,7 @@ async def test_the_bodyweight_session_no_longer_completes_the_dumbbell_row(
 async def test_the_dumbbell_session_arriving_later_still_claims_the_row(
     db_conn: AsyncConnection,
 ) -> None:
-    """31 Aug, 9 Sep and 14 Sep each held both activities against one dumbbell row.
+    """A day can hold both activities against one dumbbell row.
     The bodyweight one must not take it, and the dumbbell one must."""
     async with AsyncSession(bind=db_conn, expire_on_commit=False) as session:
         player = await _seed(session)
@@ -442,10 +438,10 @@ async def test_the_dumbbell_session_arriving_later_still_claims_the_row(
             DUMBBELL_PRESCRIPTION,
             user_id=player.id,
         )
-        bodyweight = _strength_activity("Daily Bodyweight Workout")
+        bodyweight = _strength_activity("Morning Bodyweight")
         bodyweight.user_id = player.id
         bodyweight.garmin_activity_id = 9_000_004
-        dumbbells = _strength_activity("Dumbbell Workout", duration_sec=1291)
+        dumbbells = _strength_activity("Dumbbell Workout", duration_sec=1320)
         dumbbells.user_id = player.id
         dumbbells.garmin_activity_id = 9_000_005
         session.add_all([workout, bodyweight, dumbbells])

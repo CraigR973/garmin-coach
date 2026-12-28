@@ -9,7 +9,7 @@
  */
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** "20 Oct" from "2026-10-20". */
+/** "8 Jun" from "2032-06-08". */
 export function dayMonth(isoDate: string): string {
   const [, month, day] = isoDate.split('-').map(Number);
   return `${day} ${MONTHS[month - 1]}`;

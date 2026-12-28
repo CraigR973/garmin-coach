@@ -1,8 +1,8 @@
 """After a break, the plan picks up from what he last rode (Batch 408, Craig's option c).
 
-On 24 Dec 2026 Mark asked, in two Suggestions, for the plan to see a gap and reshape itself:
-after a holiday, a cold and the recovery weeks either side, his last hard build week was five
-weeks back, yet the plan resumed at the block's next calendar step, above anything he had
+In two Suggestions of December 2026 Mark asked for the plan to see a gap and reshape itself:
+after a break his last hard build week can be weeks
+back, yet the plan resumed at the block's next calendar step, above anything he had
 completed since. Each morning eased the day from that morning's numbers; nothing looked at
 what he had missed. Craig chose both halves of the answer (design and words signed off
 24 Dec 2026, ``docs/drafts/2026-12-24-batch-408-design.md``):

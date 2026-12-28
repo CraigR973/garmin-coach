@@ -1,15 +1,14 @@
 """Batch 304 — a persistent HRV dip counts as clearly off.
 
-The graded verdict rated a week of low HRV "a little off" however long it lasted: seven
-mild autonomic mornings in a row (21-27 Sep) never escalated, and the 7-day marked line
-was set just past his worst week, so it never fired. The trials the engine cites made a
+The graded verdict rated a week of low HRV "a little off" however long it lasted: a run of
+mild autonomic mornings never escalated, and the 7-day marked line was set too far out to
+fire. The trials the engine cites made a
 7-day mean under the smallest worthwhile change a low-intensity day. The 1 Oct review
 softened that to: marked when the 7-day mean has been under it on three or more mornings
 in a row, or is under it with last night under his acute floor (Craig, 1 Oct).
 
-* **The six mornings it changes**, from Mark's own rows (the 295 fixture, extended with
-  21-22 Jul and 27 Sep on 3 Oct): replayed under the rule, against the colour and
-  actions they had before it.
+* **The six mornings it changes** in the invented season (``tests/replay_season.py``):
+  replayed under the rule, against the colour and actions they had before it.
 * **From now on only**: a graded morning stored before the rule replays without it, and
   one stored after replays with it, so the replay reproduces both.
 * **The rule's edges** on a synthetic history: one noisy night stays mild, two mornings
@@ -45,6 +44,15 @@ from src.tools.verdict_replay import (
     _planned_workouts_from_packet,
     replay_morning,
 )
+from tests.replay_season import (
+    DIP_SAT,
+    DIP_SUN,
+    DIP_TUE,
+    DIP_WED,
+    ONE_POOR_NIGHT,
+    RETURN_POOR_NIGHT,
+    RETURN_VO2,
+)
 from tests.test_batch_295_verdict_grading import (
     BASE_HRV,
     DAY,
@@ -65,8 +73,8 @@ def fixture() -> dict[str, Any]:
 
 @pytest.fixture(scope="module")
 def replayed(fixture: dict[str, Any]) -> dict[date, Any]:
-    # Batch 310 holds 21 and 22 Jul at "a little off" again (his HRV back to normal a
-    # week after his July holiday), so 304's own rule is pinned without it.
+    # Batch 310 holds the two mornings after a holiday at "a little off" again (his HRV back
+    # to normal), so 304's own rule is pinned without it.
     return _replayed(fixture, before=310)
 
 
@@ -79,32 +87,31 @@ def _actions(morning: Any) -> list[str]:
     return [item.action for item in morning.graded.actions]
 
 
-# -- the six mornings, from his own rows --------------------------------------------------
+# -- the six mornings -----------------------------------------------------------------------
 
-#: What the replay of every stored morning found on 3 Oct (103 mornings, 6 changed, Red
-#: 4 -> 6), and what these fixture rows reproduce: (before, after) as label and actions.
+#: (before, after), each as the label and the actions.
 SIX: dict[date, tuple[tuple[str, list[str]], tuple[str, list[str]]]] = {
     # Third morning running under the line, after a very poor night: Red, Zone 2 shortened.
-    date(2026, 7, 21): (("Amber", ["as_planned"]), ("Red", [ACTION_SHORTENED_Z2])),
+    RETURN_POOR_NIGHT: (("Amber", ["as_planned"]), ("Red", [ACTION_SHORTENED_Z2])),
     # The VO2 is eased a zone instead of moved or held.
-    date(2026, 7, 22): (("Green (held)", [ACTION_MOVE_OR_HOLD]), ("Amber", [ACTION_EASE_HARD])),
+    RETURN_VO2: (("Green (held)", [ACTION_MOVE_OR_HOLD]), ("Amber", [ACTION_EASE_HARD])),
     # The second night under his floor with the week already low: marked at once.
-    date(2026, 9, 22): (
+    DIP_TUE: (
         ("Green (held)", ["as_planned", ACTION_MOVE_OR_HOLD]),
         ("Amber", ["as_planned", ACTION_EASE_HARD]),
     ),
-    date(2026, 9, 23): (("Green (held)", ["as_planned"]), ("Amber", ["as_planned"])),
-    date(2026, 9, 26): (
+    DIP_WED: (("Green (held)", ["as_planned"]), ("Amber", ["as_planned"])),
+    DIP_SAT: (
         ("Green (held)", ["as_planned", "as_planned"]),
         ("Amber", ["as_planned", "as_planned"]),
     ),
-    # Seven mornings running and a 51-score night: the VO2 becomes a recovery ride.
-    date(2026, 9, 27): (("Amber", [ACTION_EASE_HARD]), ("Red", [ACTION_RECOVERY])),
+    # Seven mornings running and a very poor night: the VO2 becomes a recovery ride.
+    DIP_SUN: (("Amber", [ACTION_EASE_HARD]), ("Red", [ACTION_RECOVERY])),
 }
 
 
 @pytest.mark.parametrize("day", sorted(SIX))
-def test_the_six_mornings_change_as_the_review_replayed_them(
+def test_the_six_mornings_change(
     replayed: dict[date, Any], before: dict[date, Any], day: date
 ) -> None:
     (old_label, old_actions), (new_label, new_actions) = SIX[day]
@@ -113,7 +120,7 @@ def test_the_six_mornings_change_as_the_review_replayed_them(
     assert replayed[day].graded.domain(DOMAIN_AUTONOMIC).rating == "marked"
 
 
-def test_every_other_fixture_morning_keeps_its_colour_and_actions(
+def test_every_other_morning_keeps_its_colour_and_actions(
     replayed: dict[date, Any], before: dict[date, Any]
 ) -> None:
     others = sorted(set(replayed) - set(SIX))
@@ -125,17 +132,17 @@ def test_every_other_fixture_morning_keeps_its_colour_and_actions(
 
 def test_the_words_lead_with_how_long_and_his_numbers(replayed: dict[date, Any]) -> None:
     """The words Craig signed off on Mark's behalf on 3 Oct 2026."""
-    assert replayed[date(2026, 9, 23)].graded.summary == (
+    assert replayed[DIP_WED].graded.summary == (
         "One thing is clearly off: your 7-day HRV average has been below your usual for "
-        "3 mornings running (43 ms against 47)."
+        "3 mornings running (60 ms against 63)."
     )
-    assert replayed[date(2026, 9, 22)].graded.summary == (
+    assert replayed[DIP_TUE].graded.summary == (
         "One thing is clearly off: your HRV has been below your usual this week and was "
-        "low again last night (39 ms against a usual 47)."
+        "low again last night (56 ms against a usual 63)."
     )
-    assert replayed[date(2026, 9, 27)].graded.summary == (
+    assert replayed[DIP_SUN].graded.summary == (
         "Two things are clearly off: your 7-day HRV average has been below your usual for "
-        "7 mornings running (44 ms against 47), and a very poor night's sleep (score 51)."
+        "7 mornings running (60 ms against 63), and a very poor night's sleep (score 49)."
     )
 
 
@@ -144,18 +151,16 @@ def test_the_packet_carries_the_streak_on_the_persistent_reading_only(
 ) -> None:
     [persistent] = [
         signal
-        for signal in replayed[date(2026, 9, 26)]
-        .graded.domain(DOMAIN_AUTONOMIC)
-        .to_packet()["signals"]
+        for signal in replayed[DIP_SAT].graded.domain(DOMAIN_AUTONOMIC).to_packet()["signals"]
         if signal["rating"] == "marked"
     ]
     assert persistent["signal"] == "hrv_7_day_persistent"
     assert persistent["streak"] == 6
     assert persistent["reason"] == (
-        "7-day HRV 43.4 ms has been under his usual 46.9 ms by more than the smallest "
+        "7-day HRV 60.0 ms has been under his usual 63.4 ms by more than the smallest "
         "worthwhile change for 6 mornings in a row."
     )
-    other = replayed[date(2026, 9, 7)].graded.to_packet()["domains"]
+    other = replayed[ONE_POOR_NIGHT].graded.to_packet()["domains"]
     assert all("streak" not in signal for domain in other for signal in domain["signals"])
 
 
@@ -223,8 +228,8 @@ def _replay_as_stored(
 def test_a_morning_graded_before_the_rule_replays_without_it(
     fixture: dict[str, Any], before: dict[date, Any]
 ) -> None:
-    """22 Sep as it would have been stored before 304: no ``hrvPersistence`` key."""
-    day = date(2026, 9, 22)
+    """A morning as it would have been stored before 304: no ``hrvPersistence`` key."""
+    day = DIP_TUE
     references = dict(before[day].graded.references)
     references.pop("hrvPersistence")
 
@@ -238,7 +243,7 @@ def test_a_morning_graded_before_the_rule_replays_without_it(
 def test_a_morning_graded_under_the_rule_replays_with_it(
     fixture: dict[str, Any], replayed: dict[date, Any]
 ) -> None:
-    day = date(2026, 9, 22)
+    day = DIP_TUE
     references = dict(replayed[day].graded.references)
     assert references["hrvPersistence"] is True
 
@@ -411,6 +416,6 @@ def test_the_two_lines_set_past_his_worst_value_say_so(key: str) -> None:
 
 
 def test_the_line_that_never_fires_says_so() -> None:
-    # The 7-day marked line first fired on 4 Oct 2026, his holiday week; Batch 310
+    # The 7-day marked line has fired since, on a week that held a holiday; Batch 310
     # corrects its reason and pins it.
     assert "never fired" in THRESHOLDS["recovery_time_marked_hours"].reason

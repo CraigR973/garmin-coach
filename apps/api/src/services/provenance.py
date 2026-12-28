@@ -1,8 +1,8 @@
 """Show the working behind a derived figure (Batch 273).
 
 Mark's only remedy when a number looks wrong is to say so, and the coach's only
-remedy is to agree with him and be powerless. The 7–13 September bedroom peak is
-the case: a 21.4 °C "overnight" reading that was an afternoon sample, visible to
+remedy is to agree with him and be powerless. One week's bedroom peak is
+the case: an "overnight" reading that was an afternoon sample, visible to
 nobody, argued about for days. **A figure he can see the derivation of turns him
 from a complainant into a debugger.**
 
@@ -112,8 +112,8 @@ def window(
 ) -> dict[str, Any]:
     """The stretch of time a figure was derived over.
 
-    ``kind`` is the *provenance* of the window itself, which is the distinction the
-    7–13 September argument turned on: a figure measured over the real sleep window
+    ``kind`` is the *provenance* of the window itself, which is the distinction that
+    argument turned on: a figure measured over the real sleep window
     and one measured over a clock fallback are not the same figure, and a panel that
     cannot say which it used invites the reader to assume the better one.
     """

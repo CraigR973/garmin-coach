@@ -3,8 +3,8 @@
 The morning row is stored when the morning is graded, with its prose empty, and the
 brief is written into it afterwards. Before this batch the row was written only after
 the paid call returned, so an Anthropic outage took the colour, the medical floors, the
-plan lines and the ride changes with the prose: on 21 Jul 2026 Mark checked in at 08:35
-UTC and had no colour until 18:07, on a Red day.
+plan lines and the ride changes with the prose: one Red morning Mark checked in and had
+no colour until the evening.
 
 302.5's tests. The pure ones pin the rules; the Postgres ones at the foot run the real
 pipeline through a credit 400 and a spend-cap 400 and show what is left standing.
@@ -1080,7 +1080,7 @@ def _savepoint_session(db_conn: AsyncConnection) -> AsyncSession:
 async def _seed_morning(
     session: AsyncSession, *, symptoms: str | None, notes: str | None = None
 ) -> tuple[Profile, ManualEntry, PlannedWorkout]:
-    """7 Sep's shape (one very poor night, a VO2 session planned), with his check-in."""
+    """One very poor night, a VO2 session planned, with his check-in."""
     user_id = uuid.uuid4()
     player = Profile(
         id=user_id,
@@ -1365,7 +1365,7 @@ async def test_on_postgres_a_note_unread_in_an_outage_is_read_when_he_tries_agai
 
         [stored] = await _mornings(session, user_id)
         stored_id = stored.id
-        assert stored.verdict == "Amber"  # 7 Sep's shape without the note
+        assert stored.verdict == "Amber"  # one very poor night, without the note
         assert stored.context_packet["verdict"]["notesReading"]["status"] == NOTES_FAILED
         serialized = _serialize_analysis(stored)
         assert serialized is not None

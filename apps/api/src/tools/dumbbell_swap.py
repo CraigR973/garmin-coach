@@ -1,7 +1,7 @@
 """Swap two dumbbell moves in his upcoming sessions, on Craig's decision (Batch 402).
 
-On 24 Nov 2026 Mark said the reverse lunge (Dumbbells A) and the step-up (Dumbbells B) were
-hard on his knees. Craig chose a glute bridge and a goblet squat in their place (5 Dec,
+Craig chose a glute bridge in place of the reverse lunge (Dumbbells A) and a goblet squat in
+place of the step-up (Dumbbells B) (5 Dec,
 Decision #524). The next plan's template, the watch's moves and A's harder-version line
 change in code; this command changes the sessions already planned.
 

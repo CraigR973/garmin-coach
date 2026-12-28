@@ -1,9 +1,9 @@
 """Batch 300 — in a light week, only a mild concern holds the session.
 
 Since Batch 296 a consolidation, taper, recovery or rest week held every bike session on
-an Amber or held morning, so in W12 (5–11 Oct 2026) and W13 (12–18 Oct) only a Red or a
-floor changed a ride: Thursday 8 Oct's "Sweet Spot (1 × 30 min @ 89%)" would have been
-ridden in full after a sub-60 night, which Mark's own June protocol makes a Red day.
+an Amber or held morning, so only a Red or a floor changed a ride there: a Sweet Spot
+session would have been ridden in full after a sub-60 night, which Mark's own protocol
+makes a Red day.
 
 The rule (Craig, 1 Oct 2026, amending Decisions #366 and #367): in a light week a
 morning with nothing clearly off holds the session as before, including an Amber made of
@@ -54,59 +54,72 @@ from src.services.verdict_grading import (
     grade,
 )
 from src.services.workout_delivery import build_structured_workout_ir
+from tests.replay_season import (
+    DIP_FRI,
+    DIP_MON,
+    DIP_SAT,
+    DIP_THU,
+    DIP_TUE,
+    DIP_WED,
+    ILLNESS_NIGHT,
+    ONE_POOR_NIGHT,
+    RECOVERY_FRI,
+    RECOVERY_SAT,
+    RECOVERY_SUN,
+)
 from tests.test_batch_295_verdict_grading import _inputs, _load_fixture, _replayed
 from tests.test_batch_296_graded_colour import _seed_one_poor_night
 
-# Mark's real W12 and W13 sessions, as production holds them (read-only, 1 Oct 2026).
+# A light week's sessions, in the shape the plan import writes them, with invented doses.
 _WARM_UP: list[dict[str, Any]] = [
-    {"ramp": [55, 80], "label": "Warm-up ramp 55→80%", "minutes": 8},
+    {"ramp": [50, 75], "label": "Warm-up ramp 50→75%", "minutes": 9},
     {
-        "label": "Primer 2×30s @100% / 55%",
-        "target": "100%",
-        "pattern": "2 x 30s / 30s @55%",
+        "label": "Primer 3×20s @105% / 50%",
+        "target": "105%",
+        "pattern": "3 x 20s / 40s @50%",
         "cadenceRpm": 95,
     },
-    {"label": "Warm-up @72%", "target": "72%", "minutes": 3},
-    {"label": "Warm-up @55%", "target": "55%", "minutes": 2},
+    {"label": "Warm-up @70%", "target": "70%", "minutes": 4},
+    {"label": "Warm-up @50%", "target": "50%", "minutes": 2},
 ]
-W12_SWEET_SPOT: dict[str, Any] = {
+LIGHT_SWEET_SPOT: dict[str, Any] = {
     "format": "bike",
     "steps": [
         *_WARM_UP,
-        {"label": "Sweet Spot 1×30 min @89%", "target": "89%", "minutes": 30, "cadenceRpm": 90},
-        {"label": "Recover @60%", "target": "60%", "minutes": 3},
-        {"ramp": [70, 45], "label": "Cool-down ramp", "minutes": 10},
+        {"label": "Sweet Spot 1×21 min @90%", "target": "90%", "minutes": 21, "cadenceRpm": 88},
+        {"label": "Recover @55%", "target": "55%", "minutes": 4},
+        {"ramp": [65, 45], "label": "Cool-down ramp", "minutes": 7},
     ],
 }
-W13_VO2_PRIMER: dict[str, Any] = {
+VO2_PRIMER: dict[str, Any] = {
     "format": "bike",
     "steps": [
-        {"ramp": [55, 80], "label": "Warm-up ramp 55→80%", "minutes": 8},
-        {"label": "Primer 2×30s @100%", "target": "100%", "minutes": 1, "cadenceRpm": 95},
-        {"label": "Warm-up @72%", "target": "72%", "minutes": 2},
-        {"label": "Warm-up @55%", "target": "55%", "minutes": 2},
-        {"label": "VO₂ 3×1min @120%", "target": "120%", "pattern": "3 x 1min / 2min @60%"},
-        {"ramp": [70, 45], "label": "Cool-down ramp", "minutes": 8},
+        {"ramp": [50, 75], "label": "Warm-up ramp 50→75%", "minutes": 9},
+        {"label": "Primer 1×45s @105%", "target": "105%", "minutes": 1, "cadenceRpm": 95},
+        {"label": "Warm-up @70%", "target": "70%", "minutes": 3},
+        {"label": "Warm-up @50%", "target": "50%", "minutes": 2},
+        {"label": "VO₂ 2×2min @117%", "target": "117%", "pattern": "2 x 2min / 3min @55%"},
+        {"ramp": [65, 45], "label": "Cool-down ramp", "minutes": 7},
     ],
 }
-W13_SWEET_SPOT_PRIMER: dict[str, Any] = {
+SWEET_SPOT_PRIMER: dict[str, Any] = {
     "format": "bike",
     "steps": [
         *_WARM_UP,
-        {"label": "Sweet Spot 1×12 min @89%", "target": "89%", "minutes": 12, "cadenceRpm": 90},
-        {"ramp": [70, 45], "label": "Cool-down ramp", "minutes": 8},
+        {"label": "Sweet Spot 1×8 min @90%", "target": "90%", "minutes": 8, "cadenceRpm": 88},
+        {"ramp": [65, 45], "label": "Cool-down ramp", "minutes": 7},
     ],
 }
-W12_Z2: dict[str, Any] = {
+LIGHT_Z2: dict[str, Any] = {
     "format": "bike",
     "steps": [
-        {"ramp": [55, 80], "label": "Warm-up ramp 55→80%", "minutes": 10},
-        {"label": "Z2 @65%", "target": "65%", "minutes": 40},
-        {"ramp": [60, 40], "label": "Cool-down ramp", "minutes": 10},
+        {"ramp": [50, 75], "label": "Warm-up ramp 50→75%", "minutes": 9},
+        {"label": "Z2 @66%", "target": "66%", "minutes": 34},
+        {"ramp": [60, 45], "label": "Cool-down ramp", "minutes": 7},
     ],
 }
 
-THU_8_OCT = date(2026, 10, 8)
+THURSDAY = date(2026, 3, 12)
 HOLD_LINE = GRADED_LIGHT_WEEK_LINE.format(week="consolidation")
 
 
@@ -116,7 +129,7 @@ def _ride(
     title: str,
     workout_type: str,
     minutes: int,
-    day: date = THU_8_OCT,
+    day: date = THURSDAY,
 ) -> PlannedWorkout:
     return PlannedWorkout(
         id=uuid.uuid4(),
@@ -136,21 +149,21 @@ def _ride(
 
 def _sweet_spot() -> PlannedWorkout:
     return _ride(
-        W12_SWEET_SPOT,
-        title="Sweet Spot (1 × 30 min @ 89%)",
+        LIGHT_SWEET_SPOT,
+        title="Sweet Spot (1 × 21 min @ 90%)",
         workout_type="bike_sweet_spot",
-        minutes=58,
+        minutes=50,
     )
 
 
 def _z2() -> PlannedWorkout:
-    return _ride(W12_Z2, title="Z2", workout_type="bike_endurance", minutes=60)
+    return _ride(LIGHT_Z2, title="Z2", workout_type="bike_endurance", minutes=50)
 
 
 def _light(
     workouts: list[PlannedWorkout], *, block: str = "consolidation", **morning: Any
 ) -> GradingInputs:
-    """One W12 or W13 morning: the engine's grid inputs, inside a light week.
+    """One light-week morning: the engine's grid inputs, inside a light week.
 
     Batch 306 offers a tired morning (sleep or feel marked) Mark's pick instead of the
     plain ease; these tests pin 300's own rule, that a marked domain takes the ordinary
@@ -177,7 +190,7 @@ def _plan_lines(verdict: GradedVerdict, workouts: list[PlannedWorkout]) -> list[
 # -- 300.2: a marked domain eases, anything milder holds ------------------------------------
 
 
-def test_w12s_sweet_spot_eases_after_a_very_poor_night() -> None:
+def test_a_light_weeks_sweet_spot_eases_after_a_very_poor_night() -> None:
     """A 55 sleep score is one clearly-off domain: Amber, and the hard work eases a zone."""
     ride = _sweet_spot()
     verdict = grade(_light([ride], sleep_score=55))
@@ -211,7 +224,7 @@ def test_two_mild_concerns_and_nothing_marked_hold_it() -> None:
 
 
 def test_a_zone_two_ride_is_as_planned_on_a_clearly_off_morning() -> None:
-    """4 Jul 2026's shape: a consolidation week, a very poor night, an easy spin.
+    """A consolidation week, a very poor night, an easy spin.
 
     The ride is the same one a hold would have kept; the day reads as any other Amber.
     """
@@ -388,41 +401,41 @@ def _main_set(ir: dict[str, Any], label: str) -> set[int]:
     ("structured", "title", "workout_type", "minutes", "block", "main_set", "planned", "eased"),
     [
         pytest.param(
-            W12_SWEET_SPOT,
-            "Sweet Spot (1 × 30 min @ 89%)",
+            LIGHT_SWEET_SPOT,
+            "Sweet Spot (1 × 21 min @ 90%)",
             "bike_sweet_spot",
-            58,
+            50,
             "consolidation",
-            "Sweet Spot 1×30 min",
-            89,
-            76,
-            id="w12_sweet_spot",
+            "Sweet Spot 1×21 min",
+            90,
+            77,
+            id="consolidation_sweet_spot",
         ),
         pytest.param(
-            W13_VO2_PRIMER,
-            "VO₂ Primer (3 × 1 min @ 120%)",
+            VO2_PRIMER,
+            "VO₂ Primer (2 × 2 min @ 117%)",
             "bike_vo2",
-            30,
+            32,
             "taper",
-            "VO₂ 3×1min",
-            120,
+            "VO₂ 2×2min",
+            117,
             94,
-            id="w13_vo2_primer",
+            id="taper_vo2_primer",
         ),
         pytest.param(
-            W13_SWEET_SPOT_PRIMER,
-            "Sweet Spot Primer (1 × 12 min @ 89%)",
+            SWEET_SPOT_PRIMER,
+            "Sweet Spot Primer (1 × 8 min @ 90%)",
             "bike_sweet_spot",
-            35,
+            33,
             "taper",
-            "Sweet Spot 1×12 min",
-            89,
-            76,
-            id="w13_sweet_spot_primer",
+            "Sweet Spot 1×8 min",
+            90,
+            77,
+            id="taper_sweet_spot_primer",
         ),
     ],
 )
-def test_his_real_light_week_sessions_ease_a_zone_at_full_length(
+def test_light_week_sessions_ease_a_zone_at_full_length(
     structured: dict[str, Any],
     title: str,
     workout_type: str,
@@ -460,22 +473,22 @@ def test_his_real_light_week_sessions_ease_a_zone_at_full_length(
     assert _main_set(held, main_set) == {planned}
 
 
-# -- 300.5: no fixture morning changes colour or action -------------------------------------
+# -- 300.5: no season morning changes colour or action --------------------------------------
 
-#: The committed September fixture, replayed before this batch (label, then each live
-#: session's action). 18–20 Sep sat in W09 RECOVERY.
+#: The invented season, replayed before this batch (label, then each live session's
+#: action). The first three May mornings sit in a recovery week.
 FIXTURE_MORNINGS: dict[date, tuple[str, list[str]]] = {
-    date(2026, 7, 16): ("Amber", []),
-    date(2026, 9, 7): ("Amber", ["as_planned"]),
-    date(2026, 9, 18): ("Green", []),
-    date(2026, 9, 19): ("Green (held)", ["hold_targets"]),
-    date(2026, 9, 20): ("Green", ["as_planned"]),
-    date(2026, 9, 21): ("Amber", []),
-    date(2026, 9, 22): ("Green (held)", ["as_planned", "move_or_hold"]),
-    date(2026, 9, 23): ("Green (held)", ["as_planned"]),
-    date(2026, 9, 24): ("Amber", ["ease_hard"]),
-    date(2026, 9, 25): ("Amber", []),
-    date(2026, 9, 26): ("Green (held)", ["as_planned", "as_planned"]),
+    ILLNESS_NIGHT: ("Amber", []),
+    ONE_POOR_NIGHT: ("Amber", ["as_planned"]),
+    RECOVERY_FRI: ("Green", []),
+    RECOVERY_SAT: ("Green (held)", ["hold_targets"]),
+    RECOVERY_SUN: ("Green", ["as_planned"]),
+    DIP_MON: ("Amber", []),
+    DIP_TUE: ("Green (held)", ["as_planned", "move_or_hold"]),
+    DIP_WED: ("Green (held)", ["as_planned"]),
+    DIP_THU: ("Amber", ["ease_hard"]),
+    DIP_FRI: ("Amber", []),
+    DIP_SAT: ("Green (held)", ["as_planned", "as_planned"]),
 }
 
 
@@ -484,7 +497,8 @@ def test_the_replayed_fixture_mornings_keep_their_colour_and_actions() -> None:
     # mornings, and its tests pin that.
     replayed = _replayed(_load_fixture(), before=304)
 
-    # Batch 304 added 21-22 Jul and 27 Sep to the fixture; this pins the mornings 300 knew.
+    # Batch 304 added the two mornings after a holiday and the dip's Sunday; this pins the
+    # mornings 300 knew.
     assert {
         day: (morning.graded.label, _actions(morning.graded))
         for day, morning in replayed.items()
@@ -507,10 +521,10 @@ def test_the_replayed_fixture_mornings_keep_their_colour_and_actions() -> None:
 async def test_one_very_poor_night_eases_the_hard_session_in_the_real_packet(
     db_conn: AsyncConnection, block_type: str, expected_action: str
 ) -> None:
-    """7 Sep's shape (sleep 53, nothing else off) on a hard day, in and out of a light week."""
+    """A sleep score of 50 and nothing else off, on a hard day, in and out of a light week."""
     session_factory = async_sessionmaker(bind=db_conn, expire_on_commit=False)
     user_id = uuid.uuid4()
-    day = date(2026, 9, 7)
+    day = date(2026, 8, 5)
     async with session_factory() as session:
         player = Profile(
             id=user_id,

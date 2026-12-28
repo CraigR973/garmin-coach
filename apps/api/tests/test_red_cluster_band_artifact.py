@@ -1,16 +1,11 @@
 """Batch 270 — a two-day Garmin recalibration must not restructure a build week.
 
-On 21 September 2026 a ``rearrange_proposal`` fired on a cluster of 18, 19 and
-21 September and proposed moving Mark's Tuesday VO2 to Saturday. **Two of its
-three days are the band excursion Batch 271 detects** — Garmin's floor rose
-45 -> 46 for exactly two days while his own reading held, and on the 18th rose.
-He declined the proposal, and had predicted the propagation in writing an hour
-before it fired.
+A ``rearrange_proposal`` once fired on a cluster of three Reds and proposed moving Mark's
+VO2 session, though **two of its three days were the band excursion Batch 271 detects**:
+Garmin's floor rose for exactly two days while his own reading held. He declined it.
 
-The series here is production, morning phase, read 2026-09-22. It runs from
-28 August because the detector's band reference is 14 days and a fixture shorter
-than the window the code reads tests a different regime than production — the
-mistake Batch 271 shipped once and the production smoke caught.
+The nights are the invented series of ``tests/moved_band.py``, the same shape: two Reds of
+the band's making, then two genuine ones.
 """
 
 from __future__ import annotations
@@ -25,40 +20,11 @@ from src.services.chronic_patterns import (
     _qualify_red_morning,
     _red_day_evidence,
 )
+from tests.moved_band import CRASH, FLOOR_RAISED, FLOOR_STILL_RAISED, SERIES, STILL_LOW
 
-# (day, overnight, weekly, floor, ceiling) — coach.daily_metrics, phase=morning
-SERIES: tuple[tuple[date, int, int, int, int], ...] = (
-    (date(2026, 8, 28), 43, 49, 44, 56),
-    (date(2026, 8, 29), 48, 48, 44, 56),
-    (date(2026, 8, 30), 44, 47, 44, 56),
-    (date(2026, 8, 31), 47, 47, 44, 56),
-    (date(2026, 9, 1), 44, 46, 44, 56),
-    (date(2026, 9, 2), 50, 46, 44, 56),
-    (date(2026, 9, 3), 51, 47, 44, 56),
-    (date(2026, 9, 4), 54, 48, 44, 56),
-    (date(2026, 9, 5), 51, 49, 44, 56),
-    (date(2026, 9, 6), 49, 49, 44, 56),
-    (date(2026, 9, 7), 48, 49, 44, 56),
-    (date(2026, 9, 8), 43, 49, 44, 56),
-    (date(2026, 9, 9), 49, 49, 44, 56),
-    (date(2026, 9, 10), 51, 49, 44, 56),
-    (date(2026, 9, 11), 52, 49, 45, 56),
-    (date(2026, 9, 12), 48, 48, 45, 56),
-    (date(2026, 9, 13), 42, 47, 45, 56),
-    (date(2026, 9, 14), 47, 47, 45, 56),
-    (date(2026, 9, 15), 42, 47, 45, 56),
-    (date(2026, 9, 16), 44, 47, 45, 56),
-    (date(2026, 9, 17), 43, 45, 45, 56),
-    (date(2026, 9, 18), 48, 45, 46, 56),
-    (date(2026, 9, 19), 45, 45, 46, 56),
-    (date(2026, 9, 20), 46, 45, 45, 55),
-    (date(2026, 9, 21), 37, 44, 45, 55),
-    (date(2026, 9, 22), 39, 43, 45, 55),
-)
-
-AS_OF = date(2026, 9, 21)
-#: The real cluster the 21 September rearrange_proposal fired on.
-REAL_CLUSTER = (date(2026, 9, 18), date(2026, 9, 19), date(2026, 9, 21))
+AS_OF = CRASH
+#: The three Reds a proposal would fire on.
+CLUSTER = (FLOOR_RAISED, FLOOR_STILL_RAISED, CRASH)
 
 
 def _recovery_days() -> list[RecoveryDay]:
@@ -70,7 +36,7 @@ def _recovery_days() -> list[RecoveryDay]:
             hrv_status="unbalanced" if overnight < floor or weekly < floor else "balanced",
             hrv_baseline_low_ms=floor,
             hrv_baseline_high_ms=ceiling,
-            resting_heart_rate_bpm=44,
+            resting_heart_rate_bpm=52,
         )
         for day, overnight, weekly, floor, ceiling in SERIES
     ]
@@ -101,34 +67,34 @@ def _counted(days: tuple[date, ...], evidence: dict[date, RedDayEvidence]) -> in
 
 def test_the_two_excursion_days_are_classified_as_artifacts() -> None:
     evidence = _evidence()
-    assert evidence[date(2026, 9, 18)].band_artifact is True
-    assert evidence[date(2026, 9, 19)].band_artifact is True
-    assert evidence[date(2026, 9, 18)].band_artifact_reason is not None
+    assert evidence[FLOOR_RAISED].band_artifact is True
+    assert evidence[FLOOR_STILL_RAISED].band_artifact is True
+    assert evidence[FLOOR_RAISED].band_artifact_reason is not None
 
 
 def test_the_genuine_reds_are_not_artifacts() -> None:
-    """21 and 22 Sep: overnight 37 and 39 against a floor that never moved."""
+    """Overnight 48 and 50 against a floor of 57 that did not move."""
     evidence = _evidence()
-    assert evidence[date(2026, 9, 21)].band_artifact is False
-    assert evidence[date(2026, 9, 22)].band_artifact is False
+    assert evidence[CRASH].band_artifact is False
+    assert evidence[STILL_LOW].band_artifact is False
 
 
-def test_the_real_cluster_no_longer_reaches_the_rearrange_threshold() -> None:
-    """18, 19, 21 Sep counted 3 and fired a proposal; it must now count 1."""
-    counted = _counted(REAL_CLUSTER, _evidence())
+def test_the_cluster_no_longer_reaches_the_rearrange_threshold() -> None:
+    """Three Reds counted 3 and fired a proposal; they must now count 1."""
+    counted = _counted(CLUSTER, _evidence())
     assert counted == 1
     assert counted < CHRONIC_ACTION_RED_THRESHOLD
 
 
 def test_two_genuine_reds_still_fire() -> None:
     """The rail this batch must not weaken."""
-    counted = _counted((date(2026, 9, 21), date(2026, 9, 22)), _evidence())
+    counted = _counted((CRASH, STILL_LOW), _evidence())
     assert counted == 2
     assert counted >= CHRONIC_ACTION_RED_THRESHOLD
 
 
 def test_an_artifact_and_a_genuine_red_together_do_not_fire() -> None:
-    counted = _counted((date(2026, 9, 19), date(2026, 9, 21)), _evidence())
+    counted = _counted((FLOOR_STILL_RAISED, CRASH), _evidence())
     assert counted == 1
     assert counted < CHRONIC_ACTION_RED_THRESHOLD
 
@@ -160,16 +126,16 @@ def test_the_artifact_does_not_spend_a_shared_exclusion() -> None:
     """
     evidence = _evidence()
     tagged = RedDayEvidence(
-        calendar_date=date(2026, 9, 18),
-        hrv_ms=evidence[date(2026, 9, 18)].hrv_ms,
+        calendar_date=FLOOR_RAISED,
+        hrv_ms=evidence[FLOOR_RAISED].hrv_ms,
         hrv_status="unbalanced",
-        hrv_floor_ms=46.0,
+        hrv_floor_ms=58.0,
         check_in_reasons=("alcohol",),
         band_artifact=True,
         band_artifact_reason="floor moved, reading held",
     )
     q = _qualify_red_morning(
-        date(2026, 9, 18),
+        FLOOR_RAISED,
         tagged,
         as_of=AS_OF,
         allow_acute_exclusion=True,
@@ -183,8 +149,8 @@ def test_the_artifact_does_not_spend_a_shared_exclusion() -> None:
 def test_the_reason_is_inspectable_in_the_packet() -> None:
     evidence = _evidence()
     q = _qualify_red_morning(
-        date(2026, 9, 18),
-        evidence[date(2026, 9, 18)],
+        FLOOR_RAISED,
+        evidence[FLOOR_RAISED],
         as_of=AS_OF,
         allow_acute_exclusion=True,
         allow_training_debt_exclusion=True,

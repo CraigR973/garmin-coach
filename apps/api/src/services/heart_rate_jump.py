@@ -1,8 +1,7 @@
 """A heart-rate jump on the bike, found in the ride's own trace (Batch 370.2, HS361-05).
 
-On 24 Sep, steady at 136 bpm and 250 W, his heart rate read 186 → 197 → 191 → 181 within
-about nine seconds with no change in power, and he stopped pedalling. His note blamed the
-strap, and the post-ride read called it a sensor artefact and asked him nothing. Most such
+A trace can show the heart rate leap by tens of beats within seconds while the power holds
+steady, and the post-ride read used to call that a sensor artefact and ask nothing. Most such
 spikes are a dry or slipping strap, but abrupt onset at a steady effort is also the pattern
 of a re-entrant tachycardia, and lifelong endurance athletes carry about 2.5 times the risk
 of atrial fibrillation. The sports-medicine answer is to ask him once, neutrally, whether he
@@ -64,8 +63,8 @@ def recorded_max_bpm(ride_maxima: Sequence[int | None]) -> int | None:
     """The highest heart rate he has recorded on a ride, from the rides' summaries.
 
     A lone highest more than :data:`OUTLIER_BPM` above the next is set aside, so one spike
-    (24 Sep's 197, against 160 on every other ride) never raises the bar for the next;
-    ``None`` with fewer than :data:`MIN_RIDES_FOR_MAX` rides.
+    never raises the bar for the next; ``None`` with fewer than :data:`MIN_RIDES_FOR_MAX`
+    rides.
     """
 
     maxima = sorted(value for value in ride_maxima if value)
@@ -79,8 +78,8 @@ def find_heart_rate_jump(
 ) -> HeartRateJump | None:
     """The first heart-rate jump in one ride's samples, or ``None``.
 
-    Measured on his 58 rides with a trace since March 2026 (sampled every 2 seconds): it
-    finds 24 Sep (136 to 197 in 6 seconds at minute 29) and nothing else.
+    Measured on every stored ride with a trace (sampled every 2 seconds), it flags no
+    ordinary effort.
     """
 
     points = [
@@ -121,7 +120,7 @@ def _jump_at(
     steady = _steady_level(points, low_t)
     if steady is None or abs(steady - low_hr) > STEADY_WITHIN_BPM:
         return None
-    # Where it peaked, in the seconds after it crossed the line (24 Sep: 186, then 197).
+    # Where it peaked, in the seconds after it crossed the line: a jump can climb further.
     peak_t, peak_hr, _ = max(
         (point for point in points[index : index + 20] if point[0] - t <= PEAK_SECONDS),
         key=lambda point: point[1],

@@ -2,11 +2,11 @@
 
 The check-in form has saved ``bp_systolic`` and ``bp_diastolic`` since July, and
 the morning read has always received them, but the chat's check-in view did
-not. On 2026-10-14 the coach told Mark blood pressure was not a check-in field
-and that it could not see the reading he had entered about twenty minutes
-earlier. The view is shared by today's entries, the since-this-read delta and
-the ``get_check_ins`` lookup, so one definition fixes all three. Supplements
-joined on 22 Oct by Craig's decision, the same way as food.
+not. The coach once told Mark blood pressure was not a check-in field and that
+it could not see a reading he had just entered. The view is shared by today's
+entries, the since-this-read delta and the ``get_check_ins`` lookup, so one
+definition fixes all three. Supplements joined on 22 Oct by Craig's decision,
+the same way as food.
 
 The serializer and parity tests are pure. The three path tests need a real
 Postgres and skip locally (no Postgres on the dev Mac); CI runs them. The
@@ -80,7 +80,7 @@ def _entry(
 
 def test_the_chat_check_in_view_carries_blood_pressure() -> None:
     view = check_in_state(
-        _entry(datetime.combine(DAY, time(8, 38)), systolic=128, diastolic=82),
+        _entry(datetime.combine(DAY, time(8, 12)), systolic=128, diastolic=82),
     )
 
     assert view["bpSystolic"] == 128
@@ -90,7 +90,7 @@ def test_the_chat_check_in_view_carries_blood_pressure() -> None:
 def test_a_check_in_without_a_reading_says_null_rather_than_dropping_the_field() -> None:
     """A missing key would read as "the coach is not given blood pressure",
     which is the defect; null reads as "no reading on this check-in"."""
-    view = check_in_state(_entry(datetime.combine(DAY, time(8, 59)), feel="Legs heavy"))
+    view = check_in_state(_entry(datetime.combine(DAY, time(8, 41)), feel="Legs heavy"))
 
     assert "bpSystolic" in view
     assert "bpDiastolic" in view
@@ -99,13 +99,13 @@ def test_a_check_in_without_a_reading_says_null_rather_than_dropping_the_field()
 
 
 def test_the_chat_check_in_view_carries_what_he_logged_taking() -> None:
-    view = check_in_state(_entry(datetime.combine(DAY, time(8, 38)), supplements=MAGNESIUM))
+    view = check_in_state(_entry(datetime.combine(DAY, time(8, 12)), supplements=MAGNESIUM))
 
     assert view["supplements"] == MAGNESIUM
 
 
 def test_a_check_in_with_no_supplements_says_null_as_food_does() -> None:
-    view = check_in_state(_entry(datetime.combine(DAY, time(8, 59)), feel="Legs heavy"))
+    view = check_in_state(_entry(datetime.combine(DAY, time(8, 41)), feel="Legs heavy"))
 
     assert "supplements" in view
     assert view["supplements"] is None
@@ -114,7 +114,7 @@ def test_a_check_in_with_no_supplements_says_null_as_food_does() -> None:
 
 def test_the_chat_view_keeps_every_morning_read_field_or_names_why_not() -> None:
     row = _entry(
-        datetime.combine(DAY, time(8, 38)), systolic=128, diastolic=82, supplements=MAGNESIUM
+        datetime.combine(DAY, time(8, 12)), systolic=128, diastolic=82, supplements=MAGNESIUM
     )
     morning = set(_manual_entry_packet(row))
     chat = set(check_in_state(row))
@@ -146,32 +146,32 @@ async def _profile(session: AsyncSession, name: str) -> Profile:
 async def test_todays_reading_reaches_the_coach_beside_a_later_check_in(
     db_conn: AsyncConnection,
 ) -> None:
-    """The 14 Oct shape: a morning check-in with a reading, then a later one
-    without, and a question from Home a few minutes after both."""
+    """A morning check-in with a reading, then a later one without, and a
+    question from Home a few minutes after both."""
     async with AsyncSession(bind=db_conn, expire_on_commit=False) as session:
         player = await _profile(session, "Blood pressure today")
         morning = _entry(
-            datetime.combine(DAY, time(8, 38)),
+            datetime.combine(DAY, time(8, 12)),
             systolic=128,
             diastolic=82,
             supplements=MAGNESIUM,
             user_id=player.id,
         )
-        later = _entry(datetime.combine(DAY, time(8, 59)), feel="Legs heavy", user_id=player.id)
+        later = _entry(datetime.combine(DAY, time(8, 41)), feel="Legs heavy", user_id=player.id)
         session.add_all([morning, later])
         await session.commit()
 
         context = await ChatContextService(session).build(
             player,
             None,
-            asked_at_utc=datetime.combine(DAY, time(9, 1)),
+            asked_at_utc=datetime.combine(DAY, time(8, 50)),
             origin=CoachOrigin(kind="home", subject_date=DAY),
         )
 
     entries = context.app_state["todayCheckIns"]["entries"]
     assert [entry["entryAtUtc"] for entry in entries] == [
-        "2026-07-30T08:59:00Z",
-        "2026-07-30T08:38:00Z",
+        "2026-07-30T08:41:00Z",
+        "2026-07-30T08:12:00Z",
     ]
     assert (entries[0]["bpSystolic"], entries[0]["bpDiastolic"]) == (None, None)
     assert (entries[1]["bpSystolic"], entries[1]["bpDiastolic"]) == (128, 82)
@@ -215,7 +215,7 @@ async def test_a_reading_logged_after_the_read_reaches_the_conversation_about_it
 
 @pytest.mark.asyncio
 async def test_the_check_in_lookup_returns_past_readings(db_conn: AsyncConnection) -> None:
-    """What the coach offered on 14 Oct: fetch a dated check-in to see the reading."""
+    """What the coach once offered: fetch a dated check-in to see the reading."""
     async with AsyncSession(bind=db_conn, expire_on_commit=False) as session:
         player = await _profile(session, "Blood pressure history")
         session.add_all(

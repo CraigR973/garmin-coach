@@ -1,9 +1,9 @@
 """What the app has on record as disturbing Mark's recovery numbers (Batch 347).
 
-Mark's strongest complaint of 12–19 Oct 2026 was the app treating the obvious effects
-of his 27 Sep–6 Oct holiday and a night away as concerns. The coach chat now leads
+Mark's strongest complaint of the autumn of 2026 was the app treating the obvious effects
+of a holiday and a night away as concerns. The coach chat now leads
 with a recorded disruption (v27, Decision #430), but the weekly review never saw one:
-its packet held no holiday dates, no check-in and no notes reading, so the 11 Oct
+its packet held no holiday dates, no check-in and no notes reading, so a
 review blamed the week's caution on something else. The morning brief could see the
 holiday, but only in the knowledge base and in the structural signal's bookkeeping,
 which its prompt says not to mention unless that signal fired.
@@ -12,8 +12,8 @@ Both stored reads now carry the same record, built here once, so they cannot dis
 about what happened. A disruption is one of three things, and nothing else may be:
 
 * **a holiday** he entered, by the mornings he woke away. Overnight away is
-  end-exclusive (Decision #213): a 27 Sep–6 Oct holiday is the nights of 27 Sep to
-  5 Oct, waking 28 Sep to 6 Oct. The dates come from ``away_nights.holiday_wake_dates``,
+  end-exclusive (Decision #213): a 2–11 May holiday is the nights of 2 to
+  10 May, waking 3 to 11 May. The dates come from ``away_nights.holiday_wake_dates``,
   the helper the chronic cards and the driver correlation use (Decision #429), so the
   three cannot disagree about which mornings were away.
 * **travel, alcohol or illness** that the notes reader (Batch 297) found in a morning
@@ -103,7 +103,7 @@ MEANING: Final = (
 
 
 def day_words(day: date) -> str:
-    """``Sunday 13 Dec`` (Batch 407: on 15 Dec the brief called a Sunday "Saturday")."""
+    """``Sunday 13 Jun`` (Batch 407: one brief called a Sunday "Saturday")."""
 
     return f"{day.strftime('%A')} {day.day} {day.strftime('%b')}"
 

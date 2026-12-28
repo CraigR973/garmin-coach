@@ -12,7 +12,7 @@ wrote when he corrected a reading.
 and named its own trigger — *"Revisit tool-use only if the block proves too
 coarse for the questions Mark actually asks."* His 2026-09-05 conversation met
 it, and the record holds more: on 2026-09-03 the coach could not compare against
-"the original performance condition reading that was logged", and on 2026-07-22
+an earlier ride's performance condition, and on 2026-07-22
 it could not describe his dumbbell sessions. Batch 260 closes the next measured
 gap: on 2026-09-13 it could not fetch seven past bedroom nights to check a
 thermal claim, while the same boundary still had no past DailyMetric recovery

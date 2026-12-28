@@ -1,6 +1,6 @@
 """Batch 296 — the colour comes from the graded verdict.
 
-296.8's tests. The fixture days give the replay's colours and actions in the production
+296.8's tests. The season's mornings give the replay's colours and actions in the production
 packet and on the delivery rail; packets written before the switch still render; the
 VO₂ gate and the two-Reds rule read the new status. Batch 308 deleted the ladder, and
 with it the tests that flipping the setting back restored the ladder's prompt and packet.
@@ -78,6 +78,20 @@ from src.tools.verdict_replay import (
     render_markdown,
     replay_morning,
 )
+from tests.replay_season import (
+    DIP_FRI,
+    DIP_MON,
+    DIP_SAT,
+    DIP_THU,
+    DIP_TUE,
+    DIP_WED,
+    ILLNESS_NIGHT,
+    ONE_POOR_NIGHT,
+    RECOVERY_FRI,
+    RECOVERY_SAT,
+    RECOVERY_SUN,
+    VO2_TITLE,
+)
 from tests.test_batch_295_verdict_grading import _load_fixture, _replayed
 from tests.test_executable_coaching import (
     ENDURANCE_STRUCTURED,
@@ -107,17 +121,17 @@ LADDER_WORKING = (
 )
 
 FIXTURE_DAYS = (
-    date(2026, 7, 16),
-    date(2026, 9, 7),
-    date(2026, 9, 18),
-    date(2026, 9, 19),
-    date(2026, 9, 20),
-    date(2026, 9, 21),
-    date(2026, 9, 22),
-    date(2026, 9, 23),
-    date(2026, 9, 24),
-    date(2026, 9, 25),
-    date(2026, 9, 26),
+    ILLNESS_NIGHT,
+    ONE_POOR_NIGHT,
+    RECOVERY_FRI,
+    RECOVERY_SAT,
+    RECOVERY_SUN,
+    DIP_MON,
+    DIP_TUE,
+    DIP_WED,
+    DIP_THU,
+    DIP_FRI,
+    DIP_SAT,
 )
 
 
@@ -128,7 +142,7 @@ def fixture() -> dict[str, Any]:
 
 @pytest.fixture(scope="module")
 def replayed(fixture: dict[str, Any]) -> dict[date, Any]:
-    # Batch 304 marks 22 Sep's HRV dip, so it is no longer held. These tests pin 296's
+    # Batch 304 marks Tuesday's HRV dip, so it is no longer held. These tests pin 296's
     # mechanics (the held plan line, the VO2 gate, the drift report) on the mornings as
     # they were graded when 296 shipped, so they replay them without that rule.
     return _replayed(fixture, before=304)
@@ -176,34 +190,34 @@ def test_the_fixture_days_give_the_replays_colour_and_actions_in_the_packet(
 def test_the_fixture_days_plan_lines_follow_the_session_actions(
     replayed: dict[date, Any], fixture: dict[str, Any]
 ) -> None:
-    # 22 Sep: shown Red, graded Green with the targets held. The VO₂ moves or holds.
-    sept_22 = _packet(replayed, fixture, date(2026, 9, 22))
-    assert (sept_22["status"], sept_22["held"]) == ("Green", True)
-    assert GRADED_MOVE_LINE.format(title="VO₂ (5 × 2:30 @ 119%)") in sept_22["planAdjustments"]
-    assert HRV_HOLD_PLAN_LINE in sept_22["planAdjustments"]
-    assert sept_22["reasons"][0].startswith("One thing is a little off: your HRV was low")
+    # Shown Red, graded Green with the targets held. The VO₂ moves or holds.
+    held = _packet(replayed, fixture, DIP_TUE)
+    assert (held["status"], held["held"]) == ("Green", True)
+    assert GRADED_MOVE_LINE.format(title=VO2_TITLE) in held["planAdjustments"]
+    assert HRV_HOLD_PLAN_LINE in held["planAdjustments"]
+    assert held["reasons"][0].startswith("One thing is a little off: your HRV was low")
 
-    # 19 Sep: a planned recovery week holds the session.
-    sept_19 = _packet(replayed, fixture, date(2026, 9, 19))
-    assert GRADED_RECOVERY_WEEK_LINE in sept_19["planAdjustments"]
-    assert HRV_HOLD_PLAN_LINE not in sept_19["planAdjustments"]
+    # A planned recovery week holds the session.
+    recovery = _packet(replayed, fixture, RECOVERY_SAT)
+    assert GRADED_RECOVERY_WEEK_LINE in recovery["planAdjustments"]
+    assert HRV_HOLD_PLAN_LINE not in recovery["planAdjustments"]
 
-    # 24 Sep: Amber eases the Sweet Spot's hard work.
-    sept_24 = _packet(replayed, fixture, date(2026, 9, 24))
-    assert sept_24["status"] == "Amber"
-    assert GRADED_EASE_HARD_LINE in sept_24["planAdjustments"]
+    # Amber eases the Sweet Spot's hard work.
+    eased = _packet(replayed, fixture, DIP_THU)
+    assert eased["status"] == "Amber"
+    assert GRADED_EASE_HARD_LINE in eased["planAdjustments"]
 
-    # 7 Sep: one very poor night alone is Amber, not Red; the day is strength only.
-    sept_7 = _packet(replayed, fixture, date(2026, 9, 7))
-    assert sept_7["status"] == "Amber"
-    assert sept_7["reasons"][0] == "One thing is clearly off: a very poor night's sleep (score 53)."
-    assert any("strength submaximal" in line for line in sept_7["planAdjustments"])
+    # One very poor night alone is Amber, not Red; the day is strength only.
+    poor = _packet(replayed, fixture, ONE_POOR_NIGHT)
+    assert poor["status"] == "Amber"
+    assert poor["reasons"][0] == "One thing is clearly off: a very poor night's sleep (score 50)."
+    assert any("strength submaximal" in line for line in poor["planAdjustments"])
 
 
 def test_a_graded_packet_carries_none_of_the_ladders_working(
     replayed: dict[date, Any], fixture: dict[str, Any]
 ) -> None:
-    packet = _packet(replayed, fixture, date(2026, 9, 22))
+    packet = _packet(replayed, fixture, DIP_TUE)
 
     # Batch 308: the packet is an allow-list, so it carries exactly these.
     assert set(packet) == {
@@ -417,12 +431,12 @@ def test_the_delivery_rail_follows_each_sessions_action() -> None:
 def test_the_vo2_gate_reads_the_graded_status(
     replayed: dict[date, Any], fixture: dict[str, Any]
 ) -> None:
-    """22 Sep: Mark was shown Red, which blocks the VO₂; the graded Green does not."""
+    """He was shown Red, which blocks the VO₂; the graded Green does not."""
 
-    morning = replayed[date(2026, 9, 22)]
-    [vo2] = [w for w in _planned(fixture, date(2026, 9, 22)) if w.workout_type == "bike_vo2"]
+    morning = replayed[DIP_TUE]
+    [vo2] = [w for w in _planned(fixture, DIP_TUE) if w.workout_type == "bike_vo2"]
     ir = build_structured_workout_ir(vo2, ftp_watts=280)
-    packet = _packet(replayed, fixture, date(2026, 9, 22))
+    packet = _packet(replayed, fixture, DIP_TUE)
 
     assert morning.shown == "Red"
     assert blocks_red_vo2(morning.shown, ir) is True
@@ -558,7 +572,7 @@ def test_the_replay_reproduces_a_graded_morning_and_reports_drift(
 ) -> None:
     from tests.test_batch_295_verdict_grading import _metrics
 
-    day = date(2026, 9, 22)
+    day = DIP_TUE
     morning = replayed[day]
     packet = _packet(replayed, fixture, day)
     [day_packet] = [m for m in fixture["mornings"] if m["subjectDate"] == day.isoformat()]
@@ -610,7 +624,7 @@ def test_the_replay_reproduces_a_graded_morning_and_reports_drift(
     text = render_markdown(
         ReplayReport(start=day, end=day, mornings=[drifted]), generated="Generated in a test"
     )
-    assert "- **Replay reproduces production:** 0 of 1 graded mornings — DRIFTED on 22 Sep" in text
+    assert "- **Replay reproduces production:** 0 of 1 graded mornings — DRIFTED on 25 May" in text
 
     # A morning stored before the switch is not judged against the replay.
     assert morning.reproduces_production is None
@@ -620,7 +634,7 @@ def test_the_replay_reproduces_a_graded_morning_and_reports_drift(
 
 
 async def _seed_one_poor_night(session: Any, user_id: uuid.UUID, day: date) -> PlannedWorkout:
-    """7 Sep's shape: one very poor night and nothing else. The ladder's Red, graded Amber."""
+    """One very poor night's sleep and nothing else. The ladder's Red, graded Amber."""
 
     for offset in range(1, 43):
         night = day - timedelta(days=offset)
@@ -630,9 +644,9 @@ async def _seed_one_poor_night(session: Any, user_id: uuid.UUID, day: date) -> P
                 calendar_date=night,
                 phase=DAILY_METRIC_PHASE_MORNING,
                 recorded_at_utc=datetime.combine(night, datetime.min.time()) + timedelta(hours=6),
-                hrv_last_night_avg_ms=(46, 47, 48)[offset % 3],
-                resting_heart_rate_bpm=45,
-                readiness_score=70,
+                hrv_last_night_avg_ms=(58, 59, 60)[offset % 3],
+                resting_heart_rate_bpm=52,
+                readiness_score=72,
                 raw_payload={},
             )
         )
@@ -653,20 +667,20 @@ async def _seed_one_poor_night(session: Any, user_id: uuid.UUID, day: date) -> P
                 calendar_date=day,
                 phase=DAILY_METRIC_PHASE_MORNING,
                 recorded_at_utc=datetime.combine(day, datetime.min.time()) + timedelta(hours=6),
-                readiness_score=66,
+                readiness_score=68,
                 readiness_level="MODERATE",
-                hrv_last_night_avg_ms=47,
-                hrv_weekly_avg_ms=47,
+                hrv_last_night_avg_ms=59,
+                hrv_weekly_avg_ms=59,
                 hrv_status="BALANCED",
-                hrv_baseline_low_ms=43,
-                hrv_baseline_high_ms=55,
-                resting_heart_rate_bpm=45,
+                hrv_baseline_low_ms=54,
+                hrv_baseline_high_ms=66,
+                resting_heart_rate_bpm=52,
                 raw_payload={},
             ),
             Sleep(
                 user_id=user_id,
                 calendar_date=day,
-                score=53,
+                score=50,
                 duration_sec=450 * 60,
                 raw_payload={},
                 factors_json={},
@@ -708,7 +722,7 @@ async def test_production_stores_the_graded_colour_and_the_replay_reproduces_it(
     monkeypatch.setattr(morning_analysis_module, "log", log)
     session_factory = async_sessionmaker(bind=db_conn, expire_on_commit=False)
     user_id = uuid.uuid4()
-    day = date(2026, 9, 7)
+    day = date(2026, 8, 5)
     async with session_factory() as session:
         player = Profile(
             id=user_id,
@@ -729,7 +743,7 @@ async def test_production_stores_the_graded_colour_and_the_replay_reproduces_it(
         )
         analysis = result.analysis
         # Delivered at 07:30 local, so the replay's delivered-read rule picks it.
-        analysis.generated_at_utc = datetime(2026, 9, 7, 6, 30)
+        analysis.generated_at_utc = datetime(2026, 8, 5, 6, 30)
         await session.commit()
 
         # Analysis.verdict, which the VO₂ gate and the two-Reds rule read, is graded.

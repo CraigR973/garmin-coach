@@ -1,11 +1,9 @@
 """Batch 227 — REM is judged against Mark before it is judged against a population.
 
-Over his 428 stored nights Mark's REM median is 10.0% of measured sleep
-(IQR 7.1–12.9) against a 50–59 healthy band of 15–23%: **85% of his nights fall
-below the floor.** A flag that fires six nights in seven cannot be right or
-wrong, and until this batch REM appeared in neither ``BASELINE_SPECS`` nor the
-trends ``METRICS`` registry, so no personal distribution existed to say
-otherwise. Two call sites also disagreed on the percentage itself.
+A flag that fires on nearly every night cannot be right or wrong, and until this
+batch REM appeared in neither ``BASELINE_SPECS`` nor the trends ``METRICS``
+registry, so no personal distribution existed to say what is usual for him. Two
+call sites also disagreed on the percentage itself.
 """
 
 from __future__ import annotations
@@ -55,24 +53,23 @@ def _night(
     )
 
 
-# The real 2026-08-25 night, the one that read two different percentages.
-_AUG_25 = _night(date(2026, 8, 25), deep=4440, light=18180, rem=4440, awake=1500, duration=27060)
+# One night that read as two different percentages: 80 minutes of REM, over 455 or 485.
+_ONE_NIGHT = _night(date(2026, 8, 12), deep=5100, light=17400, rem=4800, awake=1800, duration=27300)
 
 
 # --- 227.3: one percentage per night ---------------------------------------
 
 
 def test_the_two_call_sites_agree_on_one_percentage_for_one_night() -> None:
-    """`experiment_loop` divided by `duration_sec` (16.41%) and `age_norms` by
-    measured sleep including awake (15.55%) — one above the 50–59 band floor and
-    one below it, for the same sleep."""
+    """`experiment_loop` divided by `duration_sec` (17.58%) and `age_norms` by
+    measured sleep including awake (16.49%): two figures for the same sleep."""
     observation = ExperimentLoopService.__new__(ExperimentLoopService)
     # `remSleepPct` is written into every experiment's nightly observation from
     # one shared `common` block, so any slug proves the same call site.
     _, metrics = observation._observation(
         "collagen",
-        day=date(2026, 8, 25),
-        context={"sleep": _AUG_25, "manual": None},
+        day=date(2026, 8, 12),
+        context={"sleep": _ONE_NIGHT, "manual": None},
     )
 
     age_row = next(
@@ -84,36 +81,37 @@ def test_the_two_call_sites_agree_on_one_percentage_for_one_night() -> None:
             resting_heart_rate_bpm=None,
             hrv_overnight_ms=None,
             fitness_age=None,
-            duration_sec=_AUG_25.duration_sec,
-            deep_sleep_sec=_AUG_25.deep_sleep_sec,
-            light_sleep_sec=_AUG_25.light_sleep_sec,
-            rem_sleep_sec=_AUG_25.rem_sleep_sec,
-            awake_sleep_sec=_AUG_25.awake_sleep_sec,
+            duration_sec=_ONE_NIGHT.duration_sec,
+            deep_sleep_sec=_ONE_NIGHT.deep_sleep_sec,
+            light_sleep_sec=_ONE_NIGHT.light_sleep_sec,
+            rem_sleep_sec=_ONE_NIGHT.rem_sleep_sec,
+            awake_sleep_sec=_ONE_NIGHT.awake_sleep_sec,
         ).sleep_rows
         if row.metric_key == "rem_sleep_pct"
     )
 
     # One underlying measurement; the two surfaces differ only in how many
     # decimals they display (the age table rounds to 1, the observation to 2).
-    shared = rem_sleep_pct_for_row(_AUG_25)
-    assert shared == pytest.approx(15.5462, abs=0.001)
-    assert metrics["remSleepPct"] == round(shared, 2) == 15.55
-    assert age_row.value == round(shared, 1) == 15.5
-    assert sample_values(_AUG_25, None)["rem_sleep_pct"] == shared
+    shared = rem_sleep_pct_for_row(_ONE_NIGHT)
+    assert shared == pytest.approx(16.4948, abs=0.001)
+    assert metrics["remSleepPct"] == round(shared, 2) == 16.49
+    assert age_row.value == round(shared, 1) == 16.5
+    assert sample_values(_ONE_NIGHT, None)["rem_sleep_pct"] == shared
 
     # The old `duration_sec` denominator is what produced the second number.
-    assert _AUG_25.rem_sleep_sec / _AUG_25.duration_sec * 100 == pytest.approx(16.41, abs=0.01)
-    # Both sit ABOVE the 50–59 floor on this night. The authored row said they
-    # straddled it; measured over all 428 stored nights the split only flips the
-    # verdict on 13 of them (3.0%), and 2026-08-25 is not one — which is why the
-    # defect is a consistency defect rather than a safety one.
-    assert min(shared, 16.41) > 15.0
+    assert _ONE_NIGHT.rem_sleep_sec / _ONE_NIGHT.duration_sec * 100 == pytest.approx(
+        17.58, abs=0.01
+    )
+    # Both sit ABOVE the 50–59 floor on this night. Over every stored night the split
+    # flips the verdict only rarely, which is why the defect is a consistency defect
+    # rather than a safety one.
+    assert min(shared, 17.58) > 15.0
 
 
 def test_the_split_can_flip_the_band_verdict_on_the_nights_that_do_straddle() -> None:
-    """13 of Mark's 428 nights land between the two denominators, and on those
-    the choice alone decides whether the app calls the night healthy."""
-    straddling = _night(date(2026, 3, 26), deep=6000, light=19440, rem=4560, awake=2100)
+    """A few nights land between the two denominators, and on those the choice alone
+    decides whether the app calls the night healthy."""
+    straddling = _night(date(2026, 3, 20), deep=5400, light=18900, rem=4380, awake=1920)
 
     by_measured_sleep = rem_sleep_pct_for_row(straddling)
     by_total_sleep = straddling.rem_sleep_sec / straddling.duration_sec * 100
@@ -128,8 +126,8 @@ def test_the_denominator_constant_still_says_measured_sleep() -> None:
     """Renamed by Batch 230. This only ever checked the constant's own wording,
     while its old name — ``test_the_denominator_is_named_where_the_number_is
     _surfaced`` — promised it checked the packet. It did not, ``REM_PCT_BASIS``
-    reached no packet at all, and the model wrote "9.8% of sleep" about a total
-    containing 35 minutes of wakefulness with this test passing throughout. The
+    reached no packet at all, and the model wrote a share "of sleep" about a total
+    containing the minutes awake, with this test passing throughout. The
     packet-level claim now lives in
     ``test_batch230_reconcilable_figures.test_the_denominator_is_named_in_a_packet
     _not_only_in_a_constant``; this keeps only the claim it can actually make.

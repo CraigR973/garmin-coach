@@ -8,7 +8,7 @@ Four reads Mark is waiting for used the app's internal words for what they were 
   ``upcomingWorkouts`` in 5 of 8 reads, because that prompt, unlike the morning, strength
   and review prompts, never carried ``PACKET_FIELD_NAMES_RULE`` and itself says "the
   supplied context packet";
-* the 4 Nov experiment notice quoted a correlation as ``r=+0.10``.
+* the 4 Nov experiment notice quoted a correlation as ``r=`` and a figure.
 
 Chat has a guard for these (``brief_chat._ANSWER_LEAKS``) that rejects the answer so it is
 asked again. A stored read cannot be refused: Mark is waiting for it. So this module only

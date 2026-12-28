@@ -317,7 +317,7 @@ async def test_an_assembled_morning_packet_can_explain_every_covered_fact(
     """
     session_factory = async_sessionmaker(bind=db_conn, expire_on_commit=False)
     user_id = uuid.uuid4()
-    subject_date = date(2026, 8, 15)
+    subject_date = date(2032, 6, 12)
 
     async with session_factory() as session:
         player = Profile(
@@ -348,20 +348,19 @@ async def test_an_assembled_morning_packet_can_explain_every_covered_fact(
                 version=1,
                 sequence_index=1,
                 block_type="build",
-                start_date=date(2026, 8, 10),
-                end_date=date(2026, 8, 16),
+                start_date=date(2032, 6, 7),
+                end_date=date(2032, 6, 13),
                 goals_json={},
                 raw_plan={},
             )
         )
         await session.flush()
-        # The real 2026-08-11 chain: a skipped ghost, then the completed ride.
-        # This is the week whose VO2 target Mark challenged.
+        # A chain production has held: a skipped ghost, then the completed ride.
         session.add_all(
             [
                 PlannedWorkout(
                     user_id=user_id,
-                    workout_date=date(2026, 8, 11),
+                    workout_date=date(2032, 6, 8),
                     version=1,
                     title="VO2",
                     workout_type="bike_vo2",
@@ -373,7 +372,7 @@ async def test_an_assembled_morning_packet_can_explain_every_covered_fact(
                 ),
                 PlannedWorkout(
                     user_id=user_id,
-                    workout_date=date(2026, 8, 11),
+                    workout_date=date(2032, 6, 8),
                     version=3,
                     title="VO2",
                     workout_type="bike_vo2",
@@ -403,7 +402,7 @@ async def test_an_assembled_morning_packet_can_explain_every_covered_fact(
 
     assert facts_missing_basis(packet) == ()
 
-    # And the specific answer Mark could not get, present in the packet itself.
+    # And the specific answer a question once could not get, present in the packet itself.
     vo2 = next(
         bucket for bucket in packet["verdict"]["weeklyMix"]["buckets"] if bucket["bucket"] == "vo2"
     )

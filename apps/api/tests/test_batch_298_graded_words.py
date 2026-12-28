@@ -1,14 +1,13 @@
 """Batch 298 — the words follow the graded verdict.
 
-On 1 Oct 2026, the first graded morning, the notice and the brief told Mark a low HRV
-night "caps today at Amber" while the reason said two things were a little off. Replayed,
-5 of 102 mornings would have shown "Good to go — hold your targets" beside the same cap.
-These tests pin one story under the graded engine: the acute notices, reasons and the
-floor's rule say what the graded verdict did; the brief's prompt no longer tells it the
-day is capped; a light week's hold names the week; "yesterday was a hard day" is no
-longer his commonest criticism; the coach sees a held morning as held. Since Batch 308
-the rail writes these words itself, and the ladder's words and v50 prompt are gone; a
-morning stored before 298 keeps its own, never rewritten.
+The first graded morning's notice and brief said a low HRV night "caps today at Amber"
+while its reason said two things were a little off, and on some mornings the same cap would
+have stood beside "Good to go — hold your targets". These tests pin one story under the
+graded engine: the acute notices, reasons and the floor's rule say what the graded verdict
+did; the brief's prompt no longer tells it the day is capped; a light week's hold names the
+week; "yesterday was a hard day" is no longer his commonest criticism; the coach sees a
+held morning as held. Since Batch 308 the rail writes these words itself, and the ladder's
+words and v50 prompt are gone; a morning stored before 298 keeps its own, never rewritten.
 
 Mark-facing wording signed off by Craig on Mark's behalf on 1 Oct 2026
 (``docs/drafts/2026-10-01-batch-298-wording.md``).
@@ -59,14 +58,15 @@ from src.services.verdict_grading import (
     mark_facing_phrase,
 )
 from src.tools.verdict_replay import _planned_workouts_from_packet
+from tests.replay_season import DIP_MON, DIP_SAT, DIP_TUE, RECOVERY_SAT
 from tests.test_batch_295_verdict_grading import _load_fixture, _replayed
 from tests.test_executable_coaching import SWEET_SPOT_STRUCTURED, _planned_workout
 
 CAP_WORDS = re.compile(r"\bcap(s|ped)?\b|\bceiling\b", re.IGNORECASE)
 
-#: 1 Oct 2026's stored acute rail, as production wrote it (read-only, 1 Oct). The
-#: notice, the reason and the floor's rule all say the day is capped.
-ONE_OCT_ACUTE: dict[str, Any] = {
+#: An acute rail as the ladder stored it, with invented readings. The notice, the reason
+#: and the floor's rule all say the day is capped.
+LADDER_ACUTE: dict[str, Any] = {
     "status": "triggered",
     "symptoms": {
         "floor": None,
@@ -90,7 +90,7 @@ ONE_OCT_ACUTE: dict[str, Any] = {
             "kind": "overnight_hrv",
             "level": "ease",
             "message": (
-                "Your overnight HRV is 38 ms this morning against a usual 47 ms — lower than "
+                "Your overnight HRV is 55 ms this morning against a usual 64 ms — lower than "
                 "most nights for you. Dips like this usually come from a short night, a drink, "
                 "a busy week or a hard day before. On its own it caps today at Amber: an eased "
                 "session, not a day off the bike."
@@ -99,13 +99,13 @@ ONE_OCT_ACUTE: dict[str, Any] = {
     ],
     "overnightHrv": {
         "reason": (
-            "Overnight HRV sets an Amber ceiling: 38 ms is below the acute personal floor of "
-            "39.9 ms."
+            "Overnight HRV sets an Amber ceiling: 55 ms is below the acute personal floor of "
+            "57.6 ms."
         ),
-        "currentMs": 38,
+        "currentMs": 55,
         "triggered": True,
         "escalation": (
-            "Your overnight HRV is 38 ms this morning against a usual 47 ms — lower than most "
+            "Your overnight HRV is 55 ms this morning against a usual 64 ms — lower than most "
             "nights for you. Dips like this usually come from a short night, a drink, a busy "
             "week or a hard day before. On its own it caps today at Amber: an eased session, "
             "not a day off the bike."
@@ -121,17 +121,17 @@ ONE_OCT_ACUTE: dict[str, Any] = {
                 ),
                 "label": "acute personal HRV floor",
                 "units": "ms",
-                "value": 39.86,
+                "value": 57.55,
                 "figure": "verdict.acutePhysiology.hrvAcuteFloorMs",
             }
         ],
-        "acuteFloorMs": 39.86,
+        "acuteFloorMs": 57.55,
         "illnessGrade": False,
-        "illnessLineMs": 35.09,
+        "illnessLineMs": 53.25,
         "verdictImpact": "amber_cap",
         "corroboratedBy": [],
-        "baselineMedianMs": 47,
-        "baselineStddevMs": 4.76,
+        "baselineMedianMs": 64,
+        "baselineStddevMs": 4.3,
         "requiresBikeRest": False,
     },
     "statusAfterCap": "Amber",
@@ -141,13 +141,13 @@ ONE_OCT_ACUTE: dict[str, Any] = {
         "reason": None,
         "trigger": None,
         "triggered": False,
-        "currentBpm": 44,
+        "currentBpm": 53,
         "escalation": None,
         "verdictImpact": "amber_cap",
         "requiresBikeRest": False,
-        "baselineMedianBpm": 44,
+        "baselineMedianBpm": 53,
         "deltaFromMedianBpm": 0,
-        "baselineUpperQuartileBpm": 45,
+        "baselineUpperQuartileBpm": 54,
     },
     "triggeredSignals": ["overnight_hrv"],
     "verdictCapApplied": True,
@@ -155,8 +155,8 @@ ONE_OCT_ACUTE: dict[str, Any] = {
     "missingDataFloorApplied": False,
 }
 
-ONE_OCT_GRADED_NOTICE = (
-    "Your overnight HRV is 38 ms this morning against a usual 47 ms — lower than most nights "
+GRADED_NOTICE = (
+    "Your overnight HRV is 55 ms this morning against a usual 64 ms — lower than most nights "
     "for you. Dips like this usually come from a short night, a drink, a busy week or a hard "
     "day before. On its own it is one thing a little off, and today's call already counts "
     "it: not a day off the bike."
@@ -180,21 +180,21 @@ def _cap_words(acute: dict[str, Any]) -> list[str]:
 # -- 298.2: the acute notices, reasons and rule ------------------------------------------
 
 
-def test_1_oct_under_the_graded_verdict_says_one_thing_a_little_off_not_a_cap() -> None:
-    """1 Oct's numbers (38 ms against a usual 47): since Batch 308 the rail writes the
-    graded words itself; the stored 1 Oct morning keeps the ladder's, never rewritten."""
-    assert _cap_words(ONE_OCT_ACUTE), "the stored morning carries the ladder's cap words"
+def test_the_graded_notice_says_one_thing_a_little_off_not_a_cap() -> None:
+    """The stored rail's numbers (55 ms against a usual 64): since Batch 308 the rail writes
+    the graded words itself; a stored morning keeps the ladder's, never rewritten."""
+    assert _cap_words(LADDER_ACUTE), "the stored morning carries the ladder's cap words"
 
-    graded = _rail(rhr_today=44, rhr_yesterday=44, hrv_today=38)
+    graded = _rail(rhr_today=53, rhr_yesterday=53, hrv_today=55)
 
     assert _cap_words(graded) == []
     assert graded["escalations"] == [
-        {"kind": "overnight_hrv", "level": "ease", "message": ONE_OCT_GRADED_NOTICE}
+        {"kind": "overnight_hrv", "level": "ease", "message": GRADED_NOTICE}
     ]
-    assert graded["overnightHrv"]["escalation"] == ONE_OCT_GRADED_NOTICE
-    assert graded["overnightHrv"]["reason"].startswith("Overnight HRV 38 ms is below the acute")
+    assert graded["overnightHrv"]["escalation"] == GRADED_NOTICE
+    assert graded["overnightHrv"]["reason"].startswith("Overnight HRV 55 ms is below the acute")
     assert graded["gradedWording"] is True
-    assert graded["overnightHrv"]["currentMs"] == 38
+    assert graded["overnightHrv"]["currentMs"] == 55
     assert graded["requiresBikeRest"] is False
     # The ladder's own colour never enters the rail (Decision #367).
     ladder_fields = ("statusBeforeCap", "statusAfterCap", "verdictCapApplied")
@@ -212,7 +212,7 @@ def fixture() -> dict[str, Any]:
 
 @pytest.fixture(scope="module")
 def replayed(fixture: dict[str, Any]) -> dict[date, Any]:
-    # The held mornings these tests read (22 and 26 Sep) are Amber under Batch 304's HRV
+    # The held mornings these tests read (the dip's Tuesday and Saturday) are Amber under 304's HRV
     # persistence rule, so they are replayed as they were graded when 298 shipped.
     return _replayed(fixture, before=304)
 
@@ -227,12 +227,12 @@ def _graded_packet(replayed: dict[date, Any], fixture: dict[str, Any], day: date
 
 @pytest.mark.parametrize(
     ("day", "kind"),
-    [(date(2026, 9, 22), "overnight_hrv"), (date(2026, 9, 26), "resting_heart_rate")],
+    [(DIP_TUE, "overnight_hrv"), (DIP_SAT, "resting_heart_rate")],
 )
 def test_the_held_mornings_carry_no_cap_beside_hold_your_targets(
     replayed: dict[date, Any], fixture: dict[str, Any], day: date, kind: str
 ) -> None:
-    """Two of the five replayed held mornings with a cap notice are in the fixture."""
+    """Two held mornings whose notice once carried a cap."""
 
     packet = _graded_packet(replayed, fixture, day)
 
@@ -249,13 +249,13 @@ def test_the_held_mornings_carry_no_cap_beside_hold_your_targets(
 
 
 def _hrv_rows(today: date, *, rhr_today: int, rhr_yesterday: int, hrv_today: int) -> Any:
-    spread = (40, 42, 44, 46, 47, 48, 50, 52, 54)  # median 47, SD 4.3, as his nights run
+    spread = (57, 59, 61, 63, 64, 65, 67, 69, 71)  # median 64, SD 4.3
     history = [
         DailyMetric(
             calendar_date=today - timedelta(days=offset),
             phase="morning",
             hrv_last_night_avg_ms=spread[offset % len(spread)],
-            resting_heart_rate_bpm=44,
+            resting_heart_rate_bpm=53,
         )
         for offset in range(2, 86)
     ]
@@ -263,7 +263,7 @@ def _hrv_rows(today: date, *, rhr_today: int, rhr_yesterday: int, hrv_today: int
         DailyMetric(
             calendar_date=today - timedelta(days=1),
             phase="morning",
-            hrv_last_night_avg_ms=47,
+            hrv_last_night_avg_ms=64,
             resting_heart_rate_bpm=rhr_yesterday,
         )
     )
@@ -277,8 +277,8 @@ def _hrv_rows(today: date, *, rhr_today: int, rhr_yesterday: int, hrv_today: int
 
 
 class _Baseline:
-    median_value = 44.0
-    upper_quartile_value = 45.0
+    median_value = 53.0
+    upper_quartile_value = 54.0
     sample_count = 84
     window_start_date = date(2026, 7, 1)
     window_end_date = date(2026, 9, 30)
@@ -299,13 +299,13 @@ def _rail(*, rhr_today: int, rhr_yesterday: int, hrv_today: int) -> dict[str, An
 
 def test_the_off_the_bike_notice_loses_only_the_cap_clause() -> None:
     # Batch 305: a rise of 4 bpm is what takes a low night off the bike with it; two
-    # mornings above his usual range (47 after 46) no longer does on its own.
-    rail = _rail(rhr_today=48, rhr_yesterday=46, hrv_today=38)
+    # mornings above his usual range (56 after 55) no longer does on its own.
+    rail = _rail(rhr_today=57, rhr_yesterday=55, hrv_today=55)
     assert rail["overnightHrv"]["requiresBikeRest"] is True
 
     notice = rail["overnightHrv"]["escalation"]
     assert notice == (
-        "Your overnight HRV is 38 ms this morning against a usual 47 ms, and your resting "
+        "Your overnight HRV is 55 ms this morning against a usual 64 ms, and your resting "
         "heart rate is up as well. Either on its own would only be a little off; together "
         "they are worth respecting. Take today off the bike. If you feel unwell, rest until "
         "it settles, and see your GP if it doesn't."
@@ -320,17 +320,17 @@ def test_the_off_the_bike_notice_loses_only_the_cap_clause() -> None:
 
 
 def test_the_two_morning_resting_hr_notice_and_the_illness_grade_night() -> None:
-    rhr = _rail(rhr_today=47, rhr_yesterday=46, hrv_today=50)
+    rhr = _rail(rhr_today=56, rhr_yesterday=55, hrv_today=67)
     assert rhr["restingHeartRate"]["trigger"] == "consecutive_q3"
     assert rhr["restingHeartRate"]["escalation"] == (
-        "Your resting heart rate is 47 this morning against a usual 44 — a little above your "
+        "Your resting heart rate is 56 this morning against a usual 53 — a little above your "
         "usual range, as it was yesterday. Small rises like this usually come from travel, a "
         "short night, a busy week or a hard day before. On its own it is one thing a little "
         "off, and today's call already counts it: not a day off the bike."
     )
     assert _cap_words(rhr) == []
 
-    illness = _rail(rhr_today=44, rhr_yesterday=44, hrv_today=30)
+    illness = _rail(rhr_today=53, rhr_yesterday=53, hrv_today=47)
     assert illness["overnightHrv"]["illnessGrade"] is True
     # The illness-grade notice and its GP line are as signed off (Batch 294).
     assert illness["overnightHrv"]["escalation"].endswith(
@@ -338,7 +338,7 @@ def test_the_two_morning_resting_hr_notice_and_the_illness_grade_night() -> None
         "than just resting."
     )
     assert illness["overnightHrv"]["reason"].startswith(
-        "Overnight HRV 30 ms is an illness-grade drop, at or under"
+        "Overnight HRV 47 ms is an illness-grade drop, at or under"
     )
     assert _cap_words(illness) == []
 
@@ -402,7 +402,7 @@ def test_the_light_week_is_named_as_his_plan_names_it() -> None:
 
 SWEET_SPOT = PlannedSession(
     id="8f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f",
-    title="Sweet Spot (1 × 30 min @ 89%)",
+    title="Sweet Spot (2 × 15 min @ 90%)",
     workout_type="bike_sweet_spot",
     planned_minutes=60,
     is_bike=True,
@@ -466,10 +466,10 @@ def test_the_envelope_names_the_light_week_only_when_it_held_the_session() -> No
 
 
 def test_the_replay_names_the_week_the_morning_sat_in(replayed: dict[date, Any]) -> None:
-    # 19 Sep sat in W09 RECOVERY; the replay builds its inputs the way production does.
-    graded = replayed[date(2026, 9, 19)].graded
+    # That Saturday sits in a recovery week; the replay builds its inputs as production does.
+    graded = replayed[RECOVERY_SAT].graded
     assert graded.references["lightWeek"] == "recovery"
-    assert replayed[date(2026, 9, 21)].graded.references["lightWeek"] is None
+    assert replayed[DIP_MON].graded.references["lightWeek"] is None
 
 
 # -- 298.5: yesterday's hard session is a recovery state, not a criticism -------------------

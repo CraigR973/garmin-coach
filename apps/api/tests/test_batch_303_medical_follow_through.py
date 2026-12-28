@@ -10,7 +10,7 @@ on 2 Oct 2026 (the ledger's "Corrections made at /batch-start 303"):
 (c) a possible chest or heart mention in his note only asked, and the hard session went
     ahead unanswered;
 (d) saving the check-in again counted as his answer to Home's question, and with None
-    preselected dropped a symptom his note had named. He saves again on 9 mornings in 78.
+    preselected dropped a symptom his note had named. Some mornings are saved twice.
 
 Decided by Craig on 2 Oct: two easy mornings after a fever; an unclear chest mention
 eases the hard session until he answers; no change after a chest or heart report. On
@@ -135,7 +135,7 @@ from tests.test_batch_295_verdict_grading import LEVELS, RANK, VO2, Z2, _acute, 
 from tests.test_batch_296_graded_colour import DAILY_METRIC_PHASE_MORNING, VO2_STRUCTURED
 from tests.test_batch_297_notes_reader import _entry, _flag, _reading, _stored
 from tests.test_batch_300_light_week_marked import (
-    W13_VO2_PRIMER,
+    VO2_PRIMER,
     _plan_lines,
     _ride,
     _sweet_spot,
@@ -394,7 +394,7 @@ def test_the_easy_spin_is_the_rails_recovery_ride_and_the_week_counts_it_as_drop
     assert ride_transform("Amber", graded=True, action=ACTION_RECOVERY) == "Red"
     assert ACTION_RECOVERY in DROPPING_ACTIONS
     primer = _ride(
-        W13_VO2_PRIMER, title="VO₂ Primer (3 × 1 min @ 120%)", workout_type="bike_vo2", minutes=30
+        VO2_PRIMER, title="VO₂ Primer (2 × 2 min @ 117%)", workout_type="bike_vo2", minutes=32
     )
     context = MorningContext(status="Amber", graded=True, actions={str(primer.id): ACTION_RECOVERY})
     spin = morning_ir(
@@ -469,7 +469,7 @@ def test_off_the_bike_outranks_the_easy_day_back() -> None:
 
 
 def test_a_light_week_does_not_hold_a_hard_session_on_an_easy_day_back() -> None:
-    """A session held at its targets is still hard work. W12 and W13 are light weeks."""
+    """A session held at its targets is still hard work, light week or not."""
     sweet_spot, zone_two = _sweet_spot(), _z2()
     sessions = tuple(classify_planned_workout(workout) for workout in (sweet_spot, zone_two))
     light = replace(

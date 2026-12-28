@@ -1064,8 +1064,8 @@ async def _with_live_offers(
 ) -> AnalysisOut | None:
     """The morning's swap offer and week mix as the plan stands now (Batch 335, UX333-02).
 
-    On 8 Oct 2026 Home offered "Move it to Saturday" beside "Approve & upload" for one
-    session, kept both after Mark took them nine seconds apart, and kept the stale offer
+    Home once offered "Move it to Saturday" beside "Approve & upload" for one
+    session, kept both after Mark had taken both, and kept the stale offer
     all day. A swap offer is live while its session is still today's, not done, and not
     already changed for today (the other fix was taken: choose one). The week mix is
     counted from the live rows.

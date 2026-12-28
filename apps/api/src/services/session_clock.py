@@ -1,8 +1,8 @@
 """A session's clock times and durations, as the post-session reads are given them (Batch 396).
 
 Every packet stored its times in UTC and every prompt asked for local ones, so the conversion
-was the model's. In British Summer Time (20 Aug to 24 Oct 2026) 17 of 100 reads gave the UTC
-time as his own, an hour early, and on 30 Nov a walk's end time was in neither. The same walk
+was the model's. In British Summer Time 17 of 100 reads gave the UTC
+time as his own, an hour early, and one walk's end time was in neither. The same walk
 called its timer moving time and its paused minutes standing still: the packet held three
 durations and no word for the parts between them.
 
@@ -47,7 +47,7 @@ def _local(value: Any, timezone_name: str | None) -> datetime | None:
 
 
 def local_minute(value: Any, timezone_name: str | None) -> str | None:
-    """A UTC stamp as his own clock shows it, to the minute: ``2026-11-30 11:12``."""
+    """A UTC stamp as his own clock shows it, to the minute: ``2032-06-13 11:12``."""
 
     moment = _local(value, timezone_name)
     return moment.strftime("%Y-%m-%d %H:%M") if moment is not None else None

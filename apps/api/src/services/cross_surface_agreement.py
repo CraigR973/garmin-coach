@@ -1,9 +1,8 @@
 """The app checks its own figures against each other before a paid read (Batch 272).
 
-For a fortnight in September 2026 the weekly review put Mark's bedroom about 2 °C
-warmer every night than the morning brief had, from the same temperature readings:
-7-13 Sep averaged 20.9 °C in the review against the briefs' 18.8, and "5 of 7 nights
-showed thermal disruption" on nights that never reached 20 °C. Nothing in the app
+For a fortnight the weekly review put Mark's bedroom about 2 °C warmer every night than
+the morning brief had, from the same temperature readings, and said that most nights
+"showed thermal disruption" on nights that never reached 20 °C. Nothing in the app
 noticed. Mark did, three times. Batch 268 fixed that bug; this module is the check
 that would have caught it on the first Sunday, and will catch the next one.
 
@@ -36,7 +35,7 @@ blocking would hand a data-quality bug the power to remove his coaching.
 **This is not the knowledge base's ``data_quality_rules`` (272.4).** That section is
 advisory prose the model reads (``trends._data_quality_guardrails`` and the review's
 equivalent): it steers what a narrative *says* and is powerless over what a
-deterministic rollup *computes*. The 5-of-7 disruption count came out of the rollup,
+deterministic rollup *computes*. The false disruption count came out of the rollup,
 and no prose rule could have stopped it. This module is the enforcement layer that
 section never had.
 """

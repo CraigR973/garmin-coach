@@ -153,9 +153,9 @@ def test_char_budget_keeps_a_recent_ride_comparison_when_activities_drop() -> No
     ride = {
         "activityId": "today",
         "activityType": "indoor_cycling",
-        "localDate": "2026-10-10",
-        "maxHeartRateBpm": 128,
-        "previousSameWorkout": {"localDate": "2026-09-19", "maxHeartRateBpm": 118},
+        "localDate": "2032-06-12",
+        "maxHeartRateBpm": 131,
+        "previousSameWorkout": {"localDate": "2032-05-22", "maxHeartRateBpm": 124},
     }
     state = _state(
         recentActivities=[ride, *_filler(10, _QUARTER)],
@@ -168,13 +168,13 @@ def test_char_budget_keeps_a_recent_ride_comparison_when_activities_drop() -> No
 
 
 def test_crowded_older_read_keeps_ride_comparison_and_sleep_history() -> None:
-    """A two-day delta grew the 10 Oct replay after the first 344 deployment."""
+    """A two-day delta grew one replay after the first 344 deployment."""
     ride = {
         "activityId": "long-z2",
         "activityType": "indoor_cycling",
-        "localDate": "2026-10-10",
-        "maxHeartRateBpm": 128,
-        "previousSameWorkout": {"localDate": "2026-09-19", "maxHeartRateBpm": 118},
+        "localDate": "2032-06-12",
+        "maxHeartRateBpm": 131,
+        "previousSameWorkout": {"localDate": "2032-05-22", "maxHeartRateBpm": 124},
     }
     state = _state(
         today={"boundedCurrentFacts": "x" * 37_800},
@@ -271,8 +271,8 @@ def test_char_budget_trims_the_stale_delta_before_the_history_mark_asks_about() 
     ``sinceThisRead`` is sized by how *stale the anchor is*, not by how much Mark
     has done: 960 characters against a nine-minute-old brief and 8,835 against a
     six-day-old review. Exempting it from the budget meant the stalest anchor
-    bought its own bulk by evicting everything else — in production, on
-    2026-09-05, it evicted the fortnight of nights out of an answer about REM.
+    bought its own bulk by evicting everything else — in production it evicted
+    the fortnight of nights out of an answer about REM.
     """
     since = {
         "anythingChangedSinceRead": True,
@@ -1085,8 +1085,8 @@ async def test_todays_check_in_reaches_an_unanchored_question(
 
     Check-ins reached the block only through ``sinceThisRead``, which exists only
     when there is a read to be *since* — so "just ask the coach" from Home could
-    not see this morning's check-in at all. Measured against production on
-    2026-09-05: ``checkInsSinceRead`` absent, today's entry invisible.
+    not see this morning's check-in at all: ``checkInsSinceRead`` absent, today's
+    entry invisible.
     """
     session_factory = async_sessionmaker(bind=db_conn, expire_on_commit=False)
     async with session_factory() as session:
@@ -1220,12 +1220,11 @@ async def test_an_unanchored_question_holds_his_rules_readiness_and_bedroom(
 ) -> None:
     """256.1: "just ask the coach" from Home used to hold none of these.
 
-    The measurement that opened this batch: of Mark's real 2026-09-05 morning
-    packet, 41,757 characters never reached the live block — including his own
-    knowledge base, today's readiness and his bedroom climate. So the same
-    question answered from Home and from the morning brief got two different
-    coaches, and on 09-05 he asked about REM in an explicitly thermal context
-    with no ``environment`` in front of it at all.
+    The measurement that opened this batch: of a real morning packet, 41,757
+    characters never reached the live block — including his own knowledge base,
+    today's readiness and his bedroom climate. So the same question answered from
+    Home and from the morning brief got two different coaches, and one about REM
+    and the room was answered with no ``environment`` in front of it at all.
     """
     session_factory = async_sessionmaker(bind=db_conn, expire_on_commit=False)
     async with session_factory() as session:
@@ -1465,18 +1464,18 @@ def test_origin_kinds_match_the_client_schema() -> None:
 
 
 @pytest.mark.asyncio
-async def test_the_24_sep_question_sees_the_session_the_morning_left(
+async def test_a_question_from_home_sees_the_session_the_morning_left(
     db_conn: AsyncConnection,
 ) -> None:
-    """Batch 289: replay 24 Sep, 11:34 BST, asked from Home with no read behind it.
+    """Batch 289: a question asked from Home with no read behind it.
 
-    The morning had cut the sweet spot from 94 minutes to 47 with the hardest
-    interval at 60%, and Mark had approved that at 09:00. The coach said the
-    session was "unmodified". The block now carries the cut, its reason and the
+    The morning had cut the sweet spot from 82 minutes to 41 with the hardest
+    interval at 60%, and Mark had approved that. The coach said the session was
+    "unmodified". The block now carries the cut, its reason and the
     approval — and nothing written after the question, so a replay is honest.
     """
-    asked_at = datetime(2026, 9, 24, 10, 34, 7)
-    day = date(2026, 9, 24)
+    asked_at = datetime(2032, 6, 10, 9, 52, 20)
+    day = date(2032, 6, 10)
     session_factory = async_sessionmaker(bind=db_conn, expire_on_commit=False)
     async with session_factory() as session:
         user = await _make_profile(session)
@@ -1485,7 +1484,7 @@ async def test_the_24_sep_question_sees_the_session_the_morning_left(
             session,
             user.id,
             subject_date=day,
-            generated_at_utc=datetime(2026, 9, 24, 7, 41, 26),
+            generated_at_utc=datetime(2032, 6, 10, 7, 15, 40),
             verdict="Red",
             context_packet={
                 "verdict": {
@@ -1494,8 +1493,8 @@ async def test_the_24_sep_question_sees_the_session_the_morning_left(
                     "verdictAdjustment": {
                         "changed": True,
                         "plannedWorkoutId": workout_id,
-                        "plannedDurationMin": 94,
-                        "adjustedDurationMin": 47,
+                        "plannedDurationMin": 82,
+                        "adjustedDurationMin": 41,
                         "plannedWorkPowerPct": 100,
                         "adjustedWorkPowerPct": 60,
                         "removedHit": False,
@@ -1507,18 +1506,18 @@ async def test_the_24_sep_question_sees_the_session_the_morning_left(
                 "plannedWorkouts": [
                     {
                         "id": workout_id,
-                        "title": "Sweet Spot (3 × 20 min @ 89%)",
+                        "title": "Sweet Spot (2 × 25 min @ 90%)",
                         "workoutType": "bike_sweet_spot",
-                        "intensityTarget": "Sweet Spot ~89% FTP",
-                        "plannedDurationMin": 94,
+                        "intensityTarget": "Sweet Spot ~90% FTP",
+                        "plannedDurationMin": 82,
                         "basis": "imported from your training plan",
                     }
                 ],
             },
         )
         for analysis_type, at, tag in (
-            ("workout_proposed", datetime(2026, 9, 24, 7, 41, 27), f"red-regen:{workout_id}:v1"),
-            ("workout_pushed", datetime(2026, 9, 24, 8, 0, 49), f"approve:{workout_id}:v1"),
+            ("workout_proposed", datetime(2032, 6, 10, 7, 15, 41), f"red-regen:{workout_id}:v1"),
+            ("workout_pushed", datetime(2032, 6, 10, 7, 38, 22), f"approve:{workout_id}:v1"),
         ):
             await _make_read(
                 session,
@@ -1536,15 +1535,15 @@ async def test_the_24_sep_question_sees_the_session_the_morning_left(
 
     state = context.app_state
     today_entry = state["recentMornings"]["days"][0]
-    assert today_entry["date"] == "2026-09-24"
+    assert today_entry["date"] == "2032-06-10"
     assert today_entry["verdict"] == "Red"
     assert today_entry["reasons"] == ["HRV is below baseline and marked low/unbalanced."]
     (session_entry,) = today_entry["sessions"]
     assert session_entry["morningCall"] == "adjusted"
-    assert session_entry["planned"]["durationMin"] == 94
-    assert session_entry["adjusted"] == {"durationMin": 47, "hardestIntervalPctFtp": 60}
+    assert session_entry["planned"]["durationMin"] == 82
+    assert session_entry["adjusted"] == {"durationMin": 41, "hardestIntervalPctFtp": 60}
     assert session_entry["onHisDevice"] == "approved_and_uploaded"
-    assert session_entry["approvedAtUtc"] == "2026-09-24T08:00:49Z"
+    assert session_entry["approvedAtUtc"] == "2032-06-10T07:38:22Z"
     assert "recentMornings" in state["today"]["plannedWorkoutsMeaning"]
     assert [day["morningRead"] for day in state["recentMornings"]["days"][1:]] == [False] * 6
     assert app_state_length(state) <= APP_STATE_CHAR_BUDGET
@@ -1555,8 +1554,8 @@ async def test_a_record_written_after_the_question_is_not_in_its_block(
     db_conn: AsyncConnection,
 ) -> None:
     """Batch 289: both reads are bounded by the question's own time."""
-    asked_at = datetime(2026, 9, 24, 7, 50)
-    day = date(2026, 9, 24)
+    asked_at = datetime(2032, 6, 10, 7, 25)
+    day = date(2032, 6, 10)
     session_factory = async_sessionmaker(bind=db_conn, expire_on_commit=False)
     async with session_factory() as session:
         user = await _make_profile(session)
@@ -1565,7 +1564,7 @@ async def test_a_record_written_after_the_question_is_not_in_its_block(
             session,
             user.id,
             subject_date=day,
-            generated_at_utc=datetime(2026, 9, 24, 7, 41, 26),
+            generated_at_utc=datetime(2032, 6, 10, 7, 15, 40),
             context_packet={
                 "verdict": {
                     "status": "Red",
@@ -1573,8 +1572,8 @@ async def test_a_record_written_after_the_question_is_not_in_its_block(
                     "verdictAdjustment": {
                         "changed": True,
                         "plannedWorkoutId": workout_id,
-                        "plannedDurationMin": 94,
-                        "adjustedDurationMin": 47,
+                        "plannedDurationMin": 82,
+                        "adjustedDurationMin": 41,
                         "plannedWorkPowerPct": 100,
                         "adjustedWorkPowerPct": 60,
                     },
@@ -1585,8 +1584,8 @@ async def test_a_record_written_after_the_question_is_not_in_its_block(
             },
         )
         for analysis_type, at, tag in (
-            ("workout_proposed", datetime(2026, 9, 24, 7, 41, 27), f"red-regen:{workout_id}:v1"),
-            ("workout_pushed", datetime(2026, 9, 24, 8, 0, 49), f"approve:{workout_id}:v1"),
+            ("workout_proposed", datetime(2032, 6, 10, 7, 15, 41), f"red-regen:{workout_id}:v1"),
+            ("workout_pushed", datetime(2032, 6, 10, 7, 38, 22), f"approve:{workout_id}:v1"),
         ):
             await _make_read(
                 session,
@@ -1603,13 +1602,13 @@ async def test_a_record_written_after_the_question_is_not_in_its_block(
         )
 
     (session_entry,) = context.app_state["recentMornings"]["days"][0]["sessions"]
-    # At 08:50 BST the cut had been offered and not yet approved.
+    # At 08:25 BST the cut had been offered and not yet approved.
     assert session_entry["onHisDevice"] == "offered_not_approved"
 
 
 # --- Batch 349: the coach sees what each session contains ---------------------------
 
-#: Today's Dumbbells B and Monday's Dumbbells A on 24 Oct 2026, from production.
+#: The app's own Dumbbells B and Dumbbells A, as its plan rows hold them.
 _DUMBBELLS_B = (
     "Shoulder press, reverse-grip row, floor press, pullover, curl, triceps extension, "
     "step-up (each leg), dead bug. 2 × 12, light: finish each set with 3–4 reps in "
@@ -1652,7 +1651,7 @@ def test_todays_session_state_carries_the_session_as_prescribed() -> None:
 async def test_the_coach_sees_today_and_the_week_ahead_as_prescribed(
     db_conn: AsyncConnection,
 ) -> None:
-    """Mark asked from the Week tab on 24 Oct for both dumbbell sessions in full."""
+    """Mark asks from the Week tab for both dumbbell sessions in full."""
     session_factory = async_sessionmaker(bind=db_conn, expire_on_commit=False)
     async with session_factory() as session:
         user = await _make_profile(session)

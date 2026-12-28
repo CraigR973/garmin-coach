@@ -6,8 +6,8 @@ inside it are versioned as ``status='skipped'`` with ``source='holiday_pause'``.
 **A holiday ends by itself (Batch 290).** A window is running on a day only if
 it has not been closed by hand *and* that day is on or before its end date — see
 :meth:`HolidayWindow.is_active_on`. Before this, a window stayed "active" until
-someone pressed Resume, so Mark's 12-16 Jul 2026 holiday was still active in
-September and the app refused to let him enter a new one.
+someone pressed Resume, so one holiday was still active two months after it ended
+and the app refused to let Mark enter a new one.
 
 **Resume means "I'm back early", and it never rewrites the plan.** It closes the
 window at the day Mark returns (or removes it if the holiday had not started) and
@@ -130,8 +130,8 @@ def week_mostly_away(windows: Sequence[HolidayWindow], week_ending: date) -> boo
     """True when holidays cover most of the seven days ending ``week_ending``.
 
     Batch 341 (DS328-07): the weekly review used to be skipped whenever its Sunday fell
-    inside a holiday, so the review of 21-27 Sep, a week of 17 activities, was never
-    written: the holiday began that Sunday, and nothing told him. A week mostly away is
+    inside a holiday, so the review of a full week of training was never written when a
+    holiday began on that Sunday, and nothing told him. A week mostly away is
     still skipped. The stored windows are the truth for past days, since an early resume
     moves the window's end to the day before it.
     """
@@ -179,8 +179,8 @@ def slots_above_each_day(
     (``uq_planned_workouts_user_date_version``). A new row therefore takes the
     day's highest slot + 1, as every other plan writer does, and never "its own
     version + 1": on a two-session day that is the other session's slot. It is
-    how pausing Mark's 27 Sep-6 Oct 2026 holiday failed on Sat 3 Oct, where
-    Z2 + Neuromuscular is v1 and Bodyweight v2. A day's sessions keep their order.
+    how pausing one holiday failed, on a day where Z2 + Neuromuscular is v1 and
+    Bodyweight v2. A day's sessions keep their order.
     """
     next_slot: dict[date, int] = {}
     pairs: list[tuple[PlannedWorkout, int]] = []

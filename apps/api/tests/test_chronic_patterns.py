@@ -110,8 +110,8 @@ def test_chronic_rem_suggestion_prioritises_measured_driver() -> None:
                 "Higher load nights averaged 5 points lower sleep score.",
             )
         ],
-        # Batch 249: strong enough that its interval clears zero. The real -0.24
-        # over 64 nights no longer qualifies, which is what
+        # Batch 249: strong enough that its interval clears zero. The association in
+        # his own nights no longer qualifies, which is what
         # ``test_the_card_never_calls_a_correlation_the_strongest_lever`` pins.
         "rem_sleep_min": [
             _driver(
@@ -946,23 +946,23 @@ def test_check_in_context_packet_carries_its_basis() -> None:
 # --- Batch 231: the lever follows the data ----------------------------------
 
 
-_PROD_REM_OUTCOMES_2026_08_27 = {
-    # The real stored ranking on the fourth morning the false statement fired.
+_WEAK_REM_OUTCOMES = {
+    # The shape of the ranking the false statement came from, in invented figures.
     "rem_sleep_min": [
-        _driver("bedroom_peak_fan_speed", "rem_sleep_min", 0.3449, 10),
-        _driver("sleep_stress_avg", "rem_sleep_min", -0.2597, 121),
+        _driver("bedroom_peak_fan_speed", "rem_sleep_min", 0.3128, 9),
+        _driver("sleep_stress_avg", "rem_sleep_min", -0.2471, 104),
         _driver(
             "bedroom_warning_minutes",
             "rem_sleep_min",
-            -0.2388,
-            64,
-            "Nights with 60+ min above 19.5C average 4.6 min lower REM sleep "
-            "(42 such nights vs 22 without).",
+            -0.2215,
+            58,
+            "Nights with 60+ min above 19.5C average 3.8 min lower REM sleep "
+            "(37 such nights vs 21 without).",
         ),
-        _driver("prev_day_training_load", "rem_sleep_min", -0.0783, 115),
+        _driver("prev_day_training_load", "rem_sleep_min", -0.0931, 99),
     ],
     "sleep_score": [
-        _driver("prev_day_training_load", "sleep_score", -0.0464, 115),
+        _driver("prev_day_training_load", "sleep_score", -0.0587, 99),
     ],
 }
 
@@ -972,7 +972,7 @@ def _rem_flag_result(**overrides: object) -> ChronicSuggestionResult:
         "sleeps": _nights(date(2026, 8, 27), rem_pct=0.10),
         "recovery_days": [],
         "baselines": REM_USUAL,
-        "driver_outcomes": _PROD_REM_OUTCOMES_2026_08_27,
+        "driver_outcomes": _WEAK_REM_OUTCOMES,
         "age": 57,
         "sex": "male",
         "sleep_protocol": {},
@@ -983,13 +983,13 @@ def _rem_flag_result(**overrides: object) -> ChronicSuggestionResult:
 
 
 def test_the_card_never_calls_a_correlation_the_strongest_lever() -> None:
-    """The exact sentence Mark read on 2026-08-25, -26, -27 and -28.
+    """The sentence the app gave four mornings running.
 
-    ``prev_day_training_load`` carried -0.0464 over 115 nights in the very object
-    that called it the strongest measured lever. Batch 231 stopped it winning;
-    Batch 249 finds that on this packet *nothing* wins, because the best
-    candidate's interval runs from -0.458 to +0.007 across 64 nights. The card
-    says that rather than naming its least weak member.
+    ``prev_day_training_load`` was all but unrelated in the very object that called
+    it the strongest measured lever. Batch 231 stopped it winning; Batch 249 finds
+    that on a packet like this *nothing* wins, because the best candidate's
+    interval crosses zero. The card says that rather than naming its least weak
+    member.
     """
     result = _rem_flag_result()
     suggestion = next(item for item in result.items if item.metric_key == "rem_sleep_pct")
@@ -1010,10 +1010,10 @@ def test_the_named_driver_and_its_evidence_describe_the_same_measurement() -> No
                 _driver(
                     "bedroom_warning_minutes",
                     "rem_sleep_min",
-                    -0.44,
-                    64,
-                    "Nights with 60+ min above 19.5C average 4.6 min lower REM sleep "
-                    "(42 such nights vs 22 without).",
+                    -0.43,
+                    58,
+                    "Nights with 60+ min above 19.5C average 3.8 min lower REM sleep "
+                    "(37 such nights vs 21 without).",
                 ),
             ]
         }
@@ -1109,8 +1109,8 @@ def test_a_persisted_batch_221_assignment_is_still_returned_verbatim() -> None:
 # --- Decision #429: nights away are counted apart from nights at home -------------
 
 _HOLIDAY = RecordedTrainingContext(
-    start_date=date(2026, 9, 27),
-    end_date=date(2026, 10, 6),
+    start_date=date(2032, 5, 24),
+    end_date=date(2032, 5, 31),
     reason="holiday",
     source="holiday_plan",
 )
@@ -1118,26 +1118,26 @@ _HRV_BASELINE = {
     "hrv_7_day_avg_ms": BaselineBand(
         metric_key="hrv_7_day_avg_ms",
         label="7-day average HRV",
-        lower_quartile=45,
-        upper_quartile=48,
-        median=47,
-        mean=46,
-        sample_count=84,
+        lower_quartile=52,
+        upper_quartile=57,
+        median=55,
+        mean=54,
+        sample_count=79,
     )
 }
 _HRV_OUTCOMES = {
     "recovery_hrv_ms": [
-        _driver("bedroom_mean_temp_c", "recovery_hrv_ms", -0.30, 116, adjusted=-0.40),
+        _driver("bedroom_mean_temp_c", "recovery_hrv_ms", -0.28, 109, adjusted=-0.37),
     ]
 }
 
 
 def _low_hrv_days(as_of: date, low: set[date]) -> list[RecoveryDay]:
-    """A synthetic 28-morning 7-day HRV series: 43 on ``low`` mornings, 46 otherwise."""
+    """A synthetic 28-morning 7-day HRV series: 49 on ``low`` mornings, 54 otherwise."""
     return [
         RecoveryDay(
             calendar_date=day,
-            hrv_7_day_avg_ms=43 if day in low else 46,
+            hrv_7_day_avg_ms=49 if day in low else 54,
         )
         for day in (as_of - timedelta(days=27 - offset) for offset in range(28))
     ]
@@ -1147,25 +1147,25 @@ def _days(first: date, last: date) -> set[date]:
     return {first + timedelta(days=n) for n in range((last - first).days + 1)}
 
 
-# The shape of 18 Oct 2026, not its values: 18 low mornings of 28, seven before the
-# holiday (21–27 Sep), five on its last nights (2–6 Oct) and six in the week after it,
-# while the 7-day average still held its nights (7–12 Oct).
-_AS_OF_18_OCT = date(2026, 10, 18)
-_LOW_18_OCT = _days(date(2026, 9, 21), date(2026, 9, 27)) | _days(
-    date(2026, 10, 2), date(2026, 10, 12)
+# An invented month: 15 low mornings of 28, six at home before the holiday (19–24 May), four
+# waking away (28–31 May) and five in the week after it, while the 7-day average still held
+# its nights (1–5 Jun).
+_AS_OF_HRV = date(2032, 6, 13)
+_LOW_MORNINGS = _days(date(2032, 5, 19), date(2032, 5, 24)) | _days(
+    date(2032, 5, 28), date(2032, 6, 5)
 )
 
 
 def _hrv_card(**overrides: object) -> tuple[ChronicSuggestion, ChronicSuggestionResult]:
     kwargs: dict[str, object] = {
-        "sleeps": _nights(_AS_OF_18_OCT, rem_pct=0.22),  # REM healthy: one card only
-        "recovery_days": _low_hrv_days(_AS_OF_18_OCT, _LOW_18_OCT),
+        "sleeps": _nights(_AS_OF_HRV, rem_pct=0.22),  # REM healthy: one card only
+        "recovery_days": _low_hrv_days(_AS_OF_HRV, _LOW_MORNINGS),
         "baselines": _HRV_BASELINE,
         "driver_outcomes": _HRV_OUTCOMES,
         "age": 57,
         "sex": "male",
         "sleep_protocol": {"sealTargetTime": "22:00"},
-        "as_of": _AS_OF_18_OCT,
+        "as_of": _AS_OF_HRV,
         "recorded_training_context": [_HOLIDAY],
     }
     kwargs.update(overrides)
@@ -1174,18 +1174,18 @@ def _hrv_card(**overrides: object) -> tuple[ChronicSuggestion, ChronicSuggestion
 
 
 def test_a_holiday_and_the_week_its_nights_stay_in_the_average_count_as_away() -> None:
-    """The 18 Oct 2026 card, rebuilt from its shape: it says where the misses fell."""
+    """The card says where the misses fell."""
     card, result = _hrv_card()
 
     assert card.title == "Protect recovery markers"
-    assert card.evidence[0] == "On 18 of 28 mornings the 7-day average missed personal floor 45."
+    assert card.evidence[0] == "On 15 of 28 mornings the 7-day average missed personal floor 52."
     assert card.evidence[1] == (
-        "11 of those 18 averages still included nights you recorded as away (a holiday "
-        "or travel); of the 13 mornings whose whole week was at home, 7 missed it."
+        "9 of those 15 averages still included nights you recorded as away (a holiday "
+        "or travel); of the 15 mornings whose whole week was at home, 6 missed it."
     )
     assert card.summary == (
         "7-day average HRV has repeatedly missed its personal baseline, but mostly around "
-        "time away: 11 of the 18 missed averages still included nights you recorded as "
+        "time away: 9 of the 15 missed averages still included nights you recorded as "
         "away. A pattern made mostly of time away says little about home, so no single "
         "lever is named."
     )
@@ -1195,14 +1195,14 @@ def test_a_holiday_and_the_week_its_nights_stay_in_the_average_count_as_away() -
     assert card.actions == ["Pair the suggestion with today's call; do not chase load."]
     assert card.to_dict()["recordedAway"] == {
         "nightsPerReading": 7,
-        "awaySamples": 15,
-        "awayMisses": 11,
-        "homeSamples": 13,
-        "homeMisses": 7,
+        "awaySamples": 13,
+        "awayMisses": 9,
+        "homeSamples": 15,
+        "homeMisses": 6,
         "mostMissesAway": True,
         "basis": "holiday nights and travel check-ins; a reading is away if any night in it was",
     }
-    # Counted, not subtracted: the tone still reads all 18 of 28.
+    # Counted, not subtracted: the tone still reads all 15 of 28.
     assert card.tone == "watch"
     assert result.action_signal.triggered is False
 
@@ -1215,14 +1215,14 @@ def test_without_a_recorded_holiday_the_same_card_names_its_lever() -> None:
     assert "bedroom temperature tracks it most closely" in card.summary
     assert "bedroom mean temp c" not in card.summary
     assert len(card.evidence) == 3
-    assert card.evidence[0] == "On 18 of 28 mornings the 7-day average missed personal floor 45."
+    assert card.evidence[0] == "On 15 of 28 mornings the 7-day average missed personal floor 52."
     assert card.to_dict()["recordedAway"] is None
     assert any("Check Bedroom" in action for action in card.actions)
 
 
 def test_nights_away_before_the_window_still_count_in_a_seven_day_reading() -> None:
     """The service passes away nights from six days before the window for this case."""
-    as_of = date(2026, 10, 18)
+    as_of = date(2032, 6, 13)
     first = as_of - timedelta(days=27)
     card, _ = _hrv_card(
         recovery_days=_low_hrv_days(as_of, _days(first, first + timedelta(days=13))),
@@ -1251,10 +1251,10 @@ def test_a_minority_of_misses_away_keeps_the_lever_and_reports_the_split() -> No
                 _driver(
                     "bedroom_warning_minutes",
                     "rem_sleep_min",
-                    -0.44,
-                    64,
-                    "Nights with 60+ min above 19.5C average 4.6 min lower REM sleep "
-                    "(42 such nights vs 22 without).",
+                    -0.43,
+                    58,
+                    "Nights with 60+ min above 19.5C average 3.8 min lower REM sleep "
+                    "(37 such nights vs 21 without).",
                 ),
             ]
         },
@@ -1313,12 +1313,12 @@ def test_a_travel_check_in_marks_its_own_night_and_other_contexts_mark_none() ->
 
 
 def test_away_nights_with_no_miss_among_them_say_so() -> None:
-    as_of = date(2026, 10, 18)
+    as_of = date(2032, 6, 13)
     # Lows only in the last two weeks; the holiday's averages all held.
     low = _days(as_of - timedelta(days=13), as_of)
     holiday = RecordedTrainingContext(
-        start_date=date(2026, 9, 21),
-        end_date=date(2026, 9, 24),
+        start_date=date(2032, 5, 17),
+        end_date=date(2032, 5, 20),
         reason="holiday",
         source="holiday_plan",
     )

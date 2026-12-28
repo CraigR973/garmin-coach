@@ -50,10 +50,10 @@ describe("Home's sleep summary", () => {
     const measured = measuredSleepSeconds({ ...night, awakeSleepSec: 40 * 60 });
     expect(measured).toBe(466 * 60);
     expect(remContextShort(46 * 60, measured)).toBe('REM 46m (10%)');
-    // 31 Oct: 28 of 476 measured minutes, which the brief gave as 5.9%.
-    const oct31 = { deepSleepSec: 87 * 60, lightSleepSec: 325 * 60, awakeSleepSec: 36 * 60 };
-    expect(remContextShort(28 * 60, measuredSleepSeconds({ ...oct31, remSleepSec: 28 * 60 }))).toBe(
-      'REM 28m (6%)',
+    // A night of little REM: 31 of 460 measured minutes, or 6.7%.
+    const little = { deepSleepSec: 82 * 60, lightSleepSec: 311 * 60, awakeSleepSec: 36 * 60 };
+    expect(remContextShort(31 * 60, measuredSleepSeconds({ ...little, remSleepSec: 31 * 60 }))).toBe(
+      'REM 31m (7%)',
     );
     expect(measuredSleepSeconds({})).toBeNull();
   });

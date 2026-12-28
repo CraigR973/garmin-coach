@@ -5,7 +5,7 @@ import type { DailyLoopData } from '@/hooks/useDailyLoop';
  *
  * The colour, the medical notices, the plan lines and Today's actions are worked out
  * before the paid call, and used to be thrown away with it when it failed: on 21 Jul
- * 2026 Mark had no colour for nine and a half hours on a Red day. The envelope now
+ * 2026 Mark had no colour for nine and a half hours. The envelope now
  * carries the morning either way — as `morningAnalysis` once its brief is written, as
  * `gradedMorning` until then — and every surface that shows the colour reads it here,
  * so none of them can wait on the brief by accident.

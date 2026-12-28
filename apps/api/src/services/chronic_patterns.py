@@ -97,7 +97,7 @@ _ENDOGENOUS_TRAINING_CHECK_IN_CAUSES = frozenset({"deliberate_rest", "training_l
 
 # Batch 297: the causes come from the notes reader (``services.notes_reader``), not
 # regular expressions. Batch 212 showed why patterns could not do the job: a bare
-# "cold" about his bedroom tagged illness on 14 and 15 Aug, and an acute tag can
+# "cold" about his bedroom tagged illness on two mornings, and an acute tag can
 # excuse a Red morning from the chronic cluster (``_qualify_red_morning``). Batch
 # 194's bounds are unchanged: only acute alcohol, illness or travel may excuse a Red,
 # only when HRV and resting HR do not contradict it, only the newest, for two days.
@@ -153,9 +153,8 @@ _RECOVERY_ACTION_METRICS = frozenset(
 
 # Decision #429: how many nights one reading of a metric averages. Garmin's 7-day HRV
 # on a wake date is that night and the six before it, so a night away stays inside it
-# for a week after he is home: on 18 Oct 2026, 6 of the 18 low readings were mornings
-# at home after the holiday whose average still held its nights. Every other metric is
-# one night's own reading.
+# for a week after he is home, and low mornings at home after a holiday can be the
+# holiday's nights still in the average. Every other metric is one night's own reading.
 _NIGHTS_PER_READING: dict[str, int] = {"hrv_7_day_avg_ms": 7}
 MAX_NIGHTS_PER_READING = max(_NIGHTS_PER_READING.values())
 
@@ -1203,7 +1202,7 @@ def _age_norm_flags(
             # Light is not suggestion-driving (#132); Restless has no defensible
             # population band (Batch 61) — both stay out of age-norm flagging.
             # Batch 369.3 (ST363-07, HS361-03): nor REM. A wrist device against a lab
-            # band "missed" on 74 of 93 nights, so the card was on by default; REM is
+            # band "missed" on most nights, so the card was on by default; REM is
             # judged against his own usual range (``_baseline_flags``) instead.
             if row.metric_key in {"light_sleep_pct", "restless_moments_count", "rem_sleep_pct"}:
                 continue
@@ -1494,7 +1493,7 @@ def _qualify_red_morning(
     # paths — otherwise a day that also happens to carry an acute tag spends one
     # of the shared exclusions it never needed, and a day with no tag at all
     # falls straight past every exclusion to ``systemic_markers_strained``,
-    # which is exactly what happened on 18 and 19 September.
+    # which is exactly what happened on two mornings running.
     if evidence.band_artifact:
         if not allow_band_artifact_exclusion:
             return RedMorningQualification(
@@ -1653,8 +1652,8 @@ def _lever_for_flag(
     ``_driver_for_flag`` pair ranked drivers of *sleep score* whatever the flag
     was, then overrode that ranking with a hardcoded preference for
     ``prev_day_training_load`` on a REM or duration miss — which is how a
-    coefficient of -0.046, twelfth of thirteen, came to be described to Mark as
-    "the strongest measured lever" on four consecutive mornings. Every gate now
+    coefficient close to zero, one of the weakest of them, came to be described to
+    Mark as "the strongest measured lever" on four consecutive mornings. Every gate now
     lives in :mod:`src.services.driver_levers`, and ``None`` is a legitimate and
     common answer.
     """

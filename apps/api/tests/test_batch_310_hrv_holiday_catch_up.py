@@ -1,20 +1,21 @@
 """Batch 310 — after a holiday, an HRV average still catching up is a little off.
 
 Since Batch 304 a 7-day HRV dip that lasts marks autonomic clearly off. After a holiday
-the 7-day mean lags his nights: on 4 Oct 2026 his nights were 36-39 ms against a usual 47,
-and even with his nights back to 47 ms from Wed 7 Oct the week stays marked until Sat
-10 Oct, so his first hard session back (Thu 8 Oct's Sweet Spot, in a consolidation week)
-would be eased a zone. Craig's rule of 4 Oct: a marked 7-day reading counts as a little
-off when the seven nights it averages include a night he slept away, last night was at
-home, and his last two nights are each at or above the line the reading itself uses (his
-normal minus the smallest worthwhile change). It never takes a little off to nothing,
-and every floor still runs.
+the 7-day mean lags his nights: a week away sits well under his usual, and even with his
+nights back to normal from his first night home the week stays marked for three more
+mornings, so his first hard session back (a Sweet Spot, in a consolidation week) would be
+eased a zone. Craig's rule: a marked 7-day reading counts as a little off when the seven
+nights it averages include a night he slept away, last night was at home, and his last two
+nights are each at or above the line the reading itself uses (his normal minus the
+smallest worthwhile change). It never takes a little off to nothing, and every floor still
+runs.
 
-* **The 4 Oct computation**, on his real nights to 4 Oct (the 295 fixture, extended on
-  4 Oct) and the two returns the ledger measured.
+The nights are the invented season's (``tests/replay_season.py``, Batch 338):
+
+* **The return from the second holiday**, back to normal at once and gradually.
 * **The edges**: a night away is dated by the morning after it; one night under the line;
   nights still low; still away; a mild reading; the floors.
-* **21 and 22 Jul through the replay**, the only mornings of his history it changes.
+* **The return from the first holiday, through the replay**: the only mornings it changes.
 * **From now on only**: a graded morning stored before the rule replays without it, and
   one stored with it replays from the nights away it saw, whatever the record says later.
 """
@@ -59,6 +60,21 @@ from src.tools.verdict_replay import (
     render_rule_comparison,
     replay_morning,
 )
+from tests.replay_season import (
+    DIP_MON,
+    DIP_SUN,
+    HOME_FRI,
+    HOME_MON,
+    HOME_SAT,
+    HOME_SUN,
+    HOME_THU,
+    HOME_TUE,
+    HOME_WED,
+    ILLNESS_NIGHT,
+    LAST_NIGHT,
+    RETURN_POOR_NIGHT,
+    RETURN_VO2,
+)
 from tests.test_batch_295_verdict_grading import (
     BASE_FEEL,
     BASE_HRV,
@@ -74,19 +90,19 @@ from tests.test_batch_295_verdict_grading import (
 
 CATCHING_UP = "hrv_7_day_catching_up"
 
-#: Thu 8 Oct, W12 consolidation: Sweet Spot 1 x 30 min at 89%, his first hard session back.
+#: His first hard session back, in the consolidation week.
 SWEET_SPOT = classify_session(
     session_id="sweet-spot",
-    title="Sweet Spot 1 x 30 min",
+    title="Sweet Spot 1 x 20 min",
     workout_type="bike_sweet_spot",
-    planned_minutes=58,
-    ir={"steps": [{"durationSec": 1800, "powerStartPct": 89, "powerEndPct": 89}]},
+    planned_minutes=50,
+    ir={"steps": [{"durationSec": 1200, "powerStartPct": 90, "powerEndPct": 90}]},
 )
 
-#: The two returns the ledger measured on 4 Oct, nightly from Mon 5 Oct: his last two
-#: nights away still low, then back to 47 ms from Wed 7 Oct; or a gradual return.
-BACK_FROM_7_OCT = (38, 38, *[47] * 14)
-GRADUAL = (38, 38, 41, 43, 45, *[47] * 11)
+#: Two returns, nightly from the Sunday: his last two nights away still low, then back to
+#: 64 ms from his first night home; or a gradual return.
+BACK_AT_ONCE = (54, 54, *[64] * 14)
+GRADUAL = (54, 54, 57, 59, 62, *[64] * 11)
 
 
 @pytest.fixture(scope="module")
@@ -94,8 +110,8 @@ def fixture() -> dict[str, Any]:
     return _load_fixture()
 
 
-def _his_nights(fixture: dict[str, Any]) -> dict[date, float]:
-    """His overnight HRV as the engine reads it: the wake rows, to 4 Oct 2026."""
+def _recorded_nights(fixture: dict[str, Any]) -> dict[date, float]:
+    """The season's overnight HRV as the engine reads it: the wake rows, to LAST_NIGHT."""
     return {
         date.fromisoformat(row[0]): float(row[2])
         for row in fixture["wakeMetrics"]
@@ -126,12 +142,12 @@ def _return_morning(
 ) -> GradingInputs:
     """One morning of his return, through the live builder, with nothing else off.
 
-    His real nights to 4 Oct, then ``future`` from 5 Oct; the acute rail computed from
-    them as the morning computes it; his stored holiday windows and plan blocks.
+    The season's recorded nights, then ``future`` after them; the acute rail computed from
+    them as the morning computes it; the season's holiday windows and plan blocks.
     """
     nights = {
-        **_his_nights(fixture),
-        **{date(2026, 10, 5) + timedelta(days=i): float(v) for i, v in enumerate(future)},
+        **_recorded_nights(fixture),
+        **{LAST_NIGHT + timedelta(days=i): float(v) for i, v in enumerate(future, start=1)},
     }
     history = {night: value for night, value in nights.items() if night < day}
     rail = _hrv_rail(
@@ -202,26 +218,26 @@ def _words(week: int, usual: int) -> str:
 @pytest.mark.parametrize(
     ("day", "away"),
     [
-        # He flew out on the morning of 27 Sep: that morning's night was at home, so
-        # late September's training dip is not a holiday week.
-        (date(2026, 9, 27), []),
-        (date(2026, 9, 28), ["2026-09-28"]),
+        # He flew out on the morning of Sunday 30 May: that morning's night was at home, so
+        # the training dip before it is not a holiday week.
+        (DIP_SUN, []),
+        (date(2032, 5, 31), ["2032-05-31"]),
         (
-            date(2026, 10, 4),
-            ["2026-09-28", "2026-09-29", "2026-09-30", "2026-10-01", "2026-10-02"]
-            + ["2026-10-03", "2026-10-04"],
+            date(2032, 6, 6),
+            ["2032-05-31", "2032-06-01", "2032-06-02", "2032-06-03", "2032-06-04"]
+            + ["2032-06-05", "2032-06-06"],
         ),
-        # Home on the evening of 6 Oct: the night before 7 Oct is his first at home.
+        # Home on the evening of 7 June: the night before the 8th is his first at home.
         (
-            date(2026, 10, 7),
-            ["2026-10-01", "2026-10-02", "2026-10-03", "2026-10-04", "2026-10-05"] + ["2026-10-06"],
+            HOME_TUE,
+            ["2032-06-02", "2032-06-03", "2032-06-04", "2032-06-05", "2032-06-06"] + ["2032-06-07"],
         ),
-        (date(2026, 10, 12), ["2026-10-06"]),
-        (date(2026, 10, 13), []),
-        # July: away 12-16 Jul, his nights dated 13-16 Jul.
-        (date(2026, 7, 17), ["2026-07-13", "2026-07-14", "2026-07-15", "2026-07-16"]),
-        (date(2026, 7, 22), ["2026-07-16"]),
-        (date(2026, 7, 23), []),
+        (HOME_SUN, ["2032-06-07"]),
+        (HOME_MON, []),
+        # The first holiday: away 1-5 March, his nights dated 2-5 March.
+        (date(2032, 3, 6), ["2032-03-02", "2032-03-03", "2032-03-04", "2032-03-05"]),
+        (RETURN_VO2, ["2032-03-05"]),
+        (date(2032, 3, 12), []),
     ],
 )
 def test_a_night_away_is_dated_by_the_morning_after_it(
@@ -231,37 +247,37 @@ def test_a_night_away_is_dated_by_the_morning_after_it(
     assert sorted(night.isoformat() for night in nights) == away
 
 
-# -- the 4 Oct computation, on his real nights -------------------------------------------
+# -- the return from the second holiday --------------------------------------------------
 
 
 @pytest.mark.parametrize(
     ("day", "signal", "rating", "without"),
     [
-        # His last night away (6 Oct) was still low, so two nights are not back yet.
-        (date(2026, 10, 7), "hrv_7_day", "marked", "marked"),
-        (date(2026, 10, 8), CATCHING_UP, "mild", "marked"),
-        (date(2026, 10, 9), CATCHING_UP, "mild", "marked"),
-        (date(2026, 10, 10), CATCHING_UP, "mild", "marked"),
+        # His last night away was still low, so two nights are not back yet.
+        (HOME_TUE, "hrv_7_day", "marked", "marked"),
+        (HOME_WED, CATCHING_UP, "mild", "marked"),
+        (HOME_THU, CATCHING_UP, "mild", "marked"),
+        (HOME_FRI, CATCHING_UP, "mild", "marked"),
         # The week has caught up by itself.
-        (date(2026, 10, 11), "hrv_7_day", "none", "none"),
+        (HOME_SAT, "hrv_7_day", "none", "none"),
     ],
 )
-def test_back_to_normal_from_wednesday(
+def test_back_to_normal_from_his_first_night_home(
     fixture: dict[str, Any], day: date, signal: str, rating: str, without: str
 ) -> None:
-    inputs = _return_morning(fixture, day, BACK_FROM_7_OCT)
+    inputs = _return_morning(fixture, day, BACK_AT_ONCE)
     reading = _week(grade(inputs))
     assert (reading.signal, reading.rating) == (signal, rating)
     assert _week(_without_rule(inputs)).rating == without
 
 
 def test_his_first_hard_session_back_is_held_not_eased(fixture: dict[str, Any]) -> None:
-    """Thu 8 Oct, W12 consolidation: nothing else is off, so the Sweet Spot holds."""
-    inputs = _return_morning(fixture, date(2026, 10, 8), BACK_FROM_7_OCT)
+    """In the consolidation week, with nothing else off: the Sweet Spot holds."""
+    inputs = _return_morning(fixture, HOME_WED, BACK_AT_ONCE)
     verdict = grade(inputs)
     assert verdict.label == "Green (held)"
     assert _actions(verdict) == [ACTION_HOLD_TARGETS]
-    assert verdict.summary == f"One thing is a little off: {_words(40, 46)}."
+    assert verdict.summary == f"One thing is a little off: {_words(56, 63)}."
 
     before = _without_rule(inputs)
     assert before.label == "Amber"
@@ -270,26 +286,26 @@ def test_his_first_hard_session_back_is_held_not_eased(fixture: dict[str, Any]) 
 
 def test_the_words_carry_his_numbers_each_morning(fixture: dict[str, Any]) -> None:
     summaries = {
-        day: grade(_return_morning(fixture, day, BACK_FROM_7_OCT)).summary
-        for day in (date(2026, 10, 8), date(2026, 10, 9), date(2026, 10, 10))
+        day: grade(_return_morning(fixture, day, BACK_AT_ONCE)).summary
+        for day in (HOME_WED, HOME_THU, HOME_FRI)
     }
     assert summaries == {
-        date(2026, 10, 8): f"One thing is a little off: {_words(40, 46)}.",
-        date(2026, 10, 9): f"One thing is a little off: {_words(42, 46)}.",
-        date(2026, 10, 10): f"One thing is a little off: {_words(43, 46)}.",
+        HOME_WED: f"One thing is a little off: {_words(56, 63)}.",
+        HOME_THU: f"One thing is a little off: {_words(58, 63)}.",
+        HOME_FRI: f"One thing is a little off: {_words(60, 63)}.",
     }
 
 
 @pytest.mark.parametrize(
     ("day", "rating"),
     [
-        (date(2026, 10, 7), "marked"),
-        (date(2026, 10, 8), "marked"),
-        (date(2026, 10, 9), "marked"),
-        # 45 then 47 ms: two nights back.
-        (date(2026, 10, 10), "mild"),
-        (date(2026, 10, 11), "mild"),
-        (date(2026, 10, 12), "none"),
+        (HOME_TUE, "marked"),
+        (HOME_WED, "marked"),
+        (HOME_THU, "marked"),
+        # 62 then 64 ms: two nights back.
+        (HOME_FRI, "mild"),
+        (HOME_SAT, "mild"),
+        (HOME_SUN, "none"),
     ],
 )
 def test_a_gradual_return(fixture: dict[str, Any], day: date, rating: str) -> None:
@@ -303,50 +319,48 @@ def test_a_gradual_return(fixture: dict[str, Any], day: date, rating: str) -> No
 
 
 def test_one_night_under_the_line_at_home_marks_the_week_again(fixture: dict[str, Any]) -> None:
-    """A 40 ms night on Fri 9 Oct ends it: that morning and the next are marked again.
+    """A 55 ms night on the Thursday ends it: that morning and the next are marked again.
 
-    304's streak counts the 7-day rating, which this rule leaves alone, so on 10 Oct the
-    lifted 8 Oct still counts among the mornings under the line (2-10 Oct, nine).
+    304's streak counts the 7-day rating, which this rule leaves alone, so on the Friday the
+    lifted Wednesday still counts among the mornings under the line (19, from the dip's
+    Monday).
     """
-    dipped = (38, 38, 47, 47, 40, *[47] * 11)
+    dipped = (54, 54, 64, 64, 55, *[64] * 11)
     readings = {
         day: _week(grade(_return_morning(fixture, day, dipped)))
-        for day in (date(2026, 10, 8), date(2026, 10, 9), date(2026, 10, 10))
+        for day in (HOME_WED, HOME_THU, HOME_FRI)
     }
-    assert (readings[date(2026, 10, 8)].signal, readings[date(2026, 10, 8)].rating) == (
-        CATCHING_UP,
-        "mild",
-    )
-    assert (readings[date(2026, 10, 9)].signal, readings[date(2026, 10, 9)].rating) == (
-        "hrv_7_day",
-        "marked",
-    )
-    tenth = readings[date(2026, 10, 10)]
-    assert (tenth.signal, tenth.rating, tenth.streak) == ("hrv_7_day_persistent", "marked", 9)
+    assert (readings[HOME_WED].signal, readings[HOME_WED].rating) == (CATCHING_UP, "mild")
+    assert (readings[HOME_THU].signal, readings[HOME_THU].rating) == ("hrv_7_day", "marked")
+    friday = readings[HOME_FRI]
+    assert (friday.signal, friday.rating) == ("hrv_7_day_persistent", "marked")
+    assert friday.streak == (HOME_FRI - DIP_MON).days + 1 == 19
 
 
 def test_nights_still_low_once_home_stay_marked(fixture: dict[str, Any]) -> None:
-    still_low = (38,) * 16
-    for offset in range(2, 9):
-        day = date(2026, 10, 5) + timedelta(days=offset)
+    still_low = (54,) * 16
+    for offset in range(7):
+        day = HOME_TUE + timedelta(days=offset)
         reading = _week(grade(_return_morning(fixture, day, still_low)))
         assert reading.rating == "marked", day
         assert reading.signal != CATCHING_UP, day
 
 
 def test_it_waits_until_he_is_home(fixture: dict[str, Any]) -> None:
-    """Back to normal while still away (5-6 Oct): 6 Oct stays marked, 7 Oct is lifted."""
-    back_while_away = (47,) * 16
-    away = _week(grade(_return_morning(fixture, date(2026, 10, 6), back_while_away)))
+    """Back to normal while still away: his last morning there stays marked, the first at
+    home is lifted."""
+    back_while_away = (64,) * 16
+    last_away = HOME_TUE - timedelta(days=1)
+    away = _week(grade(_return_morning(fixture, last_away, back_while_away)))
     assert away.rating == "marked"
-    home = _week(grade(_return_morning(fixture, date(2026, 10, 7), back_while_away)))
+    home = _week(grade(_return_morning(fixture, HOME_TUE, back_while_away)))
     assert (home.signal, home.rating) == (CATCHING_UP, "mild")
 
 
 def test_without_a_holiday_the_lag_still_counts(fixture: dict[str, Any]) -> None:
-    """The same nights with no holiday recorded: 8 Oct stays clearly off under 310's own
-    reach. 311 answered the question: any dip now catches up (``test_batch_311``)."""
-    inputs = _return_morning(fixture, date(2026, 10, 8), BACK_FROM_7_OCT, windows=[])
+    """The same nights with no holiday recorded: the Wednesday stays clearly off under
+    310's own reach. 311 answered the question: any dip now catches up (``test_batch_311``)."""
+    inputs = _return_morning(fixture, HOME_WED, BACK_AT_ONCE, windows=[])
     assert inputs.hrv_nights_away == frozenset()
     assert _week(grade(replace(inputs, hrv_catch_up_any_dip=False))).rating == "marked"
 
@@ -404,26 +418,24 @@ def test_the_floors_still_run(
     floor: str,
     action: str,
 ) -> None:
-    inputs = _return_morning(
-        fixture, date(2026, 10, 8), BACK_FROM_7_OCT, symptoms=symptoms, rhr_rise=rhr_rise
-    )
+    inputs = _return_morning(fixture, HOME_WED, BACK_AT_ONCE, symptoms=symptoms, rhr_rise=rhr_rise)
     for verdict in (grade(inputs), _without_rule(inputs)):
         assert (verdict.status, verdict.floor, _actions(verdict)) == (status, floor, [action])
 
 
-# -- 21 and 22 Jul through the replay ------------------------------------------------------
+# -- the return from the first holiday, through the replay ---------------------------------
 
-#: What the replay of his whole history finds: (without the rule, with it).
-JULY: dict[date, tuple[tuple[str, list[str]], tuple[str, list[str]]]] = {
+#: (without the rule, with it), each as the label and the actions.
+RETURN: dict[date, tuple[tuple[str, list[str]], tuple[str, list[str]]]] = {
     # A very poor night is still clearly off; his HRV is back to normal: Amber, Zone 2 kept.
-    date(2026, 7, 21): (("Red", [ACTION_SHORTENED_Z2]), ("Amber", [ACTION_AS_PLANNED])),
+    RETURN_POOR_NIGHT: (("Red", [ACTION_SHORTENED_Z2]), ("Amber", [ACTION_AS_PLANNED])),
     # Nothing else off: the VO2 is moved or held at its targets, not eased.
-    date(2026, 7, 22): (("Amber", [ACTION_EASE_HARD]), ("Green (held)", [ACTION_MOVE_OR_HOLD])),
+    RETURN_VO2: (("Amber", [ACTION_EASE_HARD]), ("Green (held)", [ACTION_MOVE_OR_HOLD])),
 }
-#: The nights away inside each morning's week (away 12-16 Jul: nights 13-16 Jul).
-JULY_NIGHTS_AWAY = {
-    date(2026, 7, 21): ["2026-07-15", "2026-07-16"],
-    date(2026, 7, 22): ["2026-07-16"],
+#: The nights away inside each morning's week (away 1-5 March: nights 2-5 March).
+RETURN_NIGHTS_AWAY = {
+    RETURN_POOR_NIGHT: ["2032-03-04", "2032-03-05"],
+    RETURN_VO2: ["2032-03-05"],
 }
 
 
@@ -442,36 +454,34 @@ def _shown(morning: Any) -> tuple[str, list[str]]:
     return morning.graded_label, _actions(morning.graded)
 
 
-@pytest.mark.parametrize("day", sorted(JULY))
-def test_21_and_22_jul_are_held_at_a_little_off(
+@pytest.mark.parametrize("day", sorted(RETURN))
+def test_both_mornings_are_held_at_a_little_off(
     replayed: dict[date, Any], before: dict[date, Any], day: date
 ) -> None:
-    old, new = JULY[day]
+    old, new = RETURN[day]
     assert _shown(before[day]) == old
     assert _shown(replayed[day]) == new
     reading = _week(replayed[day].graded)
     assert (reading.signal, reading.rating) == (CATCHING_UP, "mild")
-    assert replayed[day].graded.references["hrvWeekNightsAway"] == JULY_NIGHTS_AWAY[day]
+    assert replayed[day].graded.references["hrvWeekNightsAway"] == RETURN_NIGHTS_AWAY[day]
 
 
-def test_every_other_fixture_morning_is_unchanged(
+def test_every_other_morning_is_unchanged(
     replayed: dict[date, Any], before: dict[date, Any]
 ) -> None:
-    others = sorted(set(replayed) - set(JULY))
+    others = sorted(set(replayed) - set(RETURN))
     assert len(others) == 12
     for day in others:
         assert _shown(replayed[day]) == _shown(before[day]), day
 
 
-def test_22_jul_reads_in_marks_words(replayed: dict[date, Any]) -> None:
-    assert replayed[date(2026, 7, 22)].graded.summary == (
-        f"One thing is a little off: {_words(43, 47)}."
-    )
+def test_it_reads_in_the_signed_off_words(replayed: dict[date, Any]) -> None:
+    assert replayed[RETURN_VO2].graded.summary == (f"One thing is a little off: {_words(59, 63)}.")
 
 
-def test_27_sep_stays_clearly_off(replayed: dict[date, Any]) -> None:
-    """A night at home (he flew out that morning): late September's dip still counts."""
-    morning = replayed[date(2026, 9, 27)]
+def test_a_training_dip_before_a_holiday_stays_clearly_off(replayed: dict[date, Any]) -> None:
+    """A night at home (he flew out that morning): the dip before it still counts."""
+    morning = replayed[DIP_SUN]
     assert _shown(morning) == ("Red", [ACTION_RECOVERY])
     assert _week(morning.graded).rating == "marked"
     assert morning.graded.references["hrvWeekNightsAway"] == []
@@ -499,7 +509,7 @@ def test_the_replay_refuses_a_rule_it_does_not_know(fixture: dict[str, Any]) -> 
         _replayed(fixture, rules_off={"hrv_holiday"})
 
 
-def test_the_comparison_lists_exactly_21_and_22_jul(
+def test_the_comparison_lists_exactly_those_two(
     fixture: dict[str, Any], replayed: dict[date, Any]
 ) -> None:
     # 311's wider reach off too, as the ``replayed`` fixture has it.
@@ -509,8 +519,8 @@ def test_the_comparison_lists_exactly_21_and_22_jul(
     )
     assert "Batch 310, the HRV average catching up after a holiday" in text
     assert "- **Changed:** 2 of 14 mornings" in text
-    assert "| Tue 21 Jul | Red | Amber | shortened_zone2 → as_planned |" in text
-    assert "| Wed 22 Jul | Amber | Green (held) | ease_hard → move_or_hold |" in text
+    assert "| Wed 10 Mar | Red | Amber | shortened_zone2 → as_planned |" in text
+    assert "| Thu 11 Mar | Amber | Green (held) | ease_hard → move_or_hold |" in text
     reds = sum(m.graded.status == "Red" for m in without.values())
     assert f"- **Red, without → with:** {reds} → {reds - 1}" in text
 
@@ -574,8 +584,8 @@ def _replay_as_stored(
 def test_a_morning_graded_before_the_rule_replays_without_it(
     fixture: dict[str, Any], before: dict[date, Any]
 ) -> None:
-    """22 Jul as it would have been stored before 310: neither key."""
-    day = date(2026, 7, 22)
+    """A morning as it would have been stored before 310: neither key."""
+    day = RETURN_VO2
     references = dict(before[day].graded.references)
     references.pop("hrvHolidayCatchUp")
     references.pop("hrvWeekNightsAway")
@@ -593,10 +603,10 @@ def test_a_morning_graded_with_the_rule_off_replays_with_it_off(
     fixture: dict[str, Any], before: dict[date, Any]
 ) -> None:
     """The flag decides, not the nights: stored off, with its nights away, it stays off."""
-    day = date(2026, 7, 22)
+    day = RETURN_VO2
     references = dict(before[day].graded.references)
     assert references["hrvHolidayCatchUp"] is False
-    assert references["hrvWeekNightsAway"] == ["2026-07-16"]
+    assert references["hrvWeekNightsAway"] == [ILLNESS_NIGHT.isoformat()]
 
     again = _replay_as_stored(
         fixture, before[day], day, references, windows=_holiday_windows(fixture)
@@ -609,11 +619,11 @@ def test_a_morning_graded_with_the_rule_off_replays_with_it_off(
 def test_a_morning_graded_under_the_rule_replays_from_what_it_saw(
     fixture: dict[str, Any], replayed: dict[date, Any]
 ) -> None:
-    """22 Jul stored under the rule replays the same even if the holiday record changes."""
-    day = date(2026, 7, 22)
+    """Stored under the rule, it replays the same even if the holiday record changes."""
+    day = RETURN_VO2
     references = dict(replayed[day].graded.references)
     assert references["hrvHolidayCatchUp"] is True
-    assert references["hrvWeekNightsAway"] == ["2026-07-16"]
+    assert references["hrvWeekNightsAway"] == [ILLNESS_NIGHT.isoformat()]
 
     for windows in (_holiday_windows(fixture), []):
         again = _replay_as_stored(fixture, replayed[day], day, references, windows=windows)
@@ -629,7 +639,7 @@ def test_the_table_states_the_catch_up_line_and_its_source() -> None:
     line = THRESHOLDS["hrv_catch_up_nights"]
     assert line.value == 2
     assert line.source.startswith("an engineering choice")
-    assert "one night swings about 5 ms" in line.source
+    assert "one night swings several ms" in line.source
     assert "only in the 7 days after a holiday" in line.source
     assert "a little off" in line.reason
 
@@ -637,7 +647,7 @@ def test_the_table_states_the_catch_up_line_and_its_source() -> None:
 def test_the_7_day_marked_line_no_longer_claims_it_never_fired() -> None:
     line = THRESHOLDS["hrv_week_marked_sd"]
     assert "never fired" not in line.reason
-    assert "4 Oct 2026" in line.reason
+    assert "first fired on a holiday's low week" in line.reason
 
 
 def test_the_phrase_is_the_one_craig_signed_off() -> None:

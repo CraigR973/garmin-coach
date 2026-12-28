@@ -1,7 +1,7 @@
 """One statement of what a figure currently means, carried by every surface (Batch 282).
 
 Two prompts read overlapping packets and each drew its own conclusion about the same
-number. On 26 Aug 2026 the brief called REM a chronic pattern, with 21 of 28 nights
+number. The brief once called REM a chronic pattern, with most of the last 28 nights
 below the band, while the Trends read, the same day and on the same data, concluded
 "not a deficit". Batch 230 made both prompts embed one framing rule
 (``age_norms.REM_FRAMING_RULE``), and a single test pinned that. The conclusion was

@@ -45,7 +45,7 @@ def _reading(
 
 
 # ---------------------------------------------------------------------------
-# Calibration constants are locked to the spec (Mark's 363-night backfill)
+# Calibration constants are locked to the spec
 # ---------------------------------------------------------------------------
 
 

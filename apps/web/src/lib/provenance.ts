@@ -61,8 +61,8 @@ function clock(date: Date, timeZone?: string): string {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** "14:07 on 8 Sep". Months are spelled here because en-GB's ICU data now writes
- *  "Sept", and the app writes dates as "8 Sep". */
+/** "09:30 on 3 Sep". Months are spelled here because en-GB's ICU data now writes
+ *  "Sept", and the app writes dates as "3 Sep". */
 function clockOnDay(date: Date, timeZone?: string): string {
   const parts = new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',
@@ -80,7 +80,7 @@ function minutesOfDay(date: Date, timeZone?: string): number {
 }
 
 /** A clock-window reading taken while Mark would normally be up (09:00–21:30)
- *  is named, because that is what the 7–13 Sep argument was about. */
+ *  is named, because an afternoon sample once passed for his overnight peak. */
 function daytimeSample(date: Date, timeZone?: string): string | null {
   const minute = minutesOfDay(date, timeZone);
   if (minute < 9 * 60 || minute >= 21 * 60 + 30) return null;

@@ -5,10 +5,9 @@ without provenance fails a test**, so the panel cannot silently go stale as new
 figures are added. Each covered producer is driven with real shapes and its
 provenance read back.
 
-The 7–13 September bedroom-peak argument is the worked example throughout: a
-21.4 °C "overnight" reading that was an afternoon sample. The test below builds
-exactly that contamination and asserts the provenance makes it visible without any
-prior knowledge of the bug.
+One old argument is the worked example throughout: an "overnight" bedroom peak that
+was an afternoon sample. The test below builds exactly that contamination and asserts
+the provenance makes it visible without any prior knowledge of the bug.
 """
 
 from __future__ import annotations
@@ -119,16 +118,16 @@ def test_provenance_never_reads_the_prose() -> None:
     assert "promptVersion" not in entry
 
 
-# -- the worked example: 7-13 September ---------------------------------------
+# -- the worked example: an afternoon reading in a night's peak -----------------
 
 
 def _thermal_packet(*, contaminated: bool = False) -> dict[str, Any]:
-    night_start = datetime(2026, 9, 8, 22, 0)
-    night_end = datetime(2026, 9, 9, 6, 0)
+    night_start = datetime(2032, 6, 8, 22, 0)
+    night_end = datetime(2032, 6, 9, 6, 0)
     rows = [_reading(night_start + timedelta(minutes=30 * i), 18.5 + 0.1 * i) for i in range(16)]
     if contaminated:
         # The afternoon sample that started the argument.
-        rows.insert(0, _reading(datetime(2026, 9, 8, 14, 7), 21.4))
+        rows.insert(0, _reading(datetime(2032, 6, 8, 14, 20), 22.6))
     sleep = None if contaminated else _sleep(night_start, night_end)
     if contaminated:
         return thermal_review(rows, None, {}, sleep=None)
@@ -140,22 +139,22 @@ def test_the_bedroom_peak_says_which_window_it_used_and_how_many_rows() -> None:
     _assert_well_formed(entry)
     assert entry["figure"] == FIGURE_BEDROOM_PEAK
     assert entry["window"]["kind"] == "sleep"
-    assert entry["window"]["startUtc"] == "2026-09-08T22:00:00"
+    assert entry["window"]["startUtc"] == "2032-06-08T22:00:00"
     assert entry["sources"]["rowsInWindow"] == 16
     assert entry["threshold"]["comparedAgainst"] == 20.0
 
 
 def test_the_afternoon_contamination_is_visible_without_knowing_about_the_bug() -> None:
-    """The 7-13 September case. With no sleep times the window is a clock fallback,
-    the 14:07 sample is inside it, and the panel says so in as many words."""
+    """With no sleep times the window is a clock fallback, the 14:20 sample is inside
+    it, and the panel says so in as many words."""
     packet = _thermal_packet(contaminated=True)
     entry = packet["provenance"][0]
     _assert_well_formed(entry)
-    assert packet["indoorPeakC"] == 21.4
+    assert packet["indoorPeakC"] == 22.6
     assert entry["window"]["kind"] == "night_fallback"
     assert "clock" in entry["window"]["label"]
     assert "awake" in entry["rule"]
-    assert entry["sources"]["firstReadingUtc"] == "2026-09-08T14:07:00"
+    assert entry["sources"]["firstReadingUtc"] == "2032-06-08T14:20:00"
 
 
 def test_a_measured_night_does_not_claim_a_fallback_window() -> None:
@@ -172,8 +171,8 @@ def _review_thermal_provenance() -> list[dict[str, Any]]:
 
     thermal = [
         ReviewThermalNight(
-            day=date(2026, 9, 7) + timedelta(days=i),
-            indoor_peak_c=21.4 if i < 2 else 18.9,
+            day=date(2032, 6, 7) + timedelta(days=i),
+            indoor_peak_c=22.6 if i < 2 else 18.9,
             outdoor_overnight_low_c=11.0,
             indoor_window_source="night_fallback" if i < 2 else "sleep",
         )
@@ -185,8 +184,8 @@ def _review_thermal_provenance() -> list[dict[str, Any]]:
         [],
         thermal,
         period="week",
-        period_start=date(2026, 9, 7),
-        period_end=date(2026, 9, 13),
+        period_start=date(2032, 6, 7),
+        period_end=date(2032, 6, 13),
         planned_count=0,
     )
     return rollup.thermal.provenance
@@ -250,8 +249,8 @@ def test_the_hrv_floor_names_its_rule_its_window_and_its_nights() -> None:
 
 
 def _grading_provenance() -> list[dict[str, Any]]:
-    """Two graded work intervals, one on target and one under — the 8 September
-    shape, where a held average and a peak disagree."""
+    """Two graded work intervals, one on target and one under — the shape where a
+    held average and a peak disagree."""
     from src.services.ride_intervals import summarize_execution
 
     def work(label: str, adherence: str, pct_ftp: int) -> dict[str, Any]:
@@ -270,17 +269,16 @@ def _grading_provenance() -> list[dict[str, Any]]:
 
     intervals = [
         work("VO2 1", "on", 119),
-        # The 8 September shape: graded under on its held average while its peak
-        # was well above target.
-        work("VO2 2", "under", 104) | {"maxPowerWatts": 352, "peakPctFtp": 126},
+        # Graded under on its held average while its peak was well above target.
+        work("VO2 2", "under", 104) | {"maxPowerWatts": 341, "peakPctFtp": 122},
         {"role": "recovery", "label": "recover", "boundarySource": "planned_durations"},
     ]
-    return summarize_execution(intervals, whole_ride_avg_power_watts=176)["provenance"]
+    return summarize_execution(intervals, whole_ride_avg_power_watts=168)["provenance"]
 
 
 def test_the_grading_basis_says_which_statistic_it_used() -> None:
-    """Mark's 8 September dispute: five "under" calls he checked against Garmin and
-    found above 350 W at peak. Both readings were right; the basis differed."""
+    """An "under" call can be checked against Garmin's peak and look wrong. Both
+    readings are right; the basis differs."""
     entries = _grading_provenance()
     entry = entries[0]
     _assert_well_formed(entry)
@@ -309,7 +307,7 @@ def test_the_review_serialises_its_thermal_working_for_the_panel() -> None:
 
     thermal = [
         ReviewThermalNight(
-            day=date(2026, 9, 7) + timedelta(days=i),
+            day=date(2032, 6, 7) + timedelta(days=i),
             indoor_peak_c=18.8,
             outdoor_overnight_low_c=11.0,
             indoor_window_source="sleep",
@@ -322,8 +320,8 @@ def test_the_review_serialises_its_thermal_working_for_the_panel() -> None:
         [],
         thermal,
         period="week",
-        period_start=date(2026, 9, 7),
-        period_end=date(2026, 9, 13),
+        period_start=date(2032, 6, 7),
+        period_end=date(2032, 6, 13),
         planned_count=0,
     )
     packet = rollup_packet(rollup)

@@ -3,8 +3,8 @@
 ``analyses`` deliberately keeps every historical morning row: a new check-in or
 a new prompt version creates another one rather than editing the old. Reading
 back "the verdict for that day" therefore needs a rule, and the rule used to be
-*the newest row wins*. That made a stored verdict mutable — 2026-07-05 reads
-``Amber@07:23 -> Green@22:03`` — and the later row was the one the Red-morning
+*the newest row wins*. That made a stored verdict mutable — one date read
+``Amber`` at breakfast and ``Green`` by bedtime — and the later row was the one the Red-morning
 cluster, the reviews and the block-progression trend all counted. A colour Mark
 was never shown could silently replace the one he was.
 

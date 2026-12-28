@@ -10,15 +10,15 @@ vi.mock('@/lib/api', () => ({
 const toastSuccess = vi.fn();
 vi.mock('sonner', () => ({ toast: { success: (m: string) => toastSuccess(m), error: vi.fn() } }));
 
-// His 20 Oct test, as if it were still waiting: Garmin's best minute 353 W.
+// A test still waiting for his answer: Garmin's best minute 340 W.
 const TEST = {
   plannedWorkoutId: 'test-row',
-  testDate: '2026-10-20',
-  bestMinuteWatts: 353,
-  ftpWatts: 265,
-  currentFtpWatts: 280,
-  ownNumberMin: 239,
-  ownNumberMax: 291,
+  testDate: '2032-06-08',
+  bestMinuteWatts: 340,
+  ftpWatts: 255,
+  currentFtpWatts: 270,
+  ownNumberMin: 229,
+  ownNumberMax: 281,
 };
 
 function renderCard(ftpTest: typeof TEST | null | undefined) {
@@ -44,10 +44,10 @@ describe('ramp test FTP card', () => {
 
   it('gives the number, how it was worked out, and names Zwift’s own FTP setting', () => {
     renderCard(TEST);
-    expect(screen.getByText('Your ramp test: FTP 265 W')).toBeTruthy();
+    expect(screen.getByText('Your ramp test: FTP 255 W')).toBeTruthy();
     expect(
       screen.getByText(
-        'Your best minute on 20 Oct was 353 W, and your new FTP is three-quarters of it: 265 W. Your FTP in the app is 280 W now.',
+        'Your best minute on 8 Jun was 340 W, and your new FTP is three-quarters of it: 255 W. Your FTP in the app is 270 W now.',
       ),
     ).toBeTruthy();
     expect(
@@ -55,16 +55,16 @@ describe('ramp test FTP card', () => {
         "Zwift sets your trainer from its own FTP setting, and the app grades your rides from this one, so they need the same number. If Zwift gave you a different number for this test, use Zwift's.",
       ),
     ).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Keep 280 W' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Keep 270 W' })).toBeTruthy();
   });
 
   it('sets the app’s number in one tap', async () => {
-    apiFetchMock.mockResolvedValue({ data: { ftpWatts: 265 } });
+    apiFetchMock.mockResolvedValue({ data: { ftpWatts: 255 } });
     renderCard(TEST);
-    fireEvent.click(screen.getByRole('button', { name: 'Set my FTP to 265 W' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Set my FTP to 255 W' }));
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith(
-        "Your FTP is now 265 W. Check Zwift's FTP setting says 265 W too.",
+        "Your FTP is now 255 W. Check Zwift's FTP setting says 255 W too.",
       ),
     );
     expect(apiFetchMock).toHaveBeenCalledWith('/api/v1/ftp-test/decision', {
@@ -74,27 +74,27 @@ describe('ramp test FTP card', () => {
   });
 
   it('takes Zwift’s own number inside the range only', async () => {
-    apiFetchMock.mockResolvedValue({ data: { ftpWatts: 267 } });
+    apiFetchMock.mockResolvedValue({ data: { ftpWatts: 257 } });
     renderCard(TEST);
     fireEvent.click(screen.getByRole('button', { name: 'Zwift gave a different number' }));
-    expect(screen.getByText('Between 239 and 291 W.')).toBeTruthy();
+    expect(screen.getByText('Between 229 and 281 W.')).toBeTruthy();
     const field = screen.getByLabelText("Zwift's FTP (W)");
     const save = screen.getByRole('button', { name: 'Set this FTP' }) as HTMLButtonElement;
     fireEvent.change(field, { target: { value: '300' } });
     expect(save.disabled).toBe(true);
-    fireEvent.change(field, { target: { value: '267' } });
+    fireEvent.change(field, { target: { value: '257' } });
     expect(save.disabled).toBe(false);
     fireEvent.click(save);
     await waitFor(() => expect(apiFetchMock).toHaveBeenCalled());
     expect(apiFetchMock.mock.calls[0][1].body).toBe(
-      JSON.stringify({ plannedWorkoutId: 'test-row', choice: 'set', ftpWatts: 267 }),
+      JSON.stringify({ plannedWorkoutId: 'test-row', choice: 'set', ftpWatts: 257 }),
     );
   });
 
   it('keeps his FTP', async () => {
-    apiFetchMock.mockResolvedValue({ data: { ftpWatts: 280 } });
+    apiFetchMock.mockResolvedValue({ data: { ftpWatts: 270 } });
     renderCard(TEST);
-    fireEvent.click(screen.getByRole('button', { name: 'Keep 280 W' }));
-    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Your FTP stays 280 W.'));
+    fireEvent.click(screen.getByRole('button', { name: 'Keep 270 W' }));
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Your FTP stays 270 W.'));
   });
 });

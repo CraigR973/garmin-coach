@@ -1,11 +1,10 @@
 """Batch 407.10: the chat on a swap, and on an easy day back.
 
-* 8, 9 and 15 Dec: the chat said a move between days needs the week edit (and an
+* The chat said a move between days needs the week edit (and an
   approval), though Mark had just made one from today's card, and four answers denied the
   morning had offered a move at all, because the chat's record of each morning never
   carried it (and asked from the weekly review or the Week page, it had nothing else).
-* 15 Dec: on his first easy day back after a fever, it said Saturday's easy ride "would
-  still fit", then three minutes later that it was too much.
+* On an easy day back, it gave two answers minutes apart about whether an easy ride fitted.
 
 Every title, day and figure here is invented.
 """

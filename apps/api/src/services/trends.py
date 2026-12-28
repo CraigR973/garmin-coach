@@ -1173,9 +1173,9 @@ def _build_packet(
             else evaluate_agreement([])
         ),
         # Batch 230: `rem_sleep_pct` was missing from this set while the prompt
-        # told the model to interpret REM against personalBaselines, so the v6
-        # August narrative cited "median 12.55% in March" — simply the highest
-        # month in the displayed window — as Mark's baseline. The same narrative
+        # told the model to interpret REM against personalBaselines, so one
+        # narrative cited the median of the highest
+        # month in the displayed window as Mark's baseline. The same narrative
         # quoted readiness, RHR and HRV correctly, because those three were here.
         # The anchor was not a tone failure; the model had nothing else to cite.
         "personalBaselines": baseline_band_packet(

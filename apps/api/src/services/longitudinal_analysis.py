@@ -802,10 +802,9 @@ class LongitudinalAnalysisService:
         )
         # Decision #431: the bedroom columns are the Hive sensor in his own room and the
         # weather columns are the forecast for home, so a night he is on record as having
-        # slept away carries neither. The 4 Oct 2026 packet held ten such nights among its
-        # 101 bedroom nights, and all four of its 24-26C nights were among them: the shut,
-        # empty house of the July holiday. The night keeps what was measured on him, and
-        # his notes.
+        # slept away carries neither. One packet held a holiday's nights among its bedroom
+        # nights, and its only nights above 24C were theirs: a shut, empty house. The night
+        # keeps what was measured on him, and his notes.
         away_nights = await recorded_away_wake_dates(
             self.session, player.id, start=start, end=as_of_date
         )

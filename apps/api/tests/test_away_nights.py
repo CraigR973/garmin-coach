@@ -26,19 +26,19 @@ from src.services.notes_reader import notes_hash
 
 
 def test_a_holiday_is_its_nights_away_keyed_on_the_mornings_after() -> None:
-    """27 Sep–6 Oct is nine nights away: he wakes away from 28 Sep to 6 Oct."""
-    nights = holiday_wake_dates(date(2026, 9, 27), date(2026, 10, 6))
+    """2–11 May is nine nights away: he wakes away from 3 to 11 May."""
+    nights = holiday_wake_dates(date(2032, 5, 2), date(2032, 5, 11))
 
     assert len(nights) == 9
-    assert nights[0] == date(2026, 9, 28)
-    assert nights[-1] == date(2026, 10, 6)
+    assert nights[0] == date(2032, 5, 3)
+    assert nights[-1] == date(2032, 5, 11)
     # The night before he leaves and the night he comes home are spent at home.
-    assert date(2026, 9, 27) not in nights
-    assert date(2026, 10, 7) not in nights
+    assert date(2032, 5, 2) not in nights
+    assert date(2032, 5, 12) not in nights
 
 
 def test_a_window_that_starts_and_ends_on_one_day_has_no_night_away() -> None:
-    assert holiday_wake_dates(date(2026, 7, 12), date(2026, 7, 12)) == []
+    assert holiday_wake_dates(date(2032, 2, 15), date(2032, 2, 15)) == []
 
 
 def test_only_now_or_last_night_speaks_for_the_night_just_gone() -> None:
@@ -58,20 +58,20 @@ def test_malformed_holiday_windows_are_skipped_and_resumed_ones_kept() -> None:
     content = {
         "windows": [
             {
-                "startDate": "2026-07-12",
-                "endDate": "2026-07-16",
-                "resumedAtUtc": "2026-07-16T12:00:00",
+                "startDate": "2032-02-15",
+                "endDate": "2032-02-19",
+                "resumedAtUtc": "2032-02-19T12:00:00",
             },
-            {"startDate": "2026-09-27", "endDate": "2026-10-06", "resumedAtUtc": None},
-            {"startDate": "not a date", "endDate": "2026-10-06"},
-            {"endDate": "2026-10-06"},
+            {"startDate": "2032-05-02", "endDate": "2032-05-11", "resumedAtUtc": None},
+            {"startDate": "not a date", "endDate": "2032-05-11"},
+            {"endDate": "2032-05-11"},
             "not a window",
         ]
     }
 
     assert stored_holiday_windows(content) == [
-        (date(2026, 7, 12), date(2026, 7, 16)),
-        (date(2026, 9, 27), date(2026, 10, 6)),
+        (date(2032, 2, 15), date(2032, 2, 19)),
+        (date(2032, 5, 2), date(2032, 5, 11)),
     ]
     assert stored_holiday_windows(None) == []
     assert stored_holiday_windows({"windows": "not a list"}) == []
@@ -109,10 +109,10 @@ async def test_on_postgres_the_loader_reads_holidays_and_current_travel_readings
             notes=notes,
         )
 
-    away_last_night = entry(date(2026, 10, 19), "Synthetic note: slept away last night.")
-    travel_earlier = entry(date(2026, 10, 12), "Synthetic note: travelled last week.")
-    edited_since = entry(date(2026, 10, 15), "Synthetic note: the version it carries now.")
-    outside = entry(date(2026, 9, 1), "Synthetic note: away, but outside the range.")
+    away_last_night = entry(date(2032, 5, 24), "Synthetic note: slept away last night.")
+    travel_earlier = entry(date(2032, 5, 17), "Synthetic note: travelled last week.")
+    edited_since = entry(date(2032, 5, 20), "Synthetic note: the version it carries now.")
+    outside = entry(date(2032, 4, 6), "Synthetic note: away, but outside the range.")
     async with AsyncSession(bind=db_conn, expire_on_commit=False) as session:
         session.add(
             Profile(
@@ -133,9 +133,9 @@ async def test_on_postgres_the_loader_reads_holidays_and_current_travel_readings
                 content={
                     "windows": [
                         {
-                            "startDate": "2026-09-27",
-                            "endDate": "2026-10-06",
-                            "pausedAtUtc": "2026-09-27T10:06:04",
+                            "startDate": "2032-05-02",
+                            "endDate": "2032-05-11",
+                            "pausedAtUtc": "2032-05-02T17:30:00",
                             "resumedAtUtc": None,
                         }
                     ]
@@ -162,9 +162,9 @@ async def test_on_postgres_the_loader_reads_holidays_and_current_travel_readings
 
     async with AsyncSession(bind=db_conn, expire_on_commit=False) as session:
         nights = await recorded_away_wake_dates(
-            session, user_id, start=date(2026, 9, 24), end=date(2026, 10, 21)
+            session, user_id, start=date(2032, 4, 29), end=date(2032, 5, 26)
         )
 
     assert nights == frozenset(
-        {*holiday_wake_dates(date(2026, 9, 27), date(2026, 10, 6)), date(2026, 10, 19)}
+        {*holiday_wake_dates(date(2032, 5, 2), date(2032, 5, 11)), date(2032, 5, 24)}
     )

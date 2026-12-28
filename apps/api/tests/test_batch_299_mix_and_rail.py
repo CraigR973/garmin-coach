@@ -6,10 +6,9 @@ hold), moved or held (``move_or_hold``), or dropped (a Red recovery spin, a shor
 ride, or a floor's day off). Two things still read only the colour:
 
 * the weekly mix called any Amber or Red "a Sweet Spot session short this week" beside a
-  plan line that kept the session, so W12 and W13 would have said both at once;
-* the delivery rail fell back to the colour for a ride with no action, so on 1 Oct 2026,
-  a holiday rest day, it proposed an eased version of the Sweet Spot the holiday had
-  paused. That proposal is still ``proposed`` in production.
+  plan line that kept the session, so a light week would have said both at once;
+* the delivery rail fell back to the colour for a ride with no action, so on a holiday rest
+  day it proposed an eased version of the Sweet Spot the holiday had paused.
 
 These tests pin both to the actions. Historical delivery packets keep their reader;
 weekly mix uses explicit actions only since Batch 373. The rail's two guards (a rest-day
@@ -21,7 +20,7 @@ wording signed off by Craig on Mark's behalf on 1 Oct 2026
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, time
 from typing import Any
 
 import pytest
@@ -50,11 +49,11 @@ from src.services.weekly_mix import (
 from tests.test_executable_coaching import SWEET_SPOT_STRUCTURED, _seed_profile
 from tests.test_weekly_mix import _planned, _profile
 
-# W12 CONSOLIDATION, Mark's first week back: Z2 Wed 7, Sweet Spot Thu 8, Z2 Sat 10, Sun 11.
-WED = date(2026, 10, 7)
-THU = date(2026, 10, 8)
-SAT = date(2026, 10, 10)
-SUN = date(2026, 10, 11)
+# A consolidation week: Z2 on Wednesday, Saturday and Sunday, Sweet Spot on Thursday.
+WED = date(2026, 3, 11)
+THU = date(2026, 3, 12)
+SAT = date(2026, 3, 14)
+SUN = date(2026, 3, 15)
 SWEET_SPOT_ID = "8c0f6c55-2f39-4d55-9a37-3c1d9a0e0808"
 VO2_ID = "1b0c3e3a-6a2f-4a8e-8f43-6f4e0b6d0808"
 
@@ -63,10 +62,11 @@ EASED_LINE = (
     "keeps its full length."
 )
 
-#: 1 Oct 2026's stored morning, as production wrote it (read-only, 1 Oct): a holiday rest
-#: day, graded Amber, no session actions, and the Sweet Spot the holiday had paused.
-ONE_OCT_SWEET_SPOT_ID = "12774155-bf09-4f06-8b3c-43e7e797c081"
-ONE_OCT_PACKET: dict[str, Any] = {
+#: A stored holiday morning, invented: a rest day, graded Amber, no session actions, and the
+#: Sweet Spot the holiday had paused.
+HOLIDAY_MORNING = date(2026, 4, 9)
+PAUSED_SWEET_SPOT_ID = "5e2a7c10-4d3b-4f6e-9a18-0c7d2b9e4f31"
+HOLIDAY_PACKET: dict[str, Any] = {
     "restDay": {
         "reason": "holiday",
         "isRestDay": True,
@@ -75,12 +75,12 @@ ONE_OCT_PACKET: dict[str, Any] = {
     },
     "plannedWorkouts": [
         {
-            "id": ONE_OCT_SWEET_SPOT_ID,
-            "title": "Sweet Spot (3 × 18 min @ 89%)",
+            "id": PAUSED_SWEET_SPOT_ID,
+            "title": "Sweet Spot (2 × 16 min @ 90%)",
             "status": "skipped",
             "source": "holiday_pause",
             "version": 2,
-            "workoutDate": "2026-10-01",
+            "workoutDate": HOLIDAY_MORNING.isoformat(),
             "workoutType": "bike_sweet_spot",
         }
     ],
@@ -125,7 +125,7 @@ def _ride(
         user_id=uuid.uuid4(),
         workout_date=day,
         version=1,
-        title="Sweet Spot (1 × 30 min @ 89%)",
+        title="Sweet Spot (2 × 15 min @ 90%)",
         workout_type="bike_sweet_spot",
         status=status,
         is_active=True,
@@ -262,16 +262,16 @@ def test_a_rest_day_still_suppresses_both_lines() -> None:
 # -- 299.3: the delivery rail offers nothing the morning did not decide --------------------
 
 
-def test_1_oct_rest_day_amber_proposes_no_ride() -> None:
-    context = _context(ONE_OCT_PACKET)
-    paused = _ride(ONE_OCT_SWEET_SPOT_ID, status="skipped", day=date(2026, 10, 1))
+def test_an_amber_holiday_rest_day_proposes_no_ride() -> None:
+    context = _context(HOLIDAY_PACKET)
+    paused = _ride(PAUSED_SWEET_SPOT_ID, status="skipped", day=HOLIDAY_MORNING)
 
     assert context.rest_day is True and context.graded is True
-    # What the rail did on 1 Oct: no action, so the colour.
+    # What the rail once did: no action, so the colour.
     assert context.transform_for(paused) == "Amber"
     assert context.proposal_for(paused) is None
     # Nor would a session the holiday had not paused get one on a rest day.
-    assert context.proposal_for(_ride(day=date(2026, 10, 1))) is None
+    assert context.proposal_for(_ride(day=HOLIDAY_MORNING)) is None
 
 
 @pytest.mark.parametrize("status", ["skipped", "completed"])
@@ -318,14 +318,14 @@ def test_a_pre_switch_morning_keeps_its_rail_on_a_training_day() -> None:
 
 
 def test_the_stored_morning_readers() -> None:
-    assert stored_rest_day(ONE_OCT_PACKET) is True
+    assert stored_rest_day(HOLIDAY_PACKET) is True
     assert stored_rest_day({"verdict": {"isRestDay": True}}) is True
     assert stored_rest_day({"restDay": {"isRestDay": False}, "verdict": {"isRestDay": True}}) is (
         False
     )
     assert stored_rest_day({}) is False
     assert stored_rest_day(None) is False
-    assert stored_seen_workouts(ONE_OCT_PACKET) == frozenset({ONE_OCT_SWEET_SPOT_ID})
+    assert stored_seen_workouts(HOLIDAY_PACKET) == frozenset({PAUSED_SWEET_SPOT_ID})
     assert stored_seen_workouts({"plannedWorkouts": "not a list"}) == frozenset()
     assert stored_seen_workouts(None) == frozenset()
 
@@ -404,12 +404,12 @@ async def test_the_service_reads_each_sessions_id_for_its_action(
 async def test_regenerate_for_verdict_offers_nothing_on_a_rest_day_or_a_skipped_session(
     db_conn: AsyncConnection,
 ) -> None:
-    """1 Oct 2026, reproduced: a holiday morning, graded Amber, and a paused Sweet Spot."""
+    """A holiday morning, graded Amber, and a paused Sweet Spot."""
 
     user_id = uuid.uuid4()
-    subject = date(2026, 10, 1)
+    subject = HOLIDAY_MORNING
     await _seed_profile(db_conn, user_id)
-    paused_id = uuid.UUID(ONE_OCT_SWEET_SPOT_ID)
+    paused_id = uuid.UUID(PAUSED_SWEET_SPOT_ID)
     live_id = uuid.uuid4()
     async with AsyncSession(bind=db_conn, expire_on_commit=False) as session:
         session.add_all(
@@ -419,11 +419,11 @@ async def test_regenerate_for_verdict_offers_nothing_on_a_rest_day_or_a_skipped_
                     user_id=user_id,
                     workout_date=subject,
                     version=2,
-                    title="Sweet Spot (3 × 18 min @ 89%)",
+                    title="Sweet Spot (2 × 16 min @ 90%)",
                     workout_type="bike_sweet_spot",
                     status="skipped",
                     is_active=True,
-                    planned_duration_min=88,
+                    planned_duration_min=70,
                     intensity_target="Sweet Spot ~89% FTP",
                     structured_workout=SWEET_SPOT_STRUCTURED,
                     source="holiday_pause",
@@ -433,7 +433,7 @@ async def test_regenerate_for_verdict_offers_nothing_on_a_rest_day_or_a_skipped_
                     user_id=user_id,
                     workout_date=subject,
                     version=1,
-                    title="Sweet Spot (1 × 30 min @ 89%)",
+                    title="Sweet Spot (2 × 15 min @ 90%)",
                     workout_type="bike_sweet_spot",
                     status="planned",
                     is_active=True,
@@ -451,7 +451,7 @@ async def test_regenerate_for_verdict_offers_nothing_on_a_rest_day_or_a_skipped_
             user_id=user_id,
             analysis_type="morning",
             subject_date=subject,
-            generated_at_utc=datetime(2026, 10, 1, 8, 10),
+            generated_at_utc=datetime.combine(subject, time(7, 5)),
             prompt_version="morning-analysis-test",
             verdict="Amber",
             context_packet=packet,
@@ -465,12 +465,12 @@ async def test_regenerate_for_verdict_offers_nothing_on_a_rest_day_or_a_skipped_
         service = ExecutableCoachingService(session)
 
         rest_day = await service.regenerate_for_verdict(
-            user, subject, analysis=morning(ONE_OCT_PACKET)
+            user, subject, analysis=morning(HOLIDAY_PACKET)
         )
         assert rest_day == []
         assert (await session.execute(select(WorkoutDeliveryProposal))).scalars().all() == []
 
         # A training morning that eases both: only the live session is offered.
-        training = _graded_packet({ONE_OCT_SWEET_SPOT_ID: "ease_hard", str(live_id): "ease_hard"})
+        training = _graded_packet({PAUSED_SWEET_SPOT_ID: "ease_hard", str(live_id): "ease_hard"})
         offered = await service.regenerate_for_verdict(user, subject, analysis=morning(training))
         assert [proposal.planned_workout_id for proposal in offered] == [live_id]

@@ -1,10 +1,9 @@
 """Batch 407.8 and 407.9: a symptom he has reported is carried, and never asked for again.
 
 * 407.8: the weekly review's packet carries a symptom that still held on his latest morning,
-  and the review is told the week ahead waits on it (the 13 Dec review never had it);
+  and the review is told the week ahead waits on it (one review never had it);
 * 407.9: the breathing-rate notice keeps its figures but asks for no report the morning
-  already holds (11 Dec: it asked him to say if a cold was coming on a day he had reported
-  a fever).
+  already holds (it once asked him to say if something was coming on after he had said so).
 
 Every figure and date here is invented.
 """

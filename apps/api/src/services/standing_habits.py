@@ -16,11 +16,11 @@ decision, so it gets its own section that a human writes.
 Shape::
 
     {"habits": [
-        {"id": "rarely-drinks",
-         "statement": "Rarely drinks — a couple of social occasions a year.",
-         "interventionIds": ["alcohol_free_evenings"],
-         "recordedOn": "2026-08-28",
-         "source": "coach chat 2026-08-08"}
+        {"id": "no-late-coffee",
+         "statement": "Has no coffee after lunch.",
+         "interventionIds": ["caffeine_cutoff"],
+         "recordedOn": "2032-06-14",
+         "source": "coach chat 2032-06-10"}
     ]}
 
 Only ``interventionIds`` is load-bearing; the rest is provenance so a future

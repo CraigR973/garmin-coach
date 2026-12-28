@@ -1,6 +1,6 @@
 """The next 13 weeks, built from his last plan (Batch 323).
 
-Plan No. 2 ended on Sun 18 Oct 2026 with nothing loaded after it, and the app's own
+Plan No. 2 was about to end with nothing loaded after it, and the app's own
 plan builder (Batch 16) had never run: its build weeks were fixed (the same 75-minute
 sweet spot, one 35-minute strength session), it had no FTP test and no strength
 progression, its VO2 sessions said "ERG off" though he rides every session in ERG, and it
@@ -620,8 +620,8 @@ class StrengthDose:
         return self.effort_b if session == "B" and self.effort_b is not None else self.effort
 
 
-#: Batch 402 (Decision #524): the reverse lunge (A) and the step-up (B) were hard on his
-#: knees (24 Nov 2026), so A has a glute bridge and B a goblet squat in their place.
+#: Batch 402 (Decision #524): A has a glute bridge in place of the reverse lunge, and B a
+#: goblet squat in place of the step-up.
 _STRENGTH_A_MOVES: Final = (
     "goblet squat, Romanian deadlift, glute bridge, one-arm row (each arm), "
     "calf raise, side plank (30 s each side), low hops (2 × 10, soft landings)"
@@ -749,9 +749,9 @@ class WeekPlan:
     long_ride: Session
 
 
-#: Batch 368.2 (FC360-02, Decision #462 (7)): his kit is a pair of 5 kg and a pair of
-#: 10 kg dumbbells, no barbell (his learned context, Oct 2026), so the plan progresses
-#: within it: one step to 10 kg, then harder versions of the moves and slower lowering,
+#: Batch 368.2 (FC360-02, Decision #462 (7)): the plan is written for a pair of 5 kg and a
+#: pair of 10 kg dumbbells and no barbell, so it progresses
+#: within that: one step to 10 kg, then harder versions of the moves and slower lowering,
 #: never "one weight up" past 10 kg nor "an easier weight" below 5. Drafts for Craig's
 #: sign-off (docs/drafts/2026-11-02-batch-368-wording.md).
 DUMBBELLS_KG: Final = (5, 10)

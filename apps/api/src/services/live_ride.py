@@ -1,15 +1,15 @@
 """What Zwift holds for a planned ride, set against what the day asks for (Batch 335).
 
 A ride reaches Zwift as an intervals.icu event, and the event can stop matching its plan
-row. On 8 Oct 2026 Mark approved a Red easing of Thursday's Sweet Spot and then swapped
-Thursday with Saturday; the eased 29-minute event went to Saturday, then on to Sunday,
-while Home, Week and the brief named the planned 58-minute Sweet Spot "in Zwift". This
+row. Mark once approved a Red easing of a Sweet Spot and then swapped its day with
+another; the eased event went to the new day, then on to a third, while Home, Week and
+the brief named the planned, longer Sweet Spot "in Zwift". This
 module answers one question for those screens and for the daily check: is the ride on
 Zwift the plan row's own, a change made for this day, or neither?
 
 Rides are compared as Zwift holds them (the intervals.icu payload: the event's name and
 its steps in %FTP), never as stored IR, which also records the FTP it was built with.
-Mark's FTP changed on 20 Oct 2026 and every pushed event still records 280 W, though each
+When Mark's FTP changes, every event already pushed still records the old one, though each
 rides exactly as planned.
 """
 

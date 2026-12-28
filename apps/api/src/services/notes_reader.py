@@ -1,6 +1,6 @@
 """Claude reads the morning check-in notes, and can only add caution (Batch 297).
 
-Mark writes a note on most morning check-ins (56 of 77 by 30 Sep 2026) and the colour
+Mark writes a note on most morning check-ins and the colour
 read none of them. Keyword matching could not do the job: every illness-word match in
 his notes was about his bedroom (Batch 212). The reader takes **one structured reading
 per check-in version**, before the verdict, and stores it (``check_in_readings``) with
@@ -490,7 +490,7 @@ def day_effects(
     #
     # Batch 303: only his answer to Home's question counts, which the check-in records
     # as symptoms_answered_at_utc. Until then the time of his last save stood in for
-    # it: 9 of his 78 morning check-ins were saved again later the same day, and with
+    # it: some of his morning check-ins are saved again later the same day, and with
     # None preselected each such save would have dropped a symptom his note had named.
     answered = _answered_after(
         noted.symptoms_answered_at_utc, stored.updated_at or stored.created_at

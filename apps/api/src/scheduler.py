@@ -524,7 +524,7 @@ async def run_metric_baseline_refresh() -> JobResult:
     to add a *new* metric. ``metric_baselines.created_at`` records every refresh
     that has ever occurred: 2026-06-24, 2026-07-05, 2026-08-20, 2026-08-26, a
     longest gap of 46 days. That is not cosmetic: the 2026-08-26 run moved Mark's
-    readiness median 59.0 → 61.0, and ``effective_readiness_floor`` is
+    readiness median, and ``effective_readiness_floor`` is
     ``max(personal_center, 60)`` (``services/personal_baselines.py``), so the
     soft-sleep Green gate had been sitting a point more permissive than his own
     history warranted. DECISIONS #249 guards a *sinking* median making that rule
@@ -2162,7 +2162,7 @@ LIVE_RIDE_CHECK_DAYS = 7
 async def run_live_ride_check() -> JobResult:
     """Batch 335: every pushed ride in the coming week is its plan ride or its day's own.
 
-    On 8 Oct 2026 a swap carried Thursday's approved Red easing to Saturday, and on 10 Oct
+    A swap once carried a Thursday's approved Red easing to Saturday, and
     a move carried it on to Sunday, while every screen named the planned Sweet Spot. The
     swap no longer carries an easing; this is the backstop for any path that leaves an
     event behind its plan row. It runs at 03:15 London, before any morning is read, so it
@@ -2612,8 +2612,8 @@ def create_scheduler() -> AsyncIOScheduler:
     scheduler.add_job(
         # Batch 228 / Decision #306. 02:30 Europe/London is chosen, not inherited:
         #  - it is a full hour before `wake_detection.WINDOW_START` (03:30) opens
-        #    the morning window, and 75 min before Mark's earliest observed wake
-        #    (03:45), so it can never race the read it feeds;
+        #    the morning window, which is before Mark's earliest stored wake, so
+        #    it can never race the read it feeds;
         #  - the newest `sleep` row at that hour is always yesterday's, because
         #    tonight's is written by the wake sync — so the night being judged is
         #    never inside the 84-night distribution it is judged against;

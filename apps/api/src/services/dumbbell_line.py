@@ -2,8 +2,8 @@
 
 On 5 Dec 2026 Mark asked for his dumbbell sessions to be talked about plainly. The engine
 passes a dumbbell session through as planned with nothing to say about it ("Not a ride"), so
-of the 23 briefs on a dumbbell day from 15 Oct, 15 never mentioned the session and only 3
-gave it a call; and nothing said whether it goes before or after a ride on the same day. So
+most briefs on a dumbbell day never mentioned the session and only a few gave it a call;
+and nothing said whether it goes before or after a ride on the same day. So
 the app writes the line itself, from the stored morning, in the words Craig signed off
 (``docs/drafts/2026-12-07-batch-405-wording.md``)::
 

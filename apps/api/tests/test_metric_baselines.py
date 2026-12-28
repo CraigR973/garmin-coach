@@ -237,7 +237,7 @@ def _battery_baseline(user_id: uuid.UUID, metric_key: str, metric_label: str) ->
 
 
 def test_metrics_vs_baselines_body_battery_reads_settled_row_not_morning_row() -> None:
-    """Batch 216 regression, pinning Mark's 2026-08-19 report: the "Metrics vs
+    """Batch 216 regression, from a report of Mark's: the "Metrics vs
     Baselines" table takes a single ``daily_metric`` — post-Batch-205 the
     *morning-phase* row — and Body Battery charge/drain are running local-day
     totals a wake row can never complete, so they must be sourced from the
@@ -246,7 +246,7 @@ def test_metrics_vs_baselines_body_battery_reads_settled_row_not_morning_row() -
     — that split is Batch 205's whole point and must not be undone.
     """
     user_id = uuid.uuid4()
-    subject_date = date(2026, 8, 19)
+    subject_date = date(2032, 6, 16)
     morning_row = DailyMetric(
         user_id=user_id,
         calendar_date=subject_date,

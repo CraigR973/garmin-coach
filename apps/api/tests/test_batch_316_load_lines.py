@@ -5,9 +5,9 @@ Queued by Batch 305 (Decision #379) and the 6 Oct daily-verdict review (DV-8), a
 7–20 Oct trial (Decision #425); decided under Craig's delegation of 6 Oct (Decision #445):
 
 * **The load ratio counts only from 1.5, Garmin's "high".** From 1.3 it flagged what Garmin
-  calls optimal, and 4 of the 5 mornings load alone made cautious were followed by a normal
+  calls optimal, and most mornings that load alone made cautious were followed by a normal
   one. From 1.5 it is still marked, as before: making it mild there would hold the sessions
-  it now eases, as it eased 15 Oct's primer, and that is left for Craig.
+  it now eases, and that is left for Craig.
 * **Garmin's recovery time counts only before a hard session**, as Batch 305 made a hard
   yesterday count. Its own line already said a day of recovery left is fine for an easy
   session. The marked line (over 48 hours, never reached) still counts on any day.
@@ -63,7 +63,7 @@ def test_a_balanced_ratio_reads_as_before() -> None:
 
 @pytest.mark.parametrize("ratio", [1.5, 1.65])
 def test_a_ratio_from_garmins_high_is_still_marked(ratio: float) -> None:
-    """15 Oct's shape: 1.61 eased the primer, and still does."""
+    """A ratio past Garmin's "high" eased a session before the rule, and still does."""
     inputs = _inputs(acwr=ratio)
     assert _signal(inputs, "acwr").rating == "marked"
     assert grade(inputs).label == "Amber"
@@ -158,8 +158,8 @@ def test_the_replay_refuses_to_force_on_what_is_not_a_grading_flag() -> None:
         _with_rules(_inputs(), ["planned_rest_day"])
 
 
-def test_the_fixture_mornings_the_rules_change_are_listed() -> None:
-    """Every stored morning with the rules forced on, against every one with them off."""
+def test_the_mornings_the_rules_change_are_listed() -> None:
+    """Every season morning with the rules forced on, against every one with them off."""
     fixture = _load_fixture()
     off = _replayed(fixture, rules_off=set(LOAD_RULES))
     on = _replayed(fixture, rules_on=set(LOAD_RULES))

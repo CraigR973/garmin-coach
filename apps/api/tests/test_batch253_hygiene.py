@@ -107,7 +107,7 @@ def test_the_power_balance_floor_is_listed_wherever_it_is_stated() -> None:
 
 def test_the_sleep_stage_basis_is_one_sentence_the_model_cannot_pick_wrong() -> None:
     """The packet described the denominator twice, in two registers, and the model
-    rendered the fragment: *"7.0% of measured sleep (deep+light+REM+awake)"* —
+    rendered the fragment: *"of measured sleep (deep+light+REM+awake)"* —
     which reads like field names on the surface the "never print a field, key or
     path" rule governs. Batch 217's convention is that a basis is a sentence or it
     is nothing."""

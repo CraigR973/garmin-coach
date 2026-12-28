@@ -89,7 +89,7 @@ def test_statistics_words_are_for_the_reasoning_never_for_mark() -> None:
     assert 'is his usual, and "your usual" says all of it: "62 against your usual 58"' in rule
     assert "The span from a lowerQuartile to its upperQuartile is his usual range" in rule
     assert "any upper or lower quartile is an edge of it" in rule
-    # Drafts 2 and 3 kept "your usual median of 84" or "(median 44)" in the 25 Oct list.
+    # Drafts 2 and 3 kept the word "median" beside "your usual" in the metrics list.
     assert "In Metrics vs baselines, give each line in that form" in rule
     assert '"Sleep score: 62, against your usual 58 and inside your usual range of 52-64"' in rule
     assert 'and never beside "your usual" to say which usual you mean' in rule
@@ -158,7 +158,7 @@ def test_the_wording_check_passes_plain_words() -> None:
         "- **Sleep score**: 62 against your usual 58, inside your usual range of 52–64.\n"
         "- **HRV**: 44 ms, under your usual but above your own floor of 41 ms, set from "
         "your recent nights.\n"
-        "- **Yesterday**: drained 66, dead on your usual 67, over 84 nights of baseline.\n"
+        "- **Yesterday**: drained 61, just under your usual 64, over 80 nights of baseline.\n"
     )
     assert brief_wording_leaks(clean) == ()
 

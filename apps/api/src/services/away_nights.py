@@ -9,12 +9,12 @@ not the night just gone, and counts for nothing here — the bound
 Two readers need the same answer and cannot import each other: the chronic-pattern
 cards, which count how many of a flag's misses fell on nights away, and the driver
 correlation in ``insights``, which must not pair the empty home bedroom with sleep
-measured somewhere else. On 18 Oct 2026 the "Protect recovery markers" card counted
-18 low 7-day HRV mornings of 28, 11 of them inside the 27 Sep–6 Oct holiday or the
-week its nights stayed in the average, and named bedroom temperature as the closest
-tracking factor over 116 nights, 13 of which were holiday nights in a room nobody
-slept in (the Hive poll does not stop for a holiday; the fan does). Both now take
-their away nights from here, so they cannot disagree about which nights they are.
+measured somewhere else. After one holiday the "Protect recovery markers" card counted
+low 7-day HRV mornings that mostly fell inside the holiday or in the week its nights
+stayed in the average, and named bedroom temperature as the closest tracking factor
+over nights that included the holiday's, in a room nobody slept in (the Hive poll does
+not stop for a holiday; the fan does). Both now take their away nights from here, so
+they cannot disagree about which nights they are.
 
 Every function but the loader is pure. A night is keyed by its wake date, the date
 Garmin stores the sleep under.
@@ -53,8 +53,8 @@ def holiday_wake_dates(start_date: date, end_date: date) -> list[date]:
 
     Overnight away is end-exclusive (Decision #213): he sleeps away on the evenings
     from ``start_date`` to the day before ``end_date``, and each of those nights ends
-    the next morning. A holiday of 27 Sep–6 Oct is nine nights, waking 28 Sep to
-    6 Oct; the night before he leaves and the night he comes home are at home.
+    the next morning. A holiday of 2–11 May is nine nights, waking 3 to 11 May; the
+    night before he leaves and the night he comes home are at home.
     """
 
     nights = (end_date - start_date).days

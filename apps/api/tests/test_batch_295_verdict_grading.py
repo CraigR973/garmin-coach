@@ -2,11 +2,9 @@
 
 Three kinds of test:
 
-* **Fixture days.** Mark's own rows, extracted read-only from production on 29 Sep 2026
-  (``fixtures/verdict_replay_2026_09.json``): 16 Jul (the illness-grade HRV floor),
-  7 Sep (one very poor night alone) and 18-26 Sep (the HRV cluster he disputed). They
-  go through the same ``replay_morning`` the committed report used, so the colours
-  below are the report's.
+* **The season's mornings.** An invented season (``tests/replay_season.py``, Batch 338): an
+  illness-grade HRV night, one very poor night alone, the end of a recovery week and a
+  week of low HRV. They go through the same ``replay_morning`` the committed report used.
 * **Invariants over an exhaustive grid** (295.8): a worse input never gives a better
   colour; floors always hold; missing data never gives Red; no VO2 on Red; identical
   inputs give identical output.
@@ -17,12 +15,10 @@ Three kinds of test:
 from __future__ import annotations
 
 import itertools
-import json
 import uuid
 from collections.abc import Collection, Mapping
 from dataclasses import replace
-from datetime import date, datetime, timedelta
-from pathlib import Path
+from datetime import date, datetime, time, timedelta
 from typing import Any
 from unittest.mock import patch
 
@@ -47,15 +43,29 @@ from src.services.verdict_grading import (
 )
 from src.tools import verdict_replay as verdict_replay_module
 from src.tools.verdict_replay import MorningRead, replay_morning
+from tests.replay_season import (
+    DIP_FRI,
+    DIP_MON,
+    DIP_SAT,
+    DIP_THU,
+    DIP_TUE,
+    DIP_WED,
+    ILLNESS_NIGHT,
+    ONE_POOR_NIGHT,
+    RECOVERY_FRI,
+    RECOVERY_SAT,
+    RECOVERY_SUN,
+    season,
+)
 
-FIXTURE = Path(__file__).parent / "fixtures" / "verdict_replay_2026_09.json"
 DAY = date(2026, 10, 7)
 
-# -- the fixture days -------------------------------------------------------------------
+# -- the season's mornings --------------------------------------------------------------
 
 
 def _load_fixture() -> dict[str, Any]:
-    return json.loads(FIXTURE.read_text())
+    """The invented season, in the shape the replay reads."""
+    return season()
 
 
 def _metrics(rows: list[list[Any]]) -> dict[date, DailyMetric]:
@@ -197,26 +207,26 @@ def replayed_before_304() -> dict[date, Any]:
 @pytest.mark.parametrize(
     ("day", "shown", "before_304", "graded"),
     [
-        # 16 Jul: 33 ms against 48, the one illness-grade night. The floor holds.
-        (date(2026, 7, 16), "Green", "Amber", "Amber"),
-        # 7 Sep: sleep 53 on its own. One very poor night is at most marked, so Amber.
-        (date(2026, 9, 7), "Red", "Amber", "Amber"),
-        # 18-26 Sep: the HRV cluster Mark called a sledgehammer.
-        (date(2026, 9, 18), "Red", "Green", "Green"),
-        (date(2026, 9, 19), "Red", "Green (held)", "Green (held)"),
-        (date(2026, 9, 20), "Green", "Green", "Green"),
-        (date(2026, 9, 21), "Red", "Amber", "Amber"),
+        # The one illness-grade night. The floor holds.
+        (ILLNESS_NIGHT, "Green", "Amber", "Amber"),
+        # A very poor sleep score on its own is at most marked, so Amber.
+        (ONE_POOR_NIGHT, "Red", "Amber", "Amber"),
+        # The end of a recovery week, then a week of low HRV.
+        (RECOVERY_FRI, "Red", "Green", "Green"),
+        (RECOVERY_SAT, "Red", "Green (held)", "Green (held)"),
+        (RECOVERY_SUN, "Green", "Green", "Green"),
+        (DIP_MON, "Red", "Amber", "Amber"),
         # Batch 304: a second night under his floor with the week already under his
         # smallest worthwhile change marks autonomic.
-        (date(2026, 9, 22), "Red", "Green (held)", "Amber"),
+        (DIP_TUE, "Red", "Green (held)", "Amber"),
         # Batch 304: the third morning running with the week under it.
-        (date(2026, 9, 23), "Red", "Green (held)", "Amber"),
-        (date(2026, 9, 24), "Red", "Amber", "Amber"),
-        (date(2026, 9, 25), "Red", "Amber", "Amber"),
-        (date(2026, 9, 26), "Red", "Green (held)", "Amber"),
+        (DIP_WED, "Red", "Green (held)", "Amber"),
+        (DIP_THU, "Red", "Amber", "Amber"),
+        (DIP_FRI, "Red", "Amber", "Amber"),
+        (DIP_SAT, "Red", "Green (held)", "Amber"),
     ],
 )
-def test_the_fixture_days_replay_to_the_reports_colours(
+def test_the_seasons_mornings_replay_to_their_colours(
     replayed: dict[date, Any],
     replayed_before_304: dict[date, Any],
     day: date,
@@ -232,19 +242,19 @@ def test_the_fixture_days_replay_to_the_reports_colours(
     assert morning.reproduces_production is None
     assert morning.changed is (shown != graded)
     assert morning.graded_label == graded
-    # The committed 295 report's colours: the engine as it graded before Batch 304.
+    # The engine as it graded before Batch 304, as 295 shipped it.
     assert replayed_before_304[day].graded_label == before_304
 
 
-def test_16_jul_keeps_its_floor(replayed: dict[date, Any]) -> None:
-    morning = replayed[date(2026, 7, 16)]
+def test_the_illness_grade_night_keeps_its_floor(replayed: dict[date, Any]) -> None:
+    morning = replayed[ILLNESS_NIGHT]
     assert morning.bike_rest is True
     assert morning.graded.floor == "bike_rest"
     assert morning.graded.domain(DOMAIN_AUTONOMIC).rating == "marked"
 
 
-def test_7_sep_is_one_poor_night_and_nothing_else(replayed: dict[date, Any]) -> None:
-    morning = replayed[date(2026, 9, 7)]
+def test_one_poor_night_is_one_thing_and_nothing_else(replayed: dict[date, Any]) -> None:
+    morning = replayed[ONE_POOR_NIGHT]
     ratings = {item.domain: item.rating for item in morning.graded.domains}
     assert ratings == {
         DOMAIN_AUTONOMIC: "none",
@@ -254,11 +264,11 @@ def test_7_sep_is_one_poor_night_and_nothing_else(replayed: dict[date, Any]) -> 
     }
 
 
-def test_22_sep_is_one_domain_not_two(
+def test_a_low_night_in_a_low_week_is_one_domain_not_two(
     replayed: dict[date, Any], replayed_before_304: dict[date, Any]
 ) -> None:
     """Last night low and the week low are the same autonomic evidence: one domain."""
-    before = replayed_before_304[date(2026, 9, 22)].graded
+    before = replayed_before_304[DIP_TUE].graded
     autonomic = before.domain(DOMAIN_AUTONOMIC)
     assert autonomic.rating == "mild"
     assert {signal.signal for signal in autonomic.signals if signal.rating == "mild"} == {
@@ -268,20 +278,20 @@ def test_22_sep_is_one_domain_not_two(
     assert [item.rating for item in before.domains].count("mild") == 1
 
     # Batch 304: together they now mark the domain. Still one domain, never two.
-    graded = replayed[date(2026, 9, 22)].graded
+    graded = replayed[DIP_TUE].graded
     assert [item.rating for item in graded.domains] == ["marked", "none", "none", "none"]
 
 
-def test_21_sep_is_amber_because_age_credit_cannot_decide_it(
+def test_the_age_credit_cannot_decide_a_morning(
     replayed: dict[date, Any], replayed_before_304: dict[date, Any]
 ) -> None:
-    before = replayed_before_304[date(2026, 9, 21)].graded
+    before = replayed_before_304[DIP_MON].graded
     assert before.age_credit_guard_applied is True
     assert before.status == "Amber"
 
     # Batch 304: the low week with a night under his floor makes it Amber on its own,
     # so the guard has nothing left to decide.
-    graded = replayed[date(2026, 9, 21)].graded
+    graded = replayed[DIP_MON].graded
     assert graded.status == "Amber"
     assert graded.domain(DOMAIN_AUTONOMIC).rating == "marked"
     assert graded.age_credit_guard_applied is False
@@ -479,6 +489,9 @@ def test_the_lines_sit_where_the_table_says() -> None:
     below = int(THRESHOLDS["sleep_score_marked_below"].value)
     assert grade(_inputs(sleep_score=below)).domain(DOMAIN_SLEEP).rating == "mild"
     assert grade(_inputs(sleep_score=below - 1)).domain(DOMAIN_SLEEP).rating == "marked"
+    fair_below = int(THRESHOLDS["sleep_score_mild_below"].value)
+    assert grade(_inputs(sleep_score=fair_below)).domain(DOMAIN_SLEEP).rating == "none"
+    assert grade(_inputs(sleep_score=fair_below - 1)).domain(DOMAIN_SLEEP).rating == "mild"
     assert grade(_inputs(feel=int(THRESHOLDS["feel_rough_max"].value))).status == "Red"
 
 
@@ -622,8 +635,8 @@ def test_the_report_renders_every_morning_and_the_lines(replayed: dict[date, Any
 
     assert floor_violations(report) == []
     assert "## Every changed morning" in text
-    # Batch 304: 22 Sep's low week with a second night under his floor is marked.
-    assert "| 22 Sep | Red | Amber | MARKED |" in text
+    # Batch 304: a low week with a second night under his floor is marked.
+    assert "| 25 May | Red | Amber | MARKED |" in text
     for key in THRESHOLDS:
         assert f"`{key}`" in text
 
@@ -638,7 +651,7 @@ async def test_the_replay_loads_a_stored_morning_from_the_database(db_conn: Any)
     from src.tools.verdict_replay import VerdictReplayService
 
     user_id = uuid.uuid4()
-    day = date(2026, 9, 22)
+    day = date(2026, 8, 5)
     async with AsyncSession(bind=db_conn, expire_on_commit=False) as session:
         player = Profile(
             id=user_id,
@@ -656,30 +669,30 @@ async def test_the_replay_loads_a_stored_morning_from_the_database(db_conn: Any)
                     calendar_date=day - timedelta(days=offset),
                     phase=DAILY_METRIC_PHASE_MORNING,
                     hrv_last_night_avg_ms=BASE_HRV[offset % 3],
-                    resting_heart_rate_bpm=44,
+                    resting_heart_rate_bpm=52,
                     readiness_score=70,
                     raw_payload={},
                 )
             )
         packet = {
             "dailyMetrics": {
-                "readinessScore": 78,
+                "readinessScore": 76,
                 "readinessLevel": "HIGH",
-                "hrvLastNightAvgMs": 47,
-                "hrvWeeklyAvgMs": 47,
+                "hrvLastNightAvgMs": 48,
+                "hrvWeeklyAvgMs": 48,
                 "hrvStatus": "BALANCED",
-                "hrvBaselineLowMs": 44,
-                "hrvBaselineHighMs": 56,
-                "restingHeartRateBpm": 44,
+                "hrvBaselineLowMs": 42,
+                "hrvBaselineHighMs": 52,
+                "restingHeartRateBpm": 52,
                 "recoveryTimeMin": 0,
                 "acuteChronicLoadRatio": 0.9,
             },
-            "sleep": {"score": 84, "timeAsleepMin": 450},
+            "sleep": {"score": 82, "timeAsleepMin": 450},
             "manualEntries": [{"subjectiveScore": 3, "symptoms": None}],
             "plannedWorkouts": [],
             "yesterdayLoad": {"status": "easy"},
             "restDay": {"isRestDay": False},
-            "verdict": {"status": "Green", "ageAdjustedSleepScore": 84},
+            "verdict": {"status": "Green", "ageAdjustedSleepScore": 82},
         }
         for hour, verdict in ((7, "Green"), (21, "Amber")):
             session.add(
@@ -687,7 +700,7 @@ async def test_the_replay_loads_a_stored_morning_from_the_database(db_conn: Any)
                     user_id=user_id,
                     analysis_type="morning",
                     subject_date=day,
-                    generated_at_utc=datetime(2026, 9, 22, hour, 0),
+                    generated_at_utc=datetime.combine(day, time(hour)),
                     prompt_version="morning-analysis-test",
                     verdict=verdict,
                     context_packet=packet,

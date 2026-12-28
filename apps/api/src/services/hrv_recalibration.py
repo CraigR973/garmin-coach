@@ -1,20 +1,19 @@
 """When Garmin moves the goalposts, notice it here (Batch 271).
 
-On 18 and 19 September 2026 Mark's morning verdict was Red, and the reason was
-that **Garmin's supplied HRV floor rose from 45 ms to 46 for exactly two days and
-came back**. His own reading never deteriorated: on 18 September his overnight
-HRV was 48 ms — his highest in six days, and *above* the raised floor — against
-good sleep, a flat resting heart rate and a recovery-week training load. The app
-had the band's whole history in its own `daily_metrics` rows and nothing read it,
-so the only way the movement could be noticed was for Mark to notice it and argue
-for it, which is what he did, over three mornings.
+On two mornings running Mark's verdict was Red, and the reason was that **Garmin's
+supplied HRV floor rose by one millisecond for exactly two days and came back**. His
+own reading never deteriorated: on the first of them his overnight HRV was his highest
+in days, and *above* the raised floor, against good sleep and a flat resting heart
+rate. The app had the band's whole history in its own `daily_metrics` rows and nothing
+read it, so the only way the movement could be noticed was for Mark to notice it and
+argue for it, which is what he did, over three mornings.
 
 This module is that observation, made deterministically at 06:30 instead.
 
-**The comparison is against a trailing reference, not against yesterday.** The
-production floor runs 45 (10-17 Sep) -> 46 (18 Sep) -> 46 (19 Sep) -> 45 (20-22
-Sep). A day-over-day test sees a movement only once, on the 18th, and would call
-the 19th normal — but the 19th is the second Red and the second day the floor sat
+**The comparison is against a trailing reference, not against yesterday.** Say the
+floor runs 52 for a week, then 53, then 53, then 52 again. A day-over-day test sees a
+movement only once, on the first of those two days, and would call the second normal —
+but the second is the second Red and the second day the floor sat
 a millisecond above everything around it. What is true on both days is that the
 band is **above its own trailing median**, so that is what is measured. The same
 test is applied to the reading, so "his reading did not move" is measured on the
@@ -23,9 +22,8 @@ same footing as "the band did" rather than asserted.
 **The source is named, because we keep two different things called a baseline.**
 ``daily_metrics.hrv_baseline_low_ms`` is *Garmin's* band, supplied with each day's
 sync. ``metric_baselines.hrv_7_day_avg_ms`` is *ours*, recomputed nightly by the
-``baseline-refresh`` job over an 84-day window (median 47.0, IQR 45-49 as of
-2026-09-21). They are not interchangeable and a reader who confuses them will
-mistake our own recalculation for the vendor's.
+``baseline-refresh`` job over an 84-day window. They are not interchangeable and a
+reader who confuses them will mistake our own recalculation for the vendor's.
 
 The event is deliberately one signal with one meaning, consumed by the morning
 verdict's Red gate (Batch 269) and the chronic Red-cluster classifier (Batch 270),
@@ -73,11 +71,11 @@ BAND_REFERENCE_WINDOW_DAYS = 14
 #: questions. "Has the band left its usual level?" needs a long reference.
 #: "Did he deteriorate *this morning*?" is acute, and a long reference answers it
 #: wrongly whenever the metric is drifting — which is exactly when a vendor
-#: recalibrates. Measured on production: over 14 days Mark's 19 September reading
-#: sits 3 ms under its median purely because his HRV had been declining for a
-#: fortnight, so the detector called a genuine band artifact a real deterioration
-#: and would have stayed silent for the whole drift. Over 7 days the same reading
-#: is 1 ms *above* its median, which is the true answer to the acute question.
+#: recalibrates. Measured on production: over 14 days the reading on the second of
+#: those mornings sat under its median purely because the metric had been drifting
+#: down for a fortnight, so the detector called a genuine band artifact a real
+#: deterioration and would have stayed silent for the whole drift. Over 7 days the
+#: same reading is *above* its median, which is the true answer to the acute question.
 READING_REFERENCE_WINDOW_DAYS = 7
 
 #: Below this many prior observations the answer is "unknown", never "no
@@ -89,9 +87,9 @@ MIN_REFERENCE_SAMPLES = 5
 BAND_MOVEMENT_MS = 1.0
 
 #: How far the reading may sit below its own trailing median and still count as
-#: "did not move". Mark's overnight HRV has a day-to-day spread of several ms on
-#: a ~45 ms median, so a tolerance smaller than this would call ordinary night-to-
-#: night variation a deterioration and suppress nothing.
+#: "did not move". Mark's overnight HRV has a day-to-day spread of several ms, so a
+#: tolerance smaller than this would call ordinary night-to-night variation a
+#: deterioration and suppress nothing.
 READING_TOLERANCE_MS = 2.0
 
 #: The vendor whose band this is. Named in the event so nobody reads it as ours.
@@ -166,9 +164,9 @@ def detect_hrv_recalibration(
     # the number the Red rule actually compares against
     # (``morning_verdict._hrv_below_baseline``). The ceiling is carried in the
     # event for context and its movement is reported, but it cannot by itself
-    # make an artifact: on 20 Sep 2026 Garmin moved the ceiling 56 -> 55 while the
-    # floor held at 45, and calling that a recalibration would suppress a day the
-    # floor had nothing to do with.
+    # make an artifact: Garmin also moves the ceiling while the floor holds, and
+    # calling that a recalibration would suppress a day the floor had nothing to do
+    # with.
     low_delta = low.delta or 0.0
     if abs(low_delta) < BAND_MOVEMENT_MS:
         return _event(

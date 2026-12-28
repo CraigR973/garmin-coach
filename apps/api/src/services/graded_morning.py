@@ -2,8 +2,8 @@
 
 The colour, the floors, the plan lines and the ride changes are deterministic and are
 worked out before the paid call. They used to be stored only if that call succeeded: on
-21 Jul 2026 Mark checked in at 08:35 UTC and had no colour until 18:07, on a Red day,
-because Anthropic's credit had run out.
+21 Jul 2026 Mark had no colour for nine and a half hours, because Anthropic's credit had
+run out.
 
 So the ``morning`` row is now written first, with its prose empty, and the brief is
 written into it. Every reader of the colour reads the row as before; a reader of the

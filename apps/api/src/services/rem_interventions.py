@@ -283,7 +283,7 @@ def _params(protocol: Mapping[str, Any] | None) -> dict[str, str]:
             value = protocol.get(key)
             if isinstance(value, str | int | float):
                 params[key] = str(value)
-    # Batch 366: never "pre-cool to 17" (his protocol's own number); 18 °C is the floor.
+    # Batch 366: never below 18 °C, the floor, whatever number his protocol holds.
     params["preCoolTemperatureC"] = str(room_floor_c(params["preCoolTemperatureC"]))
     return params
 

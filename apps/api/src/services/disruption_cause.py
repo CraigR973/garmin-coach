@@ -1,8 +1,8 @@
 """The app's own line naming a holiday or trip as the likely cause of a dip (Batch 404).
 
-On 5 Dec 2026 three of Mark's five points were that the app ignored his recent
-holiday. The reason under Home's call is the app's own words (the graded summary), and every
-morning since he came home it named his HRV and never the holiday, although each of those
+Three of the points Mark raised at once were that the app ignored a holiday on record. The
+reason under Home's call is the app's own words (the graded summary), and every morning
+after the holiday it named his HRV and never the holiday, although each of those
 mornings held the holiday in ``recordedDisruptions``. The brief's rule has said since Batch
 347 to give a recorded disruption "first and plainly" as the most likely cause, with the date
 his numbers should be back (``coach_policy.KNOWN_DISRUPTION_RULE``), and the brief's call did
@@ -36,8 +36,8 @@ The line is due on a morning when:
 
 Illness and alcohol stay with the model's rule, in its own words. While one on record covers
 the morning (its first morning to its settle date), the line is not due at all: the app
-cannot say whether a dip is the holiday's or the cold's, as with two trips. On 10 and 11 Dec
-2026 it named the holiday on mornings whose call rested on a reported cold (item 7291b8e9).
+cannot say whether a dip is the holiday's or the cold's, as with two trips. It once named
+the holiday on mornings whose call rested on a reported cold (item 7291b8e9).
 A morning the app could not judge (too little data) or a morning stored before the graded
 verdict gets no line.
 

@@ -188,7 +188,7 @@ def test_insufficient_setup_forces_inconclusive_and_keeps_measured_bands() -> No
 
 
 def test_explicit_hot_night_constraint_prevents_fully_reachable_claim() -> None:
-    note = "On hot days there is nothing else I can do; the room was as cool as possible."
+    note = "A muggy evening, and the bedroom was cooled as much as possible before bed."
     nights = [
         _night(
             offset,

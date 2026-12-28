@@ -281,9 +281,9 @@ async def test_seasonal_and_yoy_preview_never_write(db_conn: AsyncConnection) ->
 @pytest.mark.asyncio
 async def test_trends_packet_carries_rems_own_baseline_and_band(db_conn: AsyncConnection) -> None:
     """Batch 230.2. The prompt told the model to read REM against
-    ``personalBaselines`` and the packet's key set excluded it, so the v6 August
-    narrative cited "median 12.55% in March" — the highest month of the displayed
-    window — as Mark's baseline, while quoting readiness, RHR and HRV correctly
+    ``personalBaselines`` and the packet's key set excluded it, so one
+    narrative cited the median of the highest month of the displayed
+    window as Mark's baseline, while quoting readiness, RHR and HRV correctly
     because those three were present. The band travels too, so the rule that REM
     must be stated against it is not itself pointing at an absent number."""
     user_id = uuid.uuid4()

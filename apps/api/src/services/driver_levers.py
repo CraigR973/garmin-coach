@@ -4,14 +4,14 @@ Before this module the chronic-pattern card answered "what should I change?" wit
 a hardcode: :func:`_driver_for_flag` preferred ``prev_day_training_load`` for a
 REM miss whatever the measurement said, and the drivers it chose from were
 correlated against **sleep score** — a different outcome entirely. On four
-consecutive mornings (2026-08-25 to 08-28) that produced, on Home and on
-``/sleep`` as well as in the prose:
+consecutive mornings that produced, on Home and on ``/sleep`` as well as in the
+prose:
 
     "REM has repeatedly missed its age norm; training load is the strongest
     measured lever to check first."
 
-carrying ``coefficient: -0.0464, sampleCount: 115`` in the same object — the
-**twelfth of thirteen** drivers, against an outcome that was not REM.
+carrying a ``coefficient`` close to zero in the same object — one of the
+**weakest** of the drivers, against an outcome that was not REM.
 
 Three rules replace the hardcode, and each one is a gate the false statement
 fails:
@@ -29,9 +29,9 @@ fails:
 
 What survives is reported as *an association observed in his own data*, with its
 known confounds named. Nothing here claims a cause: ``bedroom_peak_fan_speed``
-correlates **+0.345** with REM on ten nights precisely because the fan runs when
-the room is hot, and an app that told him fan speed lifts REM would be worse than
-one that said nothing.
+can correlate with *more* REM over a handful of nights precisely because the fan
+runs when the room is hot, and an app that told him fan speed lifts REM would be
+worse than one that said nothing.
 
 **Batch 249 (HS240-06) added the two gates that make the word "measured" true.**
 The card used to carry a ``confidence`` of ``moderate`` or ``high`` chosen purely
@@ -42,12 +42,11 @@ labelled ``moderate``. So the word is gone, replaced by the interval and the
 sample it came from, and **a lever whose interval crosses zero is not named at
 all**: the association's own data cannot say which way it points.
 
-The second gate is calendar time. Measured against production on 2026-09-03,
-adjusting for the passage of the seasons moves *every* bedroom driver's
-association with REM below this module's 0.15 floor, and moves
-``bedroom_peak_fan_speed`` from +0.345 to -0.471 — because the fan ran in a warm
-summer that ended. A single-subject time series shares one confounder with every
-other: time itself.
+The second gate is calendar time. Measured against production, adjusting for the
+passage of the seasons moves *every* bedroom driver's association with REM below
+this module's 0.15 floor, and turns ``bedroom_peak_fan_speed`` from a positive
+association into a negative one — because the fan ran in a warm summer that ended.
+A single-subject time series shares one confounder with every other: time itself.
 """
 
 from __future__ import annotations
@@ -85,8 +84,8 @@ ACTIONABLE_DRIVERS = frozenset(
 # Measured with, or after, the outcome. ``sleep_stress_avg`` comes off the same
 # night's sleep row and ``resting_heart_rate_bpm`` off the wake-morning row, so
 # both describe the night rather than precede it. Reportable as an observation;
-# never a lever, however strongly they rank — ``sleep_stress_avg`` is REM's
-# second-strongest driver at -0.26 over 121 nights.
+# never a lever, however strongly they rank — and ``sleep_stress_avg`` ranks near
+# the top for REM.
 CONCURRENT_DRIVERS = frozenset({"sleep_stress_avg", "resting_heart_rate_bpm"})
 
 # Antecedent, but nothing in the protocol answers them. Naming overnight wind as
@@ -114,12 +113,12 @@ OUTCOME_HIGHER_IS_BETTER: Mapping[str, bool] = {
 }
 
 # Measured against his own data: the thermal findings that say something real
-# carry 55-70 nights, while ``bedroom_peak_fan_speed`` carries 10. Twenty is the
-# floor that keeps the second kind out without discarding the first.
+# carry well over fifty nights, while ``bedroom_peak_fan_speed`` carries a handful.
+# Twenty is the floor that keeps the second kind out without discarding the first.
 MIN_LEVER_SAMPLES = 20
 
 # Below this the card says nothing rather than crowning the strongest of a weak
-# field. The false statement's own coefficient was 0.046. Batch 249 applies it to
+# field. The false statement's own coefficient was close to zero. Batch 249 applies it to
 # the calendar-adjusted association rather than the raw one.
 LEVER_MIN_ABS_R = 0.15
 

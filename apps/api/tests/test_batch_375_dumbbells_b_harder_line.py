@@ -1,7 +1,7 @@
 """Batch 375 — Dumbbells B's "harder version" line names upper-body moves.
 
-On 2 Nov 2026, after Batch 368's dose rewrite, Plan No. 3's Sat 5 Dec "Dumbbells B (upper
-body)" read "the harder version of each move you can (rear foot raised on the lunge, one leg
+After Batch 368's dose rewrite, one of Plan No. 3's "Dumbbells B (upper body)" sessions
+read "the harder version of each move you can (rear foot raised on the lunge, one leg
 on the deadlift)": B has no lunge or deadlift. The line came from the week's dose, which
 served A and B alike, so the next plan would have repeated it.
 """

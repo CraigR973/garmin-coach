@@ -1,24 +1,22 @@
 """Batch 305 — the load and readiness lines say what they are.
 
 Craig's calls on 3 Oct 2026, with G7c brought forward to go live before Mark's first ride
-back on 7 Oct:
+back from a holiday:
 
-* **"Yesterday was a hard day" counts only before a hard session.** It was mild on 17 of
-  103 replayed mornings; on 5 the day's session was easy, which is the recovery his plan
-  set, not something off.
+* **"Yesterday was a hard day" counts only before a hard session.** Before an easy one it
+  is the recovery his plan set, not something off.
 * **Readiness confirmation stays, labelled as deliberate extra weight.** It restates his
   sleep and recovery time, so a confirmed domain counts that night twice, on purpose.
 * **A low HRV night is taken off the bike by a resting-heart-rate rise of 4 bpm**, not by
   two mornings above his usual range.
 * **The load lines name their sources honestly.** Moving the load-ratio line to 1.5 waits
-  until after 20 Oct: his first fortnight back from a holiday is when it would bite, and a
+  a fortnight: his first two weeks back from a holiday are when it would bite, and a
   session wrongly held is something he could not see.
 """
 
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import date
 from typing import Any
 from unittest.mock import patch
 
@@ -35,6 +33,7 @@ from src.services.verdict_grading import (
     THRESHOLDS,
     grade,
 )
+from tests.replay_season import DIP_TUE
 from tests.test_batch_294_symptom_floors import _verdict
 from tests.test_batch_295_verdict_grading import VO2, Z2, _inputs
 
@@ -69,7 +68,7 @@ def test_a_hard_yesterday_before_a_rest_day_counts_for_nothing() -> None:
 
 
 def test_an_easy_day_after_a_hard_one_is_no_longer_held_for_it() -> None:
-    """3 Aug's shape: the hard yesterday was the only thing off. Held Green, now Green."""
+    """The hard yesterday was the only thing off. Held Green, now Green."""
     easy_day = _inputs(yesterday="hard", sessions=(Z2,))
     assert grade(easy_day).label == "Green"
     before = replace(easy_day, yesterday_counts_on_hard_days=False)
@@ -120,7 +119,7 @@ def test_readiness_is_labelled_as_counting_the_night_twice_on_purpose() -> None:
 
 
 def test_two_mornings_above_his_usual_range_no_longer_take_a_low_night_off_the_bike() -> None:
-    verdict = _verdict(day=date(2026, 9, 22), resting_hr=46, prior_resting_hr=46)
+    verdict = _verdict(day=DIP_TUE, resting_hr=54, prior_resting_hr=54)
     acute = verdict["acutePhysiology"]
 
     assert acute["restingHeartRate"]["trigger"] == "consecutive_q3"
@@ -130,7 +129,7 @@ def test_two_mornings_above_his_usual_range_no_longer_take_a_low_night_off_the_b
 
 
 def test_a_rise_of_four_takes_a_low_night_off_the_bike() -> None:
-    verdict = _verdict(day=date(2026, 9, 22), resting_hr=48)
+    verdict = _verdict(day=DIP_TUE, resting_hr=56)
     acute = verdict["acutePhysiology"]
 
     assert acute["overnightHrv"]["corroboratedBy"] == ["resting_heart_rate"]
@@ -165,7 +164,7 @@ def test_the_load_ratio_lines_say_where_they_come_from() -> None:
     assert "Gabbett 2016" in mild.source
     assert "Impellizzeri 2020" in mild.source
     assert "optimal" in mild.source
-    # Batch 316 moved the line after 20 Oct: 1.3 now only replays earlier mornings.
+    # Batch 316 moved the line later: 1.3 now only replays earlier mornings.
     assert "before Batch 316" in mild.reason
     assert "Garmin" in marked.source
 
@@ -174,4 +173,4 @@ def test_the_recovery_and_yesterday_lines_say_they_have_no_trial_source() -> Non
     assert THRESHOLDS["recovery_time_mild_hours"].source.startswith("Garmin's own estimate")
     yesterday = THRESHOLDS["yesterday_hard_mild"]
     assert yesterday.source.startswith("engineering choice, no trial source")
-    assert "17 of 103" in yesterday.reason
+    assert "count for nothing" in yesterday.reason

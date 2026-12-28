@@ -34,10 +34,10 @@ from src.services.post_workout_analysis import ClaudeGenerationResult
 @pytest.mark.parametrize(
     ("activity_type", "activity_name", "expected"),
     [
-        ("other", "16 Min Mobility Workout", True),
-        ("other", "3 Minute Mobility Workout", True),
-        ("other", "East Ayrshire Road Cycling", False),
-        ("road_biking", "East Ayrshire Road Cycling", False),
+        ("other", "Evening Mobility Flow", True),
+        ("other", "Quick Mobility Flow", True),
+        ("other", "Riverside Road Cycling", False),
+        ("road_biking", "Riverside Road Cycling", False),
         ("strength_training", "Strength maintenance", False),
         ("yoga", "Yoga", False),
     ],
@@ -183,7 +183,7 @@ async def test_generate_and_store_post_flexibility_analysis_is_lean_and_idempote
         activity = Activity(
             user_id=user_id,
             garmin_activity_id=123456,
-            activity_name="16 Min Mobility Workout",
+            activity_name="Evening Mobility Flow",
             activity_type="other",
             start_utc=datetime(2026, 7, 4, 7, 30),
             duration_sec=960,
@@ -195,7 +195,7 @@ async def test_generate_and_store_post_flexibility_analysis_is_lean_and_idempote
         old_ride = Activity(
             user_id=user_id,
             garmin_activity_id=222222,
-            activity_name="East Ayrshire Road Cycling",
+            activity_name="Riverside Road Cycling",
             activity_type="other",
             start_utc=datetime(2026, 7, 3, 7, 30),
             duration_sec=3600,
@@ -221,7 +221,7 @@ async def test_generate_and_store_post_flexibility_analysis_is_lean_and_idempote
         assert packet["packetType"] == "post_flexibility_analysis"
         assert packet["subjectDate"] == "2026-07-04"
         assert packet["subjectWeekday"] == "Saturday"
-        assert packet["activity"]["activityName"] == "16 Min Mobility Workout"
+        assert packet["activity"]["activityName"] == "Evening Mobility Flow"
         assert packet["heartRateReview"]["avgAboveRestingBpm"] == 27
         assert packet["consistency"]["sessions4w"] == 1
         assert packet["plannedWorkouts"][0]["workoutType"] == "mobility"
@@ -291,7 +291,7 @@ async def test_newer_activity_checkin_makes_flexibility_analysis_pending(
         activity = Activity(
             user_id=user_id,
             garmin_activity_id=987654,
-            activity_name="3 Minute Mobility Workout",
+            activity_name="Quick Mobility Flow",
             activity_type="other",
             start_utc=datetime(2026, 7, 2, 8, 30),
             duration_sec=180,

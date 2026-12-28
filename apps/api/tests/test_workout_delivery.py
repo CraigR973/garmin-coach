@@ -930,7 +930,7 @@ async def test_delete_event_failure_keeps_local_state_honest(db_conn: AsyncConne
 async def test_expiry_retires_only_past_proposals_still_awaiting_approval(
     db_conn: AsyncConnection,
 ) -> None:
-    """The exact production shape on 2026-09-03: 17 stale rows, 0 live ones.
+    """What production held at Batch 239: 17 stale rows, 0 live ones.
 
     CI211-01 counted 16 of these at the Batch 211 refresh and CI239-12 counted 17
     at the Batch 239 one — every one for a workout date already past, with no way

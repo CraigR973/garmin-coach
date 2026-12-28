@@ -107,11 +107,10 @@ def test_all_nine_committed_neuromuscular_saturdays_stay_zone_two() -> None:
         assert mix_bucket(classification.workout_type) == MIX_Z2
         # Batch 277, amending Decision #301 (Craig, 2026-09-22): the safety gate
         # now draws the same distinction the classifier does. #301 kept it
-        # deliberately stricter; on 22 Sep 2026 that blocked a swap the app had
-        # itself recommended, for a session Mark rode at 176 W average and a max
-        # heart rate of 125. Six 12-second efforts with 2:48 recovery are alactic,
-        # and a Red morning is an argument against sustained aerobic strain, not
-        # against those.
+        # deliberately stricter; that once blocked a swap the app had itself
+        # recommended, for a session ridden easily. Six 12-second efforts with
+        # 2:48 recovery are alactic, and a Red morning is an argument against
+        # sustained aerobic strain, not against those.
         assert blocks_red_vo2("Red", {"steps": steps}) is False
 
 

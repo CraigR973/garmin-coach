@@ -24,10 +24,10 @@ from src.services.workout_delivery import (
 )
 
 
-def _mark_vo2_source() -> dict:
+def _vo2_source() -> dict:
     return {
         "format": "bike",
-        "summary": "Mark's worked VO2 example",
+        "summary": "A worked VO2 example",
         "steps": [
             {"label": "Warm-up ramp 55→80%", "minutes": 10, "ramp": [55, 80]},
             {
@@ -49,8 +49,8 @@ def _mark_vo2_source() -> dict:
     }
 
 
-def _mark_two_block_source() -> dict:
-    """The two-equal-main-block shape from 2026-09-08 and 2026-09-29."""
+def _two_block_source() -> dict:
+    """The shape with two equal main blocks."""
     return {
         "format": "bike",
         "summary": "2 × 10-rep blocks of 40s/20s @125%",
@@ -79,7 +79,7 @@ def _mark_two_block_source() -> dict:
     }
 
 
-def _mark_edited_35_25_block() -> EditableIntervalBlock:
+def _edited_35_25_block() -> EditableIntervalBlock:
     return EditableIntervalBlock(
         repeat=10,
         work=IntervalLeg(duration_sec=35, power_pct=125, cadence_rpm=95),
@@ -88,10 +88,10 @@ def _mark_edited_35_25_block() -> EditableIntervalBlock:
 
 
 def test_two_equal_main_blocks_are_edited_together_and_copy_follows_the_steps() -> None:
-    source = _mark_two_block_source()
+    source = _two_block_source()
 
     snapshot = interval_editor_snapshot(source, "VO₂")
-    updated = apply_interval_block(source, "VO₂", _mark_edited_35_25_block())
+    updated = apply_interval_block(source, "VO₂", _edited_35_25_block())
 
     assert snapshot.primary_step_index == 2  # stable first-on-tie, never the last block
     assert [step.index for step in snapshot.fixed_steps] == [0, 1, 3, 5]
@@ -114,7 +114,7 @@ def test_two_equal_main_blocks_are_edited_together_and_copy_follows_the_steps() 
 
 
 def test_a_prior_native_block_does_not_hide_the_unedited_first_sibling() -> None:
-    source = _mark_two_block_source()
+    source = _two_block_source()
     source["steps"][4] = {
         "label": "40s/20s @125% block 2",
         "block": {
@@ -126,7 +126,7 @@ def test_a_prior_native_block_does_not_hide_the_unedited_first_sibling() -> None
     second_before = deepcopy(source["steps"][4]["block"])
 
     snapshot = interval_editor_snapshot(source, "VO₂")
-    updated = apply_interval_block(source, "VO₂", _mark_edited_35_25_block())
+    updated = apply_interval_block(source, "VO₂", _edited_35_25_block())
 
     assert snapshot.primary_step_index == 2
     assert snapshot.current.work.duration_sec == 40
@@ -135,7 +135,7 @@ def test_a_prior_native_block_does_not_hide_the_unedited_first_sibling() -> None
 
 
 def test_historical_mixed_session_copy_is_repaired_without_changing_its_steps() -> None:
-    source = _mark_two_block_source()
+    source = _two_block_source()
     source["steps"][4] = {
         "label": "40s/20s @125% block 2",
         "block": {
@@ -199,7 +199,7 @@ def test_neuromuscular_set_wins_over_the_longer_zone_two_block() -> None:
 
 
 def test_new_block_expands_independent_work_and_rest_cadence_into_zwo() -> None:
-    source = _mark_vo2_source()
+    source = _vo2_source()
     source["steps"][4] = {
         "label": "VO₂ intervals",
         "block": {
@@ -221,7 +221,7 @@ def test_new_block_expands_independent_work_and_rest_cadence_into_zwo() -> None:
 
 
 def test_zone_two_one_repeat_zero_rest_is_one_work_step_and_still_deliverable() -> None:
-    source = _mark_vo2_source()
+    source = _vo2_source()
     snapshot = interval_editor_snapshot(source, "VO₂")
     updated = apply_interval_block(source, "VO₂", snapshot.zone_two)
 
@@ -234,7 +234,7 @@ def test_zone_two_one_repeat_zero_rest_is_one_work_step_and_still_deliverable() 
 
 
 def test_mapper_round_trips_primary_block_and_leaves_every_pass_through_step_identical() -> None:
-    source = _mark_vo2_source()
+    source = _vo2_source()
     before = deepcopy(source["steps"])
     snapshot = interval_editor_snapshot(source, "VO₂")
 
@@ -271,7 +271,7 @@ def test_mapper_round_trips_primary_block_and_leaves_every_pass_through_step_ide
 
 def test_scale_block_holds_zone_two_and_matches_the_shared_ease() -> None:
     """Batch 173.2: the "Scale down" preset uses the same Zone-2-aware ease as the
-    delivery transform — a 67% Z2 ride stays 67% (Mark's 2026-07-29 hand-reset), a
+    delivery transform — a 67% Z2 ride stays 67%, a
     hard leg drops via ease_amber_power_pct — so the editor and the delivered ride
     quote one number."""
     z2 = EditableIntervalBlock(
@@ -298,7 +298,7 @@ def test_scale_block_holds_zone_two_and_matches_the_shared_ease() -> None:
 
 
 def test_sweet_spot_and_zone_two_presets_are_deterministic() -> None:
-    snapshot = interval_editor_snapshot(_mark_vo2_source(), "VO₂")
+    snapshot = interval_editor_snapshot(_vo2_source(), "VO₂")
 
     assert snapshot.sweet_spot.repeat == 3
     assert snapshot.sweet_spot.work.duration_sec == 600
@@ -310,9 +310,9 @@ def test_sweet_spot_and_zone_two_presets_are_deterministic() -> None:
     assert snapshot.zone_two.rest.duration_sec == 0
 
 
-def _mark_0808_source() -> dict:
-    """Mark's real 2026-08-08 session as production stored it (planned_workouts v2's
-    source shape, whose primary block came from the v1 plan row's 35 min @60-65%)."""
+def _easy_zone_two_source() -> dict:
+    """A 45-minute easy ride in the shape an edited row stores: its primary block came
+    from the plan row's 35 min @60-65%."""
     return {
         "format": "bike",
         "summary": "5 min ramp → 35 min @60–65% (midpoint 62%) → 5 min ramp",
@@ -336,16 +336,15 @@ def _snapshot_total_sec(block: EditableIntervalBlock, fixed_sec: int) -> int:
 
 
 def test_editor_no_longer_pre_fills_the_amber_cut_on_a_red_morning() -> None:
-    """Batch 215.3, pinned on the real case. On 2026-08-08 the brief said "cut to 22
-    minutes at 60% FTP" while the editor opened pre-filled at 37 minutes — because
-    ``changeTo`` was :func:`scale_block`, the *Amber* preset, on every morning. Mark
-    approved what the app offered him. It now offers today's own adjustment."""
-    source = _mark_0808_source()
+    """Batch 215.3. On a Red morning the brief gave one cut while the editor opened
+    pre-filled with another — because ``changeTo`` was :func:`scale_block`, the *Amber*
+    preset, on every morning. It now offers today's own adjustment."""
+    source = _easy_zone_two_source()
 
     red = interval_editor_snapshot(source, "62% FTP intervals", verdict="Red")
 
     # The generic preset is unchanged and still available — it is just not the default.
-    assert red.scaled.work.duration_sec == 1575  # the 37-minute number Mark got
+    assert red.scaled.work.duration_sec == 1575  # the Amber preset
     assert _snapshot_total_sec(red.scaled, 600) == 2175
     # Today's adjustment is a different, and now the pre-filled, block.
     assert red.todays_adjustment is not None
@@ -356,7 +355,7 @@ def test_todays_adjustment_lands_on_the_transforms_own_total() -> None:
     """The fixed 5+5 ramps are read-only, so scaling the block alone diluted a 50%
     cut to 19%. The block absorbs the whole reduction instead, so the editor and
     ``adjust_ir_for_verdict`` agree on the total the brief quotes."""
-    source = _mark_0808_source()
+    source = _easy_zone_two_source()
     fixed_sec = 600  # the two 5-minute ramps
     base_ir = {"steps": expand_structured_steps(source, "62% FTP intervals")}
     assert sum(int(s["durationSec"]) for s in base_ir["steps"]) == 2700
@@ -374,7 +373,7 @@ def test_todays_adjustment_lands_on_the_transforms_own_total() -> None:
 
 
 def test_todays_adjustment_holds_zone_two_on_red_and_caps_it_when_load_is_shared() -> None:
-    source = _mark_0808_source()
+    source = _easy_zone_two_source()
 
     held = interval_editor_snapshot(source, "62% FTP intervals", verdict="Red")
     assert held.todays_adjustment is not None
@@ -390,7 +389,7 @@ def test_todays_adjustment_holds_zone_two_on_red_and_caps_it_when_load_is_shared
 
 
 def test_todays_adjustment_removes_reps_without_shortening_interval_legs() -> None:
-    source = _mark_vo2_source()
+    source = _vo2_source()
     snapshot = interval_editor_snapshot(source, "VO₂", verdict="Amber")
 
     assert snapshot.todays_adjustment is not None
@@ -402,7 +401,7 @@ def test_todays_adjustment_removes_reps_without_shortening_interval_legs() -> No
 def test_a_green_morning_offers_no_todays_adjustment() -> None:
     """Nothing is pre-filled from a verdict that made no change — the editor falls
     back to the generic preset exactly as it did before."""
-    source = _mark_0808_source()
+    source = _easy_zone_two_source()
 
     for verdict in (None, "Green", "nonsense"):
         snapshot = interval_editor_snapshot(source, "62% FTP intervals", verdict=verdict)
@@ -435,7 +434,7 @@ def test_todays_adjustment_declines_rather_than_emit_an_impossible_block() -> No
 
 
 def test_legacy_pattern_expansion_is_unchanged() -> None:
-    source = _mark_vo2_source()
+    source = _vo2_source()
     steps = expand_structured_steps(source, "VO₂")
 
     main = [step for step in steps if step["label"].startswith("VO₂ 5×2min")]

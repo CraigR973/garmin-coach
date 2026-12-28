@@ -152,7 +152,7 @@ describe('CoachLauncher', () => {
     // Batch 253 (UX241-06). This fetch was the one in the app with no schema
     // guard: a 200 whose `data` is not an array made `messages.length` undefined,
     // took the falsy branch, and rendered the *empty* state. After an API change
-    // Mark's 268-message history read as deleted, with an invitation to start
+    // Mark's whole conversation read as deleted, with an invitation to start
     // over and no way to distinguish that from data loss. Batch 193.2 built an
     // honest error state for *failed* fetches; it could not fire here because
     // nothing threw.

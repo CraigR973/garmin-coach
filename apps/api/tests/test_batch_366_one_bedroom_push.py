@@ -1,11 +1,10 @@
 """Batch 366 — one honest bedroom push.
 
-7–31 Oct 2026: 42 bedroom pushes in 25 days, graded `critical` on 13 evenings, 11 of them
-from the 19:00–19:30 reading; while he slept the room averaged 20 °C or more on 1 of those
-nights (HS361-01). "Start pre-cooling toward 17C" went out 8 times, below WHO's 18 °C
-minimum. Settings offered only all or nothing (UX362-02), and the bedroom link shown to
-him was the best of about 40 uncorrected scans, with no link in the season the alerts
-fire (ST363-01).
+The app sent more than one bedroom push a day, many graded `critical` on an early-evening
+reading, though the room was rarely that warm while he slept (HS361-01). "Start pre-cooling
+toward 17C" went out too, below WHO's 18 °C minimum. Settings offered only all or nothing
+(UX362-02), and the bedroom link shown to him was the best of about 40 uncorrected scans,
+with no link in the season the alerts fire (ST363-01).
 """
 
 from __future__ import annotations
@@ -162,12 +161,12 @@ async def test_one_check_in_push_a_day_and_none_for_a_short_session() -> None:
     service._send_once = AsyncMock(return_value=True)  # type: ignore[method-assign]
     service._any_recorded = AsyncMock(return_value=False)  # type: ignore[method-assign]
     day = date(2026, 11, 1)
-    # 1 Nov: a 12-minute circuit and a 17-minute walk synced before the ride.
+    # A short circuit and a short walk can sync before the day's ride.
     assert not await service.push_workout_checkin(
-        profile, _activity(12), kind="strength", subject_date=day
+        profile, _activity(11), kind="strength", subject_date=day
     )
     assert not await service.push_workout_checkin(
-        profile, _activity(17), kind="walk", subject_date=day
+        profile, _activity(18), kind="walk", subject_date=day
     )
     assert await service.push_workout_checkin(profile, _activity(15), kind="ride", subject_date=day)
     service._any_recorded = AsyncMock(return_value=True)  # type: ignore[method-assign]

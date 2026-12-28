@@ -958,7 +958,7 @@ def test_a_missing_interval_never_counts_as_separation() -> None:
 
 
 def test_mean_difference_interval_widens_with_dispersion() -> None:
-    """Mark's REM SD is 4.80 points; a 3-point gap on 7 nights is not a result."""
+    """At an ordinary spread, a 3-point gap in REM on 7 nights is not a result."""
     applied = [26.0, 19.0, 24.0, 17.0, 25.0, 20.0, 22.0]
     not_applied = [22.0, 16.0, 21.0, 15.0, 22.0, 17.0, 19.0]
     interval = mean_difference_interval(applied, not_applied)

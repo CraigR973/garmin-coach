@@ -87,7 +87,7 @@ export interface AgeComparison {
   sleepStagePctBasis?: string;
   /** Batch 250 (HS240-14): the *band's* denominator, which is not the values'.
    *  Ohayon's percentages are shares of total sleep time while these are shares
-   *  of measured sleep, so each band sits high — 0.8 points for REM, 4.7 for
+   *  of measured sleep, so each band sits high — least for REM, most for
    *  light — and a value just under a floor is nearer it than it looks. */
   sleepBandBasis?: string;
   /** Batch 250 (HS240-05): what the REM value being judged actually is. Reaches
@@ -130,8 +130,8 @@ const BASELINE_UNIT: Record<string, string> = {
 };
 
 // Batch 389: the metrics whose every reading is a whole number. A quartile of one is
-// interpolated (his sleep score's lower quartile was 69.75 on 12 Nov 2026) and a median
-// can fall on a half (67.5), so his usual range and usual show whole: the range rounded
+// interpolated (a lower quartile can be 68.75) and a median can fall on a
+// half (64.5), so his usual range and usual show whole: the range rounded
 // inwards (lower edge up, upper edge down), so a whole reading is inside the printed
 // range exactly when it was inside the true one, and the usual half up. Mornings graded
 // from Batch 389 arrive whole from the server; this does the same for mornings stored
@@ -235,18 +235,17 @@ interface Diff {
 // for the metric.
 //
 // Batch 230 — why the near-miss has its own words. The tolerance is defensible:
-// quartiles over 76–84 nights are noisy and a hard edge would report 0.1 outside
-// as a deviation. But it was invisible, so the table printed 45–49, printed 50,
-// and said "in range" — a claim Mark could disprove with one subtraction, and it
-// happened twice on consecutive days (HRV 50 read "in range" on 26 Aug, HRV 51
-// read "2 above" on the 27th). Two options were rejected. Printing the widened
-// range (45–50.4) makes "in range" true but stops the printed range being his
+// quartiles over a few dozen nights are noisy and a hard edge would report 0.1
+// outside as a deviation. But it was invisible, so the table could print 54–58,
+// print 59, and say "in range" — a claim Mark could disprove with one subtraction —
+// and the next day print 60 and say "2 above". Two options were rejected. Printing
+// the widened range (54–59.7) makes "in range" true but stops the printed range being his
 // quartile range, changing the meaning of a figure on every row. Measuring the
 // magnitude from the tolerance bound rather than the quartile makes the reading
 // continuous from zero, but the number then reconciles against nothing the table
 // shows — trading a visible contradiction for an invisible one. So: the printed
-// range stays the quartile range, the magnitude keeps measuring from it (5 above
-// is still 76−71, and Mark can check it), and the only thing that changes is that
+// range stays the quartile range, the magnitude keeps measuring from it (6 above
+// is still 64−58, and Mark can check it), and the only thing that changes is that
 // the tolerance zone stops claiming membership of a range it sits outside.
 function baselineDiff(row: MetricBaselineRow): Diff | null {
   const current = row.currentValue;

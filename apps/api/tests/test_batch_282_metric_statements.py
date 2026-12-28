@@ -1,7 +1,7 @@
 """Batch 282 — one metric, one statement, however many surfaces show it.
 
-On 26 Aug 2026 the brief called REM a chronic pattern while the Trends read, the same
-day on the same data, called it "not a deficit". Batch 230 pinned both prompts to one
+The brief once called REM a chronic pattern while the Trends read, the same day on the
+same data, called it "not a deficit". Batch 230 pinned both prompts to one
 framing rule; this pins both packets to one *conclusion*, built by one function.
 The REM test Batch 230 added (``test_the_morning_and_trends_prompts_cannot_disagree_
 about_rem``) is untouched and still passes.
@@ -41,7 +41,6 @@ from src.services.trends import (
 
 
 def _rem_baseline(user_id: uuid.UUID | None = None) -> MetricBaseline:
-    # Production's own REM baseline on 26 Sep 2026.
     return MetricBaseline(
         user_id=user_id or uuid.uuid4(),
         metric_key="rem_sleep_pct",
@@ -51,21 +50,21 @@ def _rem_baseline(user_id: uuid.UUID | None = None) -> MetricBaseline:
         window_end_date=date(2026, 9, 26),
         sample_count=84,
         excluded_sample_count=0,
-        median_value=10.1063829787234,
-        lower_quartile_value=8.16350872410033,
-        upper_quartile_value=13.3807317133504,
+        median_value=11.4140625,
+        lower_quartile_value=9.15625,
+        upper_quartile_value=14.1015625,
     )
 
 
 def _night() -> Sleep:
-    # 26 Sep 2026: 118 deep, 285 light, 47 REM, 25 awake — REM 9.9% of 475 minutes.
+    # 92 deep, 271 light, 51 REM and 33 awake: REM 11.4% of 447 minutes.
     return Sleep(
         user_id=uuid.uuid4(),
         calendar_date=date(2026, 9, 26),
-        deep_sleep_sec=118 * 60,
-        light_sleep_sec=285 * 60,
-        rem_sleep_sec=47 * 60,
-        awake_sleep_sec=25 * 60,
+        deep_sleep_sec=92 * 60,
+        light_sleep_sec=271 * 60,
+        rem_sleep_sec=51 * 60,
+        awake_sleep_sec=33 * 60,
         raw_payload={},
     )
 
@@ -92,16 +91,16 @@ def _month(rem_mean: float | None) -> TrendWindow:
     )
 
 
-def test_the_26_aug_shape_gets_both_halves_in_one_sentence() -> None:
+def test_low_for_his_age_and_usual_for_him_is_said_in_one_sentence() -> None:
     statement = sleep_stage_statement(
-        "rem_sleep_pct", value=9.894, age=57, sex=None, baseline=_rem_baseline()
+        "rem_sleep_pct", value=11.409, age=57, sex=None, baseline=_rem_baseline()
     )
     assert statement is not None
     assert statement["bandPosition"] == "below"
     assert statement["personalPosition"] == "within"
     assert statement["statement"] == (
-        "REM 9.9% is below the healthy range for your age (50–59 band: 15–23%), "
-        "but within your own usual range (8.2–13.4%)."
+        "REM 11.4% is below the healthy range for your age (50–59 band: 15–23%), "
+        "but within your own usual range (9.2–14.1%)."
     )
 
 
@@ -130,7 +129,7 @@ def test_a_metric_added_to_the_covered_set_without_a_statement_fails(
     monkeypatch.setitem(metric_statements.COVERED_METRIC_STATEMENTS, "deep_sleep_pct", "Deep")
     brief = morning_statements(_night(), {"profile": {"age": 57}}, [_rem_baseline()])
     trends = _window_metric_statements(
-        [_month(9.9)], "2026-09", age=57, sex=None, baselines=[_rem_baseline()]
+        [_month(11.4)], "2026-09", age=57, sex=None, baselines=[_rem_baseline()]
     )
     assert missing_statements(brief) == {"deep_sleep_pct"}
     assert missing_statements(trends) == {"deep_sleep_pct"}
@@ -199,11 +198,11 @@ async def test_the_trends_packet_carries_the_statement(db_conn: AsyncConnection)
                     user_id=user_id,
                     calendar_date=date(2026, 9, day),
                     score=78,
-                    duration_sec=475 * 60,
-                    deep_sleep_sec=118 * 60,
-                    light_sleep_sec=285 * 60,
-                    rem_sleep_sec=47 * 60,
-                    awake_sleep_sec=25 * 60,
+                    duration_sec=447 * 60,
+                    deep_sleep_sec=92 * 60,
+                    light_sleep_sec=271 * 60,
+                    rem_sleep_sec=51 * 60,
+                    awake_sleep_sec=33 * 60,
                     raw_payload={},
                 )
             )

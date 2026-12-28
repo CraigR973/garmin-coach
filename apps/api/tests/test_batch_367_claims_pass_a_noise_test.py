@@ -63,7 +63,7 @@ def test_the_note_needs_his_effort_and_never_offers_a_test() -> None:
 
 def test_the_note_holds_while_his_heart_rate_is_slipping() -> None:
     rides = [
-        FixedPowerRide(SUNDAY - timedelta(days=day), 184, 120 if day < 28 else 110)
+        FixedPowerRide(SUNDAY - timedelta(days=day), 178, 121 if day < 28 else 110)
         for day in (2, 9, 16, 30, 37, 44)
     ]
     signal = progress_signal(rides, [_hard(6, 6), _hard(4, 6), _hard(2, 6)], as_of=SUNDAY)
@@ -81,7 +81,7 @@ def test_his_effort_comes_from_either_check_in_field() -> None:
 
 
 def test_the_drift_calls_a_change_on_noise_less_than_one_sunday_in_ten() -> None:
-    """ST363-03: his heart rate at Z2 power has SD 3.56 bpm ride to ride."""
+    """ST363-03: heart rate at a fixed power varies from ride to ride, by about the floor."""
 
     rng = random.Random(363)
     for rides_each in (3, 4, 6):
@@ -89,7 +89,7 @@ def test_the_drift_calls_a_change_on_noise_less_than_one_sunday_in_ten() -> None
         for _ in range(TRIALS):
             days = [2 + 7 * i for i in range(rides_each)] + [30 + 7 * i for i in range(rides_each)]
             rides = [
-                FixedPowerRide(SUNDAY - timedelta(days=d), 184, rng.gauss(115, 3.56)) for d in days
+                FixedPowerRide(SUNDAY - timedelta(days=d), 178, rng.gauss(118, 3.5)) for d in days
             ]
             fired += fitness_drift(rides, as_of=SUNDAY)["status"] != STATUS_STEADY
         assert fired / TRIALS < NOISE_CEILING, (rides_each, fired / TRIALS)
@@ -97,7 +97,7 @@ def test_the_drift_calls_a_change_on_noise_less_than_one_sunday_in_ten() -> None
 
 def test_a_real_drift_still_shows() -> None:
     rides = [
-        FixedPowerRide(SUNDAY - timedelta(days=d), 184, 108 if d < 28 else 117)
+        FixedPowerRide(SUNDAY - timedelta(days=d), 178, 109 if d < 28 else 118)
         for d in (2, 9, 16, 30, 37, 44)
     ]
     assert fitness_drift(rides, as_of=SUNDAY)["status"] == "improving"
@@ -194,10 +194,10 @@ def test_sleep_stress_is_never_a_candidate_cause_of_his_waking() -> None:
 
 
 def test_the_audit_names_the_judged_coefficient_with_its_own_sign() -> None:
-    """ST363-08a: 31 Oct printed fan speed "positive, r=0.4484" over 8 nights, adjusted -0.51."""
+    """ST363-08a: a report printed fan speed as positive though its adjusted figure was negative."""
 
     fan = DriverCorrelation(
-        "bedroom_peak_fan_speed", "rem_sleep_min", 0.4484, 8, adjusted_coefficient=-0.51
+        "bedroom_peak_fan_speed", "rem_sleep_min", 0.4127, 9, adjusted_coefficient=-0.46
     )
     stress = DriverCorrelation(
         "prev_day_stress_avg", "rem_sleep_min", -0.12, 121, adjusted_coefficient=-0.18

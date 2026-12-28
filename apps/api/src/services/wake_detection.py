@@ -6,7 +6,7 @@ No I/O. The scheduler feeds this the parsed Garmin sleep reading plus the
 persist for the next poll's stability comparison.
 
 The morning run used to fire on a fixed 06:30 cron, which — for Mark — fired
-~2 h before he actually woke on 98.6 % of mornings, reading a pre-dawn placeholder
+before he had woken on nearly every morning, reading a pre-dawn placeholder
 for time-of-day-live Training Readiness and an unfinalized sleep score. Instead we
 poll today's sleep every ~15 min within a morning window and fire when his wake is
 *stable*, so the verdict is built from his finalized overnight metrics.
@@ -20,7 +20,7 @@ A later ``sleepEnd`` means he drifted back to sleep, so we keep waiting until it
 settles at his true get-up. A ~11:00 backstop guarantees a verdict regardless.
 
 See docs/designs/wake-triggered-morning.md for the full rationale + test matrix.
-Calibrated to Mark's 363-night backfill (median wake 08:22, range 03:45–09:24).
+Calibrated to a year of Mark's stored nights.
 """
 
 from __future__ import annotations
@@ -31,14 +31,14 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Literal
 
 # --- Calibration (Europe/London local) -------------------------------------
-# Window brackets his real wake distribution: start before the earliest riser
-# (03:45); on the late side we deliberately sit well past the latest observed
-# wake (09:24) rather than hugging it, so a genuine lie-in is never force-read on
-# stale/unfinalized data before he is actually up. Backstop 11:00 clears p90
-# (08:50) with a wide margin; window-end trails it by 30 min so ``run_wake_check``
+# Window brackets his real wake distribution: start before the earliest stored
+# wake; on the late side we deliberately sit well past the latest observed
+# one rather than hugging it, so a genuine lie-in is never force-read on
+# stale/unfinalized data before he is actually up. Backstop 11:00 clears nine wakes
+# in ten with a wide margin; window-end trails it by 30 min so ``run_wake_check``
 # is still polling when the backstop time arrives. (Batch 138 / Decision #217 —
 # was BACKSTOP 09:30 / WINDOW_END 10:00; on a normal morning wake-detection fires
-# ~08:22 and the backstop never triggers, so this only affects lie-in / watch-not-
+# first and the backstop never triggers, so this only affects lie-in / watch-not-
 # worn days.)
 WINDOW_START = time(3, 30)
 WINDOW_END = time(11, 30)

@@ -218,7 +218,7 @@ def test_swap_first_ignores_a_same_day_strength_row_on_a_split_day() -> None:
 def test_swap_first_skips_a_target_on_a_protected_weekday() -> None:
     # Batch 70 (#143): never move a hard bike onto Mark's protected days (Mon/Fri).
     # Friday 2026-06-26 is the only later easy bike day; with Friday protected the
-    # swap must fall through to None (soften), not park the VO2 on a coffee day.
+    # swap must fall through to None (soften), not park the VO2 on a rest day.
     friday = date(2026, 6, 26)
     vo2 = _item(TUE, "bike_vo2")
     friday_ride = _item(friday, "bike_endurance", title="Friday Z2")

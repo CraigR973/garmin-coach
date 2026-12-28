@@ -184,9 +184,9 @@ async def test_a_contested_figure_reaches_sentry(
     await NudgeAlertService(Mock()).notify_admin_figure_contest(
         dispute_id=uuid.uuid4(),
         label="Bedroom peak",
-        value=20.9,
+        value=21.4,
         units="°C",
-        subject_date=date(2026, 9, 13),
+        subject_date=date(2032, 6, 13),
         reason="That's not my bedroom.",
     )
 
@@ -201,7 +201,7 @@ def test_a_cross_surface_disagreement_reaches_sentry(
 
     log = Mock()
     monkeypatch.setattr(cross_surface_agreement, "log", log)
-    check = _stored_week_check(date(2026, 9, 7), date(2026, 9, 13), 20.9)
+    check = _stored_week_check(date(2032, 6, 7), date(2032, 6, 13), 21.4)
     assert check is not None
 
     alert_disagreements(
