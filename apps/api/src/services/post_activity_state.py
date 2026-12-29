@@ -10,7 +10,7 @@ from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
-from src.models.coaching import Activity, KnowledgeBase, PostActivityGenerationStatus
+from src.models.coaching import Activity, PostActivityGenerationStatus
 from src.services.workout_categories import (
     DAY_CATEGORY_CYCLE,
     DAY_CATEGORY_FLEXIBILITY,
@@ -38,7 +38,7 @@ ANALYSIS_TYPE_BY_KIND: dict[PostActivityKind, str] = {
 }
 SUPPORTED_POST_SESSION_ANALYSIS_TYPES: tuple[str, ...] = tuple(ANALYSIS_TYPE_BY_KIND.values())
 
-_CATEGORY_BY_KIND: dict[PostActivityKind, str] = {
+CATEGORY_BY_KIND: dict[PostActivityKind, str] = {
     "ride": DAY_CATEGORY_CYCLE,
     "strength": DAY_CATEGORY_WEIGHTS,
     "flexibility": DAY_CATEGORY_FLEXIBILITY,
@@ -145,27 +145,6 @@ class PostActivityGenerationStatusService:
         return row
 
 
-async def _ftp_watts(session: AsyncSession, user_id: uuid.UUID) -> int | None:
-    """The user's FTP from the knowledge base, or ``None`` when it is unset.
-
-    Returns ``None`` rather than a default on purpose: Batch 278's bike rule reads
-    executed power *against* this number, and guessing it would compare a real ride
-    to an invented denominator.
-    """
-    section = await session.scalar(
-        select(KnowledgeBase).where(
-            KnowledgeBase.user_id == user_id,
-            KnowledgeBase.section == "profile",
-            KnowledgeBase.is_active.is_(True),
-        )
-    )
-    if section is not None and isinstance(section.content, dict):
-        ftp = section.content.get("ftpWatts")
-        if isinstance(ftp, int) and ftp > 0:
-            return ftp
-    return None
-
-
 async def prepare_post_activity_generation(
     session: AsyncSession,
     *,
@@ -185,9 +164,8 @@ async def prepare_post_activity_generation(
         session,
         user_id=user_id,
         subject_date=subject_date,
-        category=_CATEGORY_BY_KIND[kind],
+        category=CATEGORY_BY_KIND[kind],
         activity=activity,
-        ftp_watts=await _ftp_watts(session, user_id),
     )
     await PostActivityGenerationStatusService(session).mark(
         user_id=user_id,

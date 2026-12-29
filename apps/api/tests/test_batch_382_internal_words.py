@@ -456,7 +456,7 @@ def test_the_post_ride_prompt_no_longer_names_its_input_and_carries_the_names_ru
     from src.services.coach_policy import PACKET_FIELD_NAMES_RULE, internal_vocabulary_hits
 
     # Batch 404 moved it on (the holiday record), and 404.6 (the date in words).
-    assert post_workout_analysis.PROMPT_VERSION == "post-workout-analysis-v24-2026-12-24"
+    assert post_workout_analysis.PROMPT_VERSION == "post-workout-analysis-v25-2026-12-29"
     assert PACKET_FIELD_NAMES_RULE in RIDE_PROMPT
     # The three phrases the signed-off wording replaces.
     assert "Use only the information supplied." in RIDE_PROMPT
@@ -467,10 +467,9 @@ def test_the_post_ride_prompt_no_longer_names_its_input_and_carries_the_names_ru
     assert "supplied context packet" not in RIDE_PROMPT
     assert "supplied packet" not in RIDE_PROMPT
     assert "when the packet cannot support" not in RIDE_PROMPT
-    # The one internal mention left on purpose is not in an instruction about answering Mark.
-    assert " ".join(RIDE_PROMPT.split()).count("elsewhere in this same packet") == 1
     # The rule names the word in order to forbid it, so it is the one place it may appear.
-    assert internal_vocabulary_hits(RIDE_PROMPT.replace(PACKET_FIELD_NAMES_RULE, "")) == ("packet",)
+    # Batch 414 took out the last other one ("elsewhere in this same packet").
+    assert internal_vocabulary_hits(RIDE_PROMPT.replace(PACKET_FIELD_NAMES_RULE, "")) == ()
 
 
 def test_the_post_ride_prompt_words_are_the_signed_off_draft() -> None:

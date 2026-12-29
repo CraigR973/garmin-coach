@@ -223,9 +223,6 @@ def bike_material_difference(
     """A ride that never left endurance did not do a session that demanded more."""
     if not ftp_watts or ftp_watts <= 0:
         return None
-    normalized = activity.normalized_power_watts
-    if normalized is None or normalized <= 0:
-        return None
     # Imported here so the module stays importable from the completion path without
     # pulling the delivery service's HTTP client in at module scope.
     from src.services.workout_delivery import build_structured_workout_ir
@@ -235,6 +232,23 @@ def bike_material_difference(
     except HTTPException:
         # A prescription whose target is prose ("VO₂ (see prescription)") cannot be
         # read as a number, so this rule has nothing to say about it.
+        return None
+    return ride_difference_from_ir(ir, activity, title=planned.title, ftp_watts=ftp_watts)
+
+
+def ride_difference_from_ir(
+    ir: dict[str, Any] | None,
+    activity: Activity,
+    *,
+    title: str,
+    ftp_watts: int | None,
+) -> dict[str, Any] | None:
+    """The bike rule against one version of the ride (Batch 414): the plan's, or the
+    changed one he was sent for the day."""
+    if not ftp_watts or ftp_watts <= 0:
+        return None
+    normalized = activity.normalized_power_watts
+    if normalized is None or normalized <= 0:
         return None
     prescribed_pct = ir_sustained_work_pct(ir)
     if prescribed_pct is None or prescribed_pct <= ENDURANCE_CEILING_PCT:
@@ -246,11 +260,11 @@ def bike_material_difference(
         "kind": "intensity_mismatch",
         "reason": (
             f"The plan prescribed sustained work at {prescribed_pct}% of FTP "
-            f"({planned.title}) and the ride's normalised power was "
+            f"({title}) and the ride's normalised power was "
             f"{round(executed_fraction * 100)}% of FTP — it never left endurance."
         ),
         "prescribed": {
-            "title": planned.title,
+            "title": title,
             "sustainedWorkPctFtp": prescribed_pct,
         },
         "executed": {

@@ -23,8 +23,9 @@ pipeline and the brief eval both finish a brief there.
 from __future__ import annotations
 
 import re
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from datetime import date
+from difflib import SequenceMatcher
 from typing import TYPE_CHECKING, Any, Final
 
 from src.services.brief_app_sections import (
@@ -90,6 +91,9 @@ OUTCOME_REJECTED: Final = "rejected"
 OUTCOME_ERROR: Final = "error"
 
 _FIGURE = re.compile(r"\d+(?:\.\d+)?")
+
+#: How like a sentence of the read one of the reply's must be to stand for it.
+_ALIKE: Final = 0.4
 
 #: ``(system prompt, user prompt) -> the model's markdown``.
 RepairCall = Callable[[str, str], Awaitable[str]]
@@ -168,9 +172,82 @@ Mark, a 57-year-old cyclist, so that it never uses the app's own words for the i
 was given. Rewrite only the sentences that use the words named, saying the same thing as the \
 fact itself, in plain words: "your planned sessions", "your check-in", "the numbers from the \
 ride", never "the packet", a field name or where a figure was kept. If a sentence only \
-describes where the information came from, say what is or is not known instead ("I don't \
-have tomorrow's session in front of me"). Keep every heading, every figure and every other \
-sentence exactly as written. Return only the markdown."""
+describes where the information came from, or says there was none of something, leave it \
+out unless it tells him what is not known. For a word the app marks a ride with, say to him \
+what he did: "you rode it as planned", "you rode the easier ride you accepted" or "you chose a \
+different one"; a sentence that only says there is nothing to judge can go. For a colour, say \
+how he was that morning: recovered, some fatigue about, or still recovering. For a gap in the \
+data, say what was not recorded or could not be measured. For a settling window or period, \
+say only when it should have settled by. Reword the app's words, never his own quoted \
+words. Keep every heading, every figure and every other sentence exactly as written. Return \
+only the markdown."""
+
+
+#: A sentence, a heading or a list item ("2." is not a sentence), with the space or line
+#: breaks after it.
+_SENTENCE: Final = re.compile(r"(?P<said>\S.*?)(?P<gap>(?<=[.!?])(?<!\d\.)[ \t]+|\s*\n\s*|\s*\Z)")
+
+
+def _named_sentences_only(markdown: str, repaired: str, words: Iterable[str]) -> str:
+    """The repair, with every sentence that held none of ``words`` put back as it was.
+
+    It is asked to leave the rest alone and does not always: a trial repair of one word
+    reworded three other lines, and two put "I don't have tomorrow's session in front of me"
+    before tomorrow's session.
+    """
+
+    named = [word.lower().replace(" ", "") for word in words]
+
+    def held(said: str) -> bool:
+        plain = said.lower().replace(" ", "")
+        return any(word in plain for word in named)
+
+    before = [(match["said"], match["gap"]) for match in _SENTENCE.finditer(markdown)]
+    old = [said for said, _ in before]
+    new = [match["said"] for match in _SENTENCE.finditer(repaired)]
+    kept: list[tuple[str, str]] = []
+    for _tag, i1, i2, j1, j2 in SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
+        instead = _in_place_of(old[i1:i2], new[j1:j2])
+        for index, (said, gap) in enumerate(before[i1:i2]):
+            if held(said):
+                said = instead.get(index, "")
+            if said:
+                kept.append((said, gap))
+            elif kept and "\n" in gap and "\n" not in kept[-1][1]:
+                # The last sentence of a paragraph went, and its break stays.
+                kept[-1] = (kept[-1][0], gap)
+    return "".join(said + gap for said, gap in kept).strip()
+
+
+def _in_place_of(old: Sequence[str], new: Sequence[str]) -> dict[int, str]:
+    """Which of the reply's sentences stands for which of the read's: the likest first, then,
+    when it has as many, the one in the same place. One that stands for none was its own."""
+
+    pairs = sorted(
+        ((_likeness(was, now), -i, -j) for i, was in enumerate(old) for j, now in enumerate(new)),
+        reverse=True,
+    )
+    found: dict[int, str] = {}
+    left = set(range(len(new)))
+    for alike, i, j in pairs:
+        if alike >= _ALIKE and -i not in found and -j in left:
+            found[-i] = new[-j]
+            left.remove(-j)
+    if len(old) == len(new):
+        for index in left:
+            found.setdefault(index, new[index])
+    return found
+
+
+def _likeness(one: str, other: str) -> float:
+    """The words two sentences share, from 0 to 1; a heading only ever stands for a heading."""
+
+    if one.startswith("#") != other.startswith("#"):
+        return 0
+    if one.startswith("#"):
+        return 1
+    words, others = (set(re.findall(r"\w+", said.lower())) for said in (one, other))
+    return 2 * len(words & others) / max(len(words) + len(others), 1)
 
 
 async def repair_internal_words(
@@ -179,16 +256,19 @@ async def repair_internal_words(
     *,
     call: RepairCall,
     prompt_text: str = "",
+    marking: bool = False,
 ) -> tuple[str, dict[str, Any]]:
     """One repair call for a read that used the app's own words (Batch 382).
 
     ``(the markdown to store, what happened)``; at most one call, and it never raises. Kept
-    only if none of those words are left **and** every figure in the read is unchanged;
-    otherwise the original stands and the miss is recorded, because Mark is never held up
-    for a wording fix.
+    only if every figure in the read is unchanged and none of those words are left or,
+    since Batch 414, some are gone and none is new (``wordsLeft`` names the rest); otherwise
+    the original stands and the miss is recorded, because Mark is never held up for a
+    wording fix. Only the sentences that held a word are taken from the reply. ``marking``
+    also looks for the words the app marks a ride with.
     """
 
-    found = internal_words(markdown, packet, prompt_text=prompt_text)
+    found = internal_words(markdown, packet, prompt_text=prompt_text, marking=marking)
     if not found.found:
         return markdown, {"attempted": False}
     record: dict[str, Any] = {"attempted": True, "internalWords": found.to_packet()}
@@ -197,15 +277,22 @@ async def repair_internal_words(
         repaired = take_reply(await call(INTERNAL_WORDS_REPAIR_SYSTEM_PROMPT, user_prompt), record)
     except Exception as exc:  # noqa: BLE001 - the original read always stands
         return markdown, {**record, "outcome": OUTCOME_ERROR, "error": type(exc).__name__}
-    left = internal_words(repaired, packet, prompt_text=prompt_text)
-    if left.found or not repaired or _figures(repaired) != _figures(markdown):
-        return markdown, {
-            **record,
-            "outcome": OUTCOME_REJECTED,
-            "wordsLeft": list(left.words),
-            "figuresChanged": _figures(repaired) != _figures(markdown),
-        }
-    return repaired, {**record, "outcome": OUTCOME_REPAIRED}
+    were = {word.lower() for word in found.words}
+    # As little of the reply as will do; all of it when it moved a figure between sentences.
+    for text in (_named_sentences_only(markdown, repaired, found.words), repaired):
+        left = internal_words(text, packet, prompt_text=prompt_text, marking=marking)
+        fewer = {word.lower() for word in left.words} < were
+        if text and fewer and _figures(text) == _figures(markdown):
+            kept: dict[str, Any] = {**record, "outcome": OUTCOME_REPAIRED}
+            if left.found:
+                kept["wordsLeft"] = list(left.words)
+            return text, kept
+    return markdown, {
+        **record,
+        "outcome": OUTCOME_REJECTED,
+        "wordsLeft": list(left.words),
+        "figuresChanged": _figures(repaired) != _figures(markdown),
+    }
 
 
 async def anthropic_repair_result(system_prompt: str, user_prompt: str) -> AnthropicTextResult:

@@ -284,11 +284,9 @@ def _cost_line(packet: Mapping[str, Any]) -> str | None:
     return line
 
 
-def metrics_lines(packet: Mapping[str, Any], call: str = "") -> list[str]:
-    """The metrics list, one line for each figure the morning holds; empty when it holds none.
-
-    ``call`` is the brief's call as written, which says which usual it set his HRV against.
-    """
+def metric_lines_by_key(packet: Mapping[str, Any], call: str = "") -> dict[str, str]:
+    """Each metric's line by its key, in the order he reads them (Batch 414: a ride's read
+    gives the morning's readings in the same words)."""
 
     rows = packet.get("metricsVsBaselines")
     by_key = {
@@ -298,7 +296,18 @@ def metrics_lines(packet: Mapping[str, Any], call: str = "") -> list[str]:
     }
     keys: list[str] = [key for key in _ORDER if key in by_key]
     keys += [key for key in by_key if key not in _ORDER]
-    lines = [line for key in keys if (line := _metric_line(packet, by_key[key], call)) is not None]
+    return {
+        key: line for key in keys if (line := _metric_line(packet, by_key[key], call)) is not None
+    }
+
+
+def metrics_lines(packet: Mapping[str, Any], call: str = "") -> list[str]:
+    """The metrics list, one line for each figure the morning holds; empty when it holds none.
+
+    ``call`` is the brief's call as written, which says which usual it set his HRV against.
+    """
+
+    lines = list(metric_lines_by_key(packet, call).values())
     if lines and (cost := _cost_line(packet)) is not None:
         lines.append(cost)
     return lines

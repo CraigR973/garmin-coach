@@ -45,6 +45,7 @@ from src.services.coach_policy import (
 )
 from src.services.coaching_state import CoachingStateService
 from src.services.daily_metric_phase import morning_first_order
+from src.services.day_sessions import load_day_notes
 from src.services.holiday_pause import HolidayPauseService, HolidayWindow
 from src.services.learned_context import (
     LEARNED_CONTEXT_PROMPT_GUARDRAIL,
@@ -366,6 +367,15 @@ class PostFlexibilityAnalysisService(PostActivityReadRunner[FlexibilityAnalysisR
         sessions = await self._flexibility_sessions(player.id, as_of=subject_date)
         consistency = compute_flexibility_consistency(sessions, as_of_date=subject_date)
 
+        # Batch 414: what became of the day's planned sessions, from what is on file.
+        notes = await load_day_notes(
+            self.session,
+            user_id=player.id,
+            subject_date=subject_date,
+            activity=activity,
+            workouts=planned_workouts,
+        )
+
         resting_hr = daily_metric.resting_heart_rate_bpm if daily_metric else None
         avg_hr = activity.avg_heart_rate_bpm
         return {
@@ -411,7 +421,7 @@ class PostFlexibilityAnalysisService(PostActivityReadRunner[FlexibilityAnalysisR
             },
             "holidayContext": holiday_context,
             "plannedWorkouts": [
-                _planned_workout_with_holiday(workout, holiday_windows)
+                notes.told(workout, _planned_workout_with_holiday(workout, holiday_windows))
                 for workout in planned_workouts
             ],
             "activityCheckIn": _manual_entry_packet(checkin),

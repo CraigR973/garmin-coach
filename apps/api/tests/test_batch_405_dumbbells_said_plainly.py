@@ -252,9 +252,9 @@ def test_the_strength_read_is_told_each_rule_and_its_version_moved() -> None:
     prompt = post_strength_analysis.SYSTEM_PROMPT
     for rule in (DUMBBELL_SESSION_RULE, DUMBBELL_WATCH_RULE, SAME_DAY_ORDER_RULE):
         assert rule in prompt
-    assert post_strength_analysis.PROMPT_VERSION == "post-strength-analysis-v14-2026-12-24"
+    assert post_strength_analysis.PROMPT_VERSION == "post-strength-analysis-v15-2026-12-29"
     assert SAME_DAY_ORDER_RULE in post_workout_analysis.SYSTEM_PROMPT
-    assert post_workout_analysis.PROMPT_VERSION == "post-workout-analysis-v24-2026-12-24"
+    assert post_workout_analysis.PROMPT_VERSION == "post-workout-analysis-v25-2026-12-29"
     for rule in (SAME_DAY_ORDER_RULE, DUMBBELL_WATCH_RULE):
         assert rule in brief_chat.SYSTEM_PROMPT
     assert brief_chat.PROMPT_VERSION == "coach-chat-v35-2026-12-24"
@@ -511,8 +511,9 @@ async def test_on_postgres_the_old_version_done_reads_as_done_and_names_the_old_
     ]
     assert load["appWorkout"]["movesMissing"] == []
     assert load["appWorkout"]["olderVersion"] is True
+    # Batch 414: this is the session he has just done, whether or not its row says so yet.
     assert packet["dumbbellSessions"] == [
-        {"title": B_TITLE, "stillToDo": True, "onWatch": WATCH_OLD_VERSION}
+        {"title": B_TITLE, "stillToDo": False, "onWatch": WATCH_OLD_VERSION}
     ]
 
 

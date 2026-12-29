@@ -15,9 +15,9 @@ from src.services.prompt_artifacts import PROMPT_ARTIFACTS
 def test_each_prompt_is_bumped_once() -> None:
     assert morning_analysis.PROMPT_VERSION == "morning-analysis-v74-2026-12-25"
     assert brief_chat.PROMPT_VERSION == "coach-chat-v35-2026-12-24"
-    assert post_workout_analysis.PROMPT_VERSION == "post-workout-analysis-v24-2026-12-24"
+    assert post_workout_analysis.PROMPT_VERSION == "post-workout-analysis-v25-2026-12-29"
     assert post_walk_analysis.PROMPT_VERSION == "post-walk-analysis-v9-2026-12-24"
-    assert post_strength_analysis.PROMPT_VERSION == "post-strength-analysis-v14-2026-12-24"
+    assert post_strength_analysis.PROMPT_VERSION == "post-strength-analysis-v15-2026-12-29"
 
 
 def test_the_brief_says_the_repeat_as_the_app_does_and_the_days_own_stress() -> None:

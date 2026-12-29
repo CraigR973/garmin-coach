@@ -8,7 +8,8 @@ does not wander. His mid-week Zone 2 ride is exactly that (a 35- to 55-minute bl
 :func:`fixed_power_check` finds the ride's longest steady block of at least
 :data:`MIN_MINUTES` and reports its power, heart rate and drift. It reads the
 ``intervals`` a post-ride read already stores, so the same function reads rides stored
-before it existed (Batch 319's drift reads them). Pure.
+before it existed (Batch 319's drift reads them). A block counts for the minutes he rode of
+it (``recordedSec``, Batch 414), not for the length the plan gave it. Pure.
 """
 
 from __future__ import annotations
@@ -36,7 +37,8 @@ def fixed_power_check(intervals: Sequence[Mapping[str, Any]] | None) -> dict[str
     for interval in intervals or []:
         if not isinstance(interval, Mapping):
             continue
-        seconds = _number(interval.get("durationSec"))
+        recorded = _number(interval.get("recordedSec"))
+        seconds = recorded if recorded is not None else _number(interval.get("durationSec"))
         power = _number(interval.get("avgPowerWatts"))
         heart = _number(interval.get("avgHeartRateBpm"))
         pct = _number(interval.get("pctFtp"))

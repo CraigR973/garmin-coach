@@ -93,6 +93,7 @@ from src.services.brief_generation_status import (
 from src.services.chronic_patterns import ChronicPatternSuggestionService
 from src.services.coach_policy import GENERATED_BLOCK_SECTION
 from src.services.daily_loop import DeliveryState
+from src.services.day_sessions import load_day
 from src.services.disruption_cause import cause_line
 from src.services.dreo_fan import (
     DreoConnectionError,
@@ -130,12 +131,6 @@ from src.services.tonight_advice import FOLLOW_ANSWERS
 from src.services.verdict_grading import FLOOR_HARD_WORK_TO_EASY
 from src.services.walking_brief import WalkingBriefResult
 from src.services.weekly_mix import WeeklyMixService
-from src.services.workout_categories import (
-    DAY_CATEGORY_CYCLE,
-    DAY_CATEGORY_FLEXIBILITY,
-    DAY_CATEGORY_WEIGHTS,
-    category_for_workout_type,
-)
 from src.services.workout_completion import WORKOUT_STATUS_COMPLETED
 from src.services.zwift_rail import current_rail
 
@@ -1205,29 +1200,25 @@ async def build_envelope(player: CurrentUser, snapshot: Any, db: AsyncSession) -
         if analysis.activity_id is not None
     }
     pending_post_activities = []
-    claimed_pending_workouts: set[uuid.UUID] = set()
-    for activity in snapshot.activities:
-        kind = post_activity_kind(activity)
-        if kind is None or activity.id in analysed_activity_ids:
-            continue
-        desired_category = {
-            "ride": DAY_CATEGORY_CYCLE,
-            "strength": DAY_CATEGORY_WEIGHTS,
-            "flexibility": DAY_CATEGORY_FLEXIBILITY,
-        }.get(kind)
-        matched_workout = next(
-            (
-                workout
-                for workout in snapshot.planned_workouts
-                if desired_category is not None
-                and workout.id not in claimed_pending_workouts
-                and category_for_workout_type(workout.workout_type) == desired_category
-                and workout.status != "skipped"
-            ),
-            None,
+    waiting = [
+        (activity, kind)
+        for activity in snapshot.activities
+        if (kind := post_activity_kind(activity)) is not None
+        and activity.id not in analysed_activity_ids
+    ]
+    # Batch 414: a waiting session goes with the planned one the plan link will give it, so a
+    # second ride waits on its own instead of on the session the first has done. A walk is
+    # never on a plan row here.
+    day = (
+        await load_day(db, user_id=player.id, subject_date=snapshot.subject_date)
+        if waiting
+        else None
+    )
+    for activity, kind in waiting:
+        match = day.match_for(activity.id) if day is not None and kind != "walk" else None
+        matched_workout = (
+            match.workout if match is not None and match.workout.status != "skipped" else None
         )
-        if matched_workout is not None:
-            claimed_pending_workouts.add(matched_workout.id)
         pending_post_activities.append(
             PendingPostActivityOut(
                 activityId=str(activity.id),

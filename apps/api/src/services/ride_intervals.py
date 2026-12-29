@@ -31,6 +31,12 @@ false grade, in the order they bite:
    an adjacent recovery is a segmentation failure rather than a performance
    result, so its grade is withheld and said to be withheld.
 
+Batch 414 adds what was *ridden* of each step. The planned clock lays every step out
+whether or not he got to it, so a ride that stopped before its cool-down was read as if the
+cool-down had been ridden. Each interval now carries ``recordedSec`` (the seconds of its
+window the trace covers) beside ``plannedSec`` (what the plan asked for), and
+:func:`step_ridden` says whether that is the whole step, part of it or none.
+
 See docs/designs/interval-resolved-ride-analysis.md.
 """
 
@@ -39,7 +45,7 @@ from __future__ import annotations
 from collections import deque
 from collections.abc import Mapping, Sequence
 from statistics import median
-from typing import Any, Protocol
+from typing import Any, Final, Literal, Protocol
 
 from src.services.provenance import (
     FIGURE_INTERVAL_GRADING,
@@ -83,6 +89,13 @@ PEAK_GRADED_MAX_DURATION_SEC = 30
 # its nominal window by its own duration — self-scaling, and clamped below so it can
 # never reach into a neighbouring work step.
 PEAK_SEARCH_SLACK_MULTIPLE = 1.0
+
+# Batch 414: what was ridden of a step. Under a twentieth of it is none of it: a ride ends a
+# few seconds into the next step as often as on the line. It was cut short when both a tenth
+# and a minute are missing, so a ride stopped a few seconds early still did its cool-down.
+NOT_RIDDEN_FRACTION: Final = 0.05
+CUT_SHORT_FRACTION: Final = 0.10
+CUT_SHORT_MIN_SEC: Final = 60
 
 # The whole-ride average, once intervals exist, is context only — never the verdict.
 WHOLE_RIDE_CONTEXT_NOTE = (
@@ -166,6 +179,7 @@ def segment_ride_intervals(
         actual_laps=actual_laps,
         clock_source=clock_source,
     )
+    trace_start, trace_end = timed[0][0], _trace_end(timed)
 
     intervals: list[dict[str, Any]] = []
     for index, (step, role, (t_start, t_end)) in enumerate(zip(steps, roles, windows, strict=True)):
@@ -185,6 +199,7 @@ def segment_ride_intervals(
                 duration,
                 window,
                 ftp_watts,
+                recorded_sec=max(0.0, min(t_end, trace_end) - max(t_start, trace_start)),
                 boundary_source=boundary_source,
                 clock_source=clock_source,
                 paused_sec=paused_sec,
@@ -194,6 +209,27 @@ def segment_ride_intervals(
         )
     _withhold_inconsistent_grades(intervals)
     return intervals
+
+
+def step_ridden(interval: Mapping[str, Any]) -> Literal["whole", "part", "none"]:
+    """How much of its planned step an interval was: all of it, part of it, or none (Batch 414).
+
+    An interval stored before Batch 414 carries no recorded seconds and reads as whole, as it
+    did then.
+    """
+    recorded, planned = _seconds(interval, "recordedSec"), _seconds(interval, "plannedSec")
+    if recorded is None or not planned:
+        return "whole"
+    if recorded < planned * NOT_RIDDEN_FRACTION:
+        return "none"
+    if planned - recorded >= max(CUT_SHORT_MIN_SEC, planned * CUT_SHORT_FRACTION):
+        return "part"
+    return "whole"
+
+
+def _seconds(interval: Mapping[str, Any], key: str) -> float | None:
+    value = interval.get(key)
+    return float(value) if isinstance(value, int | float) and not isinstance(value, bool) else None
 
 
 def _segmentation_clock(timeseries: Sequence[TraceSample]) -> tuple[str, int]:
@@ -329,11 +365,19 @@ def summarize_execution(
     under = sum(1 for item in work if item.get("adherence") == "under")
     withheld = [item for item in work if item.get("gradeWithheldReason")]
     faded = sum(1 for item in work if item.get("fade") is True)
+    not_ridden = sum(1 for item in work if step_ridden(item) == "none")
+    # Batch 414: with no power meter there is nothing to grade, and "0 on target, 0 over, 0
+    # under" is three figures for something nobody measured.
+    power_recorded = any(_has_power(item) for item in work)
 
     summary = (
         f"{len(work)} work interval(s): {on} on target, {over} over, {under} under"
         + (f", {len(withheld)} ungraded" if withheld else "")
+        + (f", {not_ridden} not ridden" if not_ridden else "")
         + f"; {f'fade in {faded} block(s)' if faded else 'no fade'}."
+        if power_recorded
+        else f"{len(work)} work interval(s), and no power was recorded, so none of them can "
+        "be graded."
     )
     result = {
         "hasPlan": True,
@@ -342,6 +386,7 @@ def summarize_execution(
         "overCount": over,
         "underCount": under,
         "ungradedCount": len(withheld),
+        "notRiddenCount": not_ridden,
         "fadedCount": faded,
         "workIntervals": [_work_interval_phrase(item) for item in work],
         "summary": summary,
@@ -351,12 +396,14 @@ def summarize_execution(
         "boundarySourceNote": _boundary_source_note(boundary_source),
         "clockSource": clock_source,
         "pausedSec": paused_sec,
+    }
+    if power_recorded:
         # Batch 273: the basis a grade was reached on, beside the grade. Mark once
         # checked a ride's "under" calls against Garmin and found every one above
         # its target at its peak - both readings were right, because grading a sustained
         # effort uses its held average and he was reading its peak. A panel that
         # says which statistic was used settles that without an argument.
-        "provenance": provenance_packet(
+        result["provenance"] = provenance_packet(
             [
                 Provenance(
                     figure=FIGURE_INTERVAL_GRADING,
@@ -386,8 +433,7 @@ def summarize_execution(
                     },
                 )
             ]
-        ),
-    }
+        )
     if withheld:
         result["ungradedNote"] = UNGRADED_INTERVAL_NOTE
     return result
@@ -401,6 +447,7 @@ def _build_interval(
     window: Sequence[TraceSample],
     ftp_watts: int | None,
     *,
+    recorded_sec: float,
     boundary_source: str,
     clock_source: str,
     paused_sec: int,
@@ -436,6 +483,9 @@ def _build_interval(
         "clockSource": clock_source,
         "pausedSec": paused_sec,
         "durationSec": int(round(duration_sec)),
+        # Batch 414: what the plan asked for, and how much of this window was recorded.
+        "plannedSec": int(round(_step_duration(step))),
+        "recordedSec": int(round(recorded_sec)),
         "sampleCount": len(window),
         "avgPowerWatts": avg_power,
         "maxPowerWatts": max_power,
@@ -867,10 +917,16 @@ def _first_last_third(
 
 
 def _work_interval_phrase(interval: Mapping[str, Any]) -> str:
-    duration_sec = int(interval["durationSec"])
-    length = f"{duration_sec} s" if duration_sec < 60 else f"{round(duration_sec / 60)} min"
+    length = step_length(interval)
+    if step_ridden(interval) == "none":
+        return f"{length} {interval['label']}: not ridden"
     target = _target_phrase(interval["targetPctFtpLow"], interval["targetPctFtpHigh"])
     pct_ftp = interval.get("pctFtp")
+    if not _has_power(interval):
+        heart = interval.get("avgHeartRateBpm")
+        return f"{length} {interval['label']}: target {target}, no power recorded" + (
+            f", average heart rate {round(heart)} bpm" if isinstance(heart, int | float) else ""
+        )
     held = f"{pct_ftp}% FTP" if pct_ftp is not None else "n/a"
     np_watts = interval.get("normalizedPowerWatts")
     np_phrase = f" ({int(np_watts)} W NP)" if np_watts else ""
@@ -890,6 +946,26 @@ def _work_interval_phrase(interval: Mapping[str, Any]) -> str:
         f"{length} {interval['label']}: target {target}, "
         f"held {held}{np_phrase}{peak_phrase}, {adherence}, {fade}"
     )
+
+
+def _has_power(interval: Mapping[str, Any]) -> bool:
+    return interval.get("pctFtp") is not None or interval.get("avgPowerWatts") is not None
+
+
+def step_length(interval: Mapping[str, Any]) -> str:
+    """How long a step was: ``20 min``, or ``12 of 20 min`` when it was cut short."""
+    ridden = step_ridden(interval)
+    if ridden == "whole":
+        return _length(interval["durationSec"])
+    planned, recorded = _seconds(interval, "plannedSec") or 0, _seconds(interval, "recordedSec")
+    if ridden == "none" or recorded is None:
+        return _length(planned)
+    done = f"{round(recorded / 60)}" if recorded >= 60 else _length(recorded)
+    return f"{done} of {_length(planned)}"
+
+
+def _length(seconds: float) -> str:
+    return f"{int(seconds)} s" if seconds < 60 else f"{round(seconds / 60)} min"
 
 
 def _target_phrase(low: int, high: int) -> str:
