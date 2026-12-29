@@ -40,7 +40,8 @@ KIND_COACH_FEEDBACK: Final = "coach_feedback"
 KIND_LIVE_RIDE: Final = "live_ride_mismatch"
 # Batch 346: the nightly coach-memory step could not read Mark's chat.
 KIND_COACH_MEMORY: Final = "coach_memory"
-#: Batch 318: a written morning brief missed its deterministic check (``brief_check``).
+#: Batch 318: a written morning brief missed its deterministic check (``brief_check``). The
+#: weekly review and the post-session reads since, and a coach answer (Batch 416).
 KIND_BRIEF_CHECK: Final = "brief_check"
 #: Batch 365 (DS357-01): Garmin or Hive refused the app's stored login. Before this it was
 #: a warning and a failed job (1 Nov 2026: twelve hours, nobody told).
@@ -91,7 +92,7 @@ EMAIL_SUBJECTS: Final[dict[str, str]] = {
     KIND_DELIVERY_RAIL: "Rides may stop reaching Zwift (intervals.icu)",
     KIND_LIVE_RIDE: "A ride on Zwift was not the day's ride",
     KIND_COACH_MEMORY: "The nightly coach-memory step failed",
-    KIND_BRIEF_CHECK: "A brief or post-session read missed its check",
+    KIND_BRIEF_CHECK: "A brief, a read or a coach answer missed its check",
     KIND_SOURCE_AUTH: "Garmin or Hive refused the app's login",
     **LOOP_ALERT_SUBJECTS,
 }

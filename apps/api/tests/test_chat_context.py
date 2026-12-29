@@ -344,7 +344,7 @@ def test_char_budget_drops_the_knowledge_base_last_and_keeps_its_shape() -> None
 def test_the_small_new_sections_are_never_dropped() -> None:
     """677, 767 and 993 characters: dropping them costs a fact and saves nothing.
 
-    Today's readiness, last night's bedroom and his own bands are undroppable
+    Today's readiness, last night's bedroom and his own ranges are undroppable
     for the same reason ``today`` is — the trim exists to shed bulk, and these
     are not bulk.
 
@@ -363,14 +363,14 @@ def test_the_small_new_sections_are_never_dropped() -> None:
         knowledgeBase={"sections": _filler(6, _QUARTER)},
         dailyMetrics={"today": {"readinessScore": 80}, "meaning": "wake observation"},
         environment={"thermalReview": {"indoorPeakC": 18.7}, "meaning": "bedroom"},
-        personalBaselines={"bands": {"sleep_score": {"median": 74}}, "meaning": "his bands"},
+        personalBaselines={"rows": [["Sleep score", 74, 68, 82, 90]], "meaning": "his ranges"},
     )
 
     _apply_char_budget(state)
 
     assert state["dailyMetrics"]["today"]["readinessScore"] == 80
     assert state["environment"]["thermalReview"]["indoorPeakC"] == 18.7
-    assert state["personalBaselines"]["bands"]["sleep_score"]["median"] == 74
+    assert state["personalBaselines"]["rows"] == [["Sleep score", 74, 68, 82, 90]]
 
 
 def test_only_last_nights_row_is_offered_as_the_thermal_window() -> None:
@@ -1317,8 +1317,9 @@ async def test_an_unanchored_question_holds_his_rules_readiness_and_bedroom(
     assert review["indoorPeakC"] == 18.2
     assert review["targetPreCoolC"] == 17.0
     assert state["environment"]["weather"]["overnightLowC"] == 12.7
-    # And what is normal for him rather than for a population.
-    assert state["personalBaselines"]["bands"]["sleep_score"]["median"] == 74
+    # And what is normal for him rather than for a population: a row for every measure that
+    # has a usual range (Batch 416), not for four of them.
+    assert state["personalBaselines"]["rows"] == [["Sleep score", 74, 68, 82, 90]]
 
 
 @pytest.mark.asyncio
@@ -1455,7 +1456,9 @@ async def test_no_reading_yet_today_is_a_null_not_a_missing_section(
     assert state["dailyMetrics"]["today"] is None
     assert "not the same as a reading of zero" in state["dailyMetrics"]["meaning"]
     assert state["environment"]["thermalReview"]["sampleCount"] == 0
-    assert state["personalBaselines"]["bands"] == {}
+    assert state["personalBaselines"]["rows"] == []
+    # No morning yet today is said the same way: a null, and ``todaysBrief`` says why.
+    assert state["thisMorning"] is None
     assert state["knowledgeBase"]["sections"] == []
 
 

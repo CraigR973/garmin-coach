@@ -34,7 +34,7 @@ async def test_stalled_chat_cancels_and_uses_existing_timeout_error(
         else "src.services.brief_chat.generate_anthropic_text"
     )
     monkeypatch.setattr(target, stalled_answer)
-    toolbox = SimpleNamespace(execute=Mock()) if with_toolbox else None
+    toolbox = SimpleNamespace(execute=Mock(), check_answer=Mock()) if with_toolbox else None
 
     with pytest.raises(AnthropicApiError) as caught:
         await AnthropicBriefChatClient(api_key="test-key").generate(

@@ -420,14 +420,20 @@ def this_morning(packet: Mapping[str, Any] | None) -> dict[str, Any] | None:
     ]
     if suggested := [text for text in suggested if text]:
         found["suggested"] = suggested
-    readings = [
-        f"{_COVERS.get(key, 'This morning')}. {match['label']}: {_pointed(key, match['said'])}"
-        for key, line in metric_lines_by_key(packet).items()
-        if (match := _LINE.match(line)) is not None
-    ]
-    if readings:
+    if readings := list(morning_readings(packet).values()):
         found["readings"] = readings
     return found or None
+
+
+def morning_readings(packet: Mapping[str, Any]) -> dict[str, str]:
+    """Each of the morning's readings by its key, in the brief's words, with the night or day
+    it covers (Batch 416: the coach is given the same lines as a ride's read)."""
+
+    return {
+        key: f"{_COVERS.get(key, 'This morning')}. {match['label']}: {_pointed(key, match['said'])}"
+        for key, line in metric_lines_by_key(packet).items()
+        if (match := _LINE.match(line)) is not None
+    }
 
 
 def _pointed(key: str, said: str) -> str:

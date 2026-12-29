@@ -900,6 +900,18 @@ def stored_call(packet: Any, *, in_plan_week: bool | None = None) -> TodaysCall:
     return todays_call(packet, in_plan_week=in_plan_week, move_on_offer=False)
 
 
+def call_without_move(packet: Any, call: Mapping[str, Any]) -> dict[str, Any]:
+    """The stored ``call`` once the move it suggests can no longer be taken (Batch 415).
+
+    A call that led with the move reads as it would have without one; any other call loses
+    the sentence about a later day's move. Batch 416: Home and the coach share the rule.
+    """
+
+    if call.get("state") == STATE_SWAP_RECOMMENDED:
+        return todays_call(packet, move_on_offer=False).to_packet()
+    return {key: value for key, value in call.items() if key != "weekMove"}
+
+
 def needs_plan_week(packet: Any) -> bool:
     """Whether reading a stored morning's call needs the plan blocks (Batch 313).
 

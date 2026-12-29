@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import date
 from typing import Any, Final
 
@@ -127,7 +127,7 @@ def _as_float(value: Any) -> float | None:
 # -- the metrics list ------------------------------------------------------------------------
 
 
-def _printed(key: str, value: Any) -> float | None:
+def printed(key: str, value: Any) -> float | None:
     """A figure as he reads it: whole (a half rounds up), or one place for a percentage share."""
 
     number = _as_float(value)
@@ -171,11 +171,11 @@ def metric_position(packet: Mapping[str, Any], key: str) -> str | None:
     )
     if row is None or _text(row.get("unavailableReason")):
         return None
-    value = _printed(key, row.get("currentValue"))
-    usual = _printed(key, row.get("baselineMedian"))
+    value = printed(key, row.get("currentValue"))
+    usual = printed(key, row.get("baselineMedian"))
     if usual is None:
-        usual = _printed(key, row.get("baselineMean"))
-    low, high = _printed(key, row.get("lowerQuartile")), _printed(key, row.get("upperQuartile"))
+        usual = printed(key, row.get("baselineMean"))
+    low, high = printed(key, row.get("lowerQuartile")), printed(key, row.get("upperQuartile"))
     if value is None or usual is None or low is None or high is None or not low < high:
         return None
     return range_position(value, usual, low, high)
@@ -222,13 +222,13 @@ def _against_usual(key: str, value: float, row: Mapping[str, Any]) -> str:
     unit = _UNIT.get(key, "")
     # The usual is the median wherever there is one; the HRV row has none and carries his
     # one usual HRV in its place (Batch 317).
-    usual = _printed(key, row.get("baselineMedian"))
+    usual = printed(key, row.get("baselineMedian"))
     if usual is None:
-        usual = _printed(key, row.get("baselineMean"))
+        usual = printed(key, row.get("baselineMean"))
     if usual is None:
         return ""
     said = f", against your usual {_say(key, usual)}{unit}"
-    low, high = _printed(key, row.get("lowerQuartile")), _printed(key, row.get("upperQuartile"))
+    low, high = printed(key, row.get("lowerQuartile")), printed(key, row.get("upperQuartile"))
     if low is not None and high is not None and low < high:
         said += (
             f" and {range_position(value, usual, low, high)} your usual range of "
@@ -243,7 +243,7 @@ def _metric_line(packet: Mapping[str, Any], row: Mapping[str, Any], call: str = 
     if not label:
         return None
     unavailable = _text(row.get("unavailableReason"))
-    value = _printed(key, row.get("currentValue"))
+    value = printed(key, row.get("currentValue"))
     if value is None or unavailable:
         return f"- **{label}:** {unavailable}" if unavailable else None
     if key == "body_battery_drain" and row.get("basis"):
@@ -256,7 +256,7 @@ def _metric_line(packet: Mapping[str, Any], row: Mapping[str, Any], call: str = 
     if key == "hrv_7_day_avg_ms" and (
         row.get("baselineMedian") is not None or row.get("baselineMean") is not None
     ):
-        week = _printed(key, _recovery_week_usual(packet))
+        week = printed(key, _recovery_week_usual(packet))
         # Batch 407: only when the call does set it against that usual; on 14 Dec the call
         # gave his ordinary usual and this line still said otherwise.
         if week is not None and says_recovery_week_usual(call, int(week)):
@@ -302,6 +302,14 @@ def _cost_line(packet: Mapping[str, Any]) -> str | None:
     return f"{label} {' and '.join(said)}. There's no usual yet to set {these} against."
 
 
+def in_reading_order(keys: Iterable[str]) -> list[str]:
+    """Metric keys in the order he reads them, any the list does not know after them."""
+
+    found = list(keys)
+    known = [key for key in _ORDER if key in found]
+    return known + [key for key in found if key not in _ORDER]
+
+
 def metric_lines_by_key(packet: Mapping[str, Any], call: str = "") -> dict[str, str]:
     """Each metric's line by its key, in the order he reads them (Batch 414: a ride's read
     gives the morning's readings in the same words)."""
@@ -312,10 +320,10 @@ def metric_lines_by_key(packet: Mapping[str, Any], call: str = "") -> dict[str, 
         for row in (rows if isinstance(rows, list) else [])
         if isinstance(row, Mapping)
     }
-    keys: list[str] = [key for key in _ORDER if key in by_key]
-    keys += [key for key in by_key if key not in _ORDER]
     return {
-        key: line for key in keys if (line := _metric_line(packet, by_key[key], call)) is not None
+        key: line
+        for key in in_reading_order(by_key)
+        if (line := _metric_line(packet, by_key[key], call)) is not None
     }
 
 
