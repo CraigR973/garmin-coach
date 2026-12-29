@@ -49,6 +49,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
+from src.services.garmin_strength_export import app_workout_session
 from src.services.strength_brief import WINDOW_12W_DAYS
 
 USUAL_RANGE_SESSIONS = 10
@@ -87,10 +88,16 @@ def workout_key(activity_name: str | None) -> str | None:
     Whitespace and case are Garmin noise, not a different workout — one stored name
     ends in a trailing space. Anything else, including a bracketed note appended to
     the name, is a different workout and gets its own range.
+
+    Batch 414: but the app's own workout is named for its session and its day (``Dumbbells B
+    · Sat 19 Jun``), so the session is the workout. By the whole name each week's was one of
+    its own, and his dumbbells never had an earlier session to be compared with.
     """
 
     if activity_name is None:
         return None
+    if session := app_workout_session(activity_name):
+        return f"dumbbells {session.casefold()}"
     key = " ".join(activity_name.split()).casefold()
     return key or None
 

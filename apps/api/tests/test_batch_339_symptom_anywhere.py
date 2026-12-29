@@ -220,7 +220,7 @@ def test_the_coach_and_the_post_ride_read_carry_the_chest_rule() -> None:
     assert POST_SESSION_CHEST_RULE in post_workout_analysis.SYSTEM_PROMPT
     assert CHEST_HEART_NOTICE in post_workout_analysis.SYSTEM_PROMPT
     # Batch 404 moved it on (the holiday record), and 404.6 (the date in words).
-    assert post_workout_analysis.PROMPT_VERSION == "post-workout-analysis-v24-2026-12-24"
+    assert post_workout_analysis.PROMPT_VERSION == "post-workout-analysis-v25-2026-12-29"
     # The audit now holds the post-ride read to the symptom floor as well.
     assert "symptom_floor" in READ_PROMPT_FLOORS["post_workout_analysis"]
     assert missing_floors(post_workout_analysis.SYSTEM_PROMPT, ("symptom_floor",)) == ()

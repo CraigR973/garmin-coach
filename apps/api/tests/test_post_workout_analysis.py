@@ -216,7 +216,7 @@ async def test_generate_and_store_post_workout_analysis_is_idempotent(
         assert result.generated is True
         assert fake_client.calls == 1
         assert fake_client.last_prompt is not None
-        assert "Context packet JSON" in fake_client.last_prompt
+        assert "The information, as JSON:" in fake_client.last_prompt
 
         packet = result.analysis.context_packet
         assert packet["prompt"]["version"] == PROMPT_VERSION
@@ -889,7 +889,9 @@ async def test_context_packet_prefers_delivered_proposal_ir_for_grading(
             "recovery substitution"
             in packet["workoutAdherence"]["actualWorkoutJson"]["changeSummary"]
         )
-        assert "grade_against_delivered_proposal_ir_when_present" in packet["prompt"]["outputRules"]
+        assert (
+            "read_the_ride_against_what_he_was_set_or_agreed_to" in packet["prompt"]["outputRules"]
+        )
         # Batch 80: an approved coach-adjustment is a sanctioned change, not a
         # self-chosen override, so it carries no deviation verdict even though the
         # ride grades against the eased (not the original VO2) target.
@@ -1441,7 +1443,7 @@ async def test_context_packet_flags_self_chosen_easy_ride_on_hard_low_readiness_
         assert deviation["morningReadiness"]["verdict"] == "Red"
         assert packet["execution"]["underCount"] >= 1
         assert (
-            "render_deviation_verdict_when_ride_diverged_from_plan"
+            "answer_whether_it_was_a_good_call_only_when_ride_plan_has_a_choice"
             in packet["prompt"]["outputRules"]
         )
 

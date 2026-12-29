@@ -24,7 +24,14 @@ What counts, in written text:
   reads), and any camelCase token that is a key of the packet the read was written from
   or a name the prompt itself uses. Unknown camelCase is left alone on purpose:
   ``mmHg``, ``kJ`` and ``iPhone`` are camelCase and not the app's;
-* **statistic symbols** — ``r=0.26`` and its spaced and signed forms.
+* **statistic symbols** — ``r=0.26`` and its spaced and signed forms;
+* **marking** (Batch 414) — the words the app marks a ride with ("deviation", "override",
+  "verdict", "sanctioned", "substitution", "recording gap", "no call to judge") and its
+  colours; "settling window", which ``READ_DISRUPTION_RULE`` forbids; and anything written as
+  code, which only the app's own fields are. Most ride reads had one before Batch 414. Looked
+  for only when asked (``marking=True``), by the reads after exercise: the brief and the
+  review have their own rules for these words. His own quoted words are left alone, and so is
+  "green light", which is what Home says.
 
 Pure: no database, no model call.
 """
@@ -50,6 +57,36 @@ _CAMEL: Final = re.compile(r"\b[a-z][a-z0-9]*(?:[A-Z][A-Za-z0-9]*)+\b")
 _SNAKE: Final = re.compile(r"\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b")
 #: ``r=0.26``, ``r = -0.3``, ``r=+0.10``; not "r" in a word, not "R=" of a unit.
 _STATISTIC_SYMBOL: Final = re.compile(r"(?<![A-Za-z0-9])r\s*=\s*[-+−]?\s?\d[\d.]*")
+
+#: The words the app marks a ride with (Batch 414). "Graded", "approved" and "substitute" are
+#: his words too, so they are not here.
+_MARKING: Final = re.compile(
+    r"\b(?:"
+    r"deviat(?:e|es|ed|ing|ions?)"
+    r"|overrid(?:e|es|den|ing)|overrode"
+    r"|verdicts?"
+    r"|sanctioned"
+    r"|coach[- ](?:adjust(?:ed|ments?)|sanctioned)"
+    r"|substitutions?"
+    r"|interval[- ]placement"
+    r"|(?:recording|data)[- ]gaps?"
+    r"|ungraded|(?:un)?gradable"
+    r"|amber"
+    r"|(?:green|red)[- ](?:day|morning|readiness|call)s?"
+    r"|no\s+(?:[\w-]+\s+)?(?:call|choice|decision)\s+to\s+(?:judge|second-guess)"
+    r"|settling[- ](?:window|period)s?"
+    r")\b",
+    re.IGNORECASE,
+)
+#: A colour with a capital, as the app writes one. Not "Green light" (Home's own words), a red
+#: flag, or food.
+_COLOUR: Final = re.compile(
+    r"\b(?:Red|Green)\b(?![- ](?:lights?|flags?|tea|meat|wine|peppers?|berries|veg\w*|leafy)\b)"
+)
+#: Code formatting, which only one of the app's own fields ever has in a read ("`fade: false`").
+_CODE: Final = re.compile(r"`[^`\n]{1,80}`")
+#: His own words, as a read quotes them.
+_QUOTED: Final = re.compile(r"\"[^\"\n]{1,300}\"|“[^”\n]{1,300}”")
 
 
 def _keys(value: Any) -> Iterator[str]:
@@ -85,22 +122,24 @@ class InternalWords:
     plumbing: tuple[str, ...] = ()
     names: tuple[str, ...] = ()
     statistic_symbols: tuple[str, ...] = ()
+    marking: tuple[str, ...] = ()
 
     @property
     def found(self) -> bool:
-        return bool(self.plumbing or self.names or self.statistic_symbols)
+        return bool(self.words)
 
     @property
     def words(self) -> tuple[str, ...]:
         """Everything found, as written, to name to the repair call."""
 
-        return (*self.plumbing, *self.names, *self.statistic_symbols)
+        return (*self.plumbing, *self.names, *self.statistic_symbols, *self.marking)
 
     def to_packet(self) -> dict[str, list[str]]:
         return {
             "plumbing": list(self.plumbing),
             "names": list(self.names),
             "statisticSymbols": list(self.statistic_symbols),
+            **({"marking": list(self.marking)} if self.marking else {}),
         }
 
 
@@ -117,12 +156,14 @@ def internal_words(
     *,
     prompt_text: str = "",
     extra_names: Iterable[str] = (),
+    marking: bool = False,
 ) -> InternalWords:
     """The app's own words in ``markdown`` (see the module note for what counts).
 
     ``packet`` and ``prompt_text`` say which camelCase tokens are the app's; ``extra_names``
     adds names a caller knows are (for example the stored headline's own words are not here:
-    they hold no token of this shape).
+    they hold no token of this shape). ``marking`` looks for the words the app marks a ride
+    with, too.
     """
 
     known = known_names(packet, prompt_text) | frozenset(extra_names)
@@ -136,4 +177,26 @@ def internal_words(
         plumbing=plumbing,
         names=_distinct([*snake, *camel]),
         statistic_symbols=symbols,
+        marking=marking_words(markdown) if marking else (),
     )
+
+
+def _blank(match: re.Match[str]) -> str:
+    return " " * len(match.group(0))
+
+
+def marking_words(markdown: str) -> tuple[str, ...]:
+    """The words the app marks a ride with, its colours, and anything written as code, in the
+    order first written."""
+
+    text = _QUOTED.sub(_blank, markdown)
+    found = [(match.start(), match.group(0)) for match in _CODE.finditer(text)]
+    text = _CODE.sub(_blank, text)
+    found += [(match.start(), match.group(0)) for match in _COLOUR.finditer(text)]
+    for match in _MARKING.finditer(text):
+        # "Red day" is the colour already found; "red day" is only here.
+        if any(match.start() <= start < match.end() for start, _ in found):
+            continue
+        word = match.group(0)
+        found.append((match.start(), word if word.istitle() and word == "Amber" else word.lower()))
+    return _distinct(word for _, word in sorted(found))

@@ -939,6 +939,35 @@ voice and the words. `ReviewService.run` gives what it finds to one repair call
 or a check that breaks, is a `KIND_BRIEF_CHECK` alert. The review is never held back.
 Weekly only: a monthly review keeps the words repair it had.
 
+**Reads after exercise: which activity did which session, and what the read is told
+(Batch 414, Decision #544; ride v25, strength v15).** `services/day_sessions.py`
+matches the day as a whole, every activity on file against every planned session of its
+kind: first what does not contradict the plan (`workout_match`), then the session's
+name, the length he was given, and the read already written. One activity does at most
+one session, and the rest are extra. The plan link (`workout_completion`), the four
+reads' lists of the day's sessions and Home's waiting list all ask it, so they agree.
+`services/ride_read_facts.py` says the ride's facts in plain words: `ridePlan` (what he
+was set, what he rode of it, and `choice` only when he rode something else by choice),
+`thisMorning` (the call and the readings in the brief's own lines, each with what it
+covers) and `nextHardRide` (the day it can trade places with; easing only when no day
+can take it). The marking (`gradingTarget`, `rideDeviation`, `callAgainstRide`, the
+morning's colour) stays in the stored packet for the app, and `ride_prompt_view` keeps
+it from the model. `ride_intervals` carries the seconds recorded of each step beside the
+seconds planned. The word check looks for the marking words in all four reads, and its
+one repair changes only the sentences that held one.
+
+```text
+activities on file ─┐
+                    ├→ day_sessions ─→ plan link · Home's waiting list
+planned sessions ───┘        │
+                             ↓
+   what became of each session · what he was set and rode
+      · this morning · where the next hard ride can move
+                             ↓
+   model → word check → one repair (the named sentences only)
+         → plain dates → his own name → stored
+```
+
 **Batch 380 — claims checked before they are made (chat v32, Decisions #486–#487;
 live 8 Nov, PR #441, `f45e3dd`; acceptance on Mark's natural answers pending).**
 `CHECKED_CLAIM_RULE` has the coach

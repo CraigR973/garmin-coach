@@ -50,6 +50,7 @@ from src.services.coach_policy import (
 )
 from src.services.coaching_state import CoachingStateService
 from src.services.daily_metric_phase import morning_first_order
+from src.services.day_sessions import load_day_notes
 from src.services.learned_context import (
     LEARNED_CONTEXT_PROMPT_GUARDRAIL,
     learned_context_packet,
@@ -302,6 +303,14 @@ class PostWalkAnalysisService(PostActivityReadRunner[WalkAnalysisResult]):
         recent_walks = await self._recent_walks(player.id, as_of=subject_date)
         hr_zones = _hr_zone_model(knowledge_base)
         walk_summary = _walk_time_series_summary(timeseries, hr_zones["bounds"])
+        # Batch 414: what became of the day's planned sessions, from what is on file.
+        notes = await load_day_notes(
+            self.session,
+            user_id=player.id,
+            subject_date=subject_date,
+            activity=activity,
+            workouts=planned_workouts,
+        )
 
         return {
             "packetType": "post_walk_analysis",
@@ -348,7 +357,10 @@ class PostWalkAnalysisService(PostActivityReadRunner[WalkAnalysisResult]):
                 recent_walks,
                 as_of_date=subject_date,
             ),
-            "plannedWorkouts": [_planned_workout_packet(workout) for workout in planned_workouts],
+            "plannedWorkouts": [
+                notes.told(workout, _planned_workout_packet(workout))
+                for workout in planned_workouts
+            ],
             "activityCheckIn": _manual_entry_packet(checkin),
             "guardrails": {
                 "advisoryOnly": True,

@@ -144,6 +144,14 @@ class PostActivityReadRunner[ResultT](ABC):
     @abstractmethod
     def failure_reason(self, exc: Exception) -> str: ...
 
+    def prompt_view(self, context_packet: dict[str, Any]) -> dict[str, Any]:
+        """The facts as the model is sent them, which ``build_user_prompt`` writes out.
+
+        His own clock times for three of the four; a ride's also leaves out what the app
+        keeps for itself (Batch 414).
+        """
+        return session_prompt_view(context_packet)
+
     def verdict_for(self, context_packet: dict[str, Any]) -> str | None:
         """The ``Analysis.verdict`` this read records.
 
@@ -271,19 +279,21 @@ class PostActivityReadRunner[ResultT](ABC):
             repair = repair_call or (anthropic_repair_call if client is None else None)
             if repair is not None:
                 # Batch 396: the names it was sent as well as the names that are stored.
-                names = {"stored": context_packet, "sent": session_prompt_view(context_packet)}
+                names = {"stored": context_packet, "sent": self.prompt_view(context_packet)}
                 async with workload_slot(workload="anthropic", user_id=player.id):
                     output_markdown, repaired = await repair_internal_words(
                         output_markdown,
                         names,
                         call=repair,
                         prompt_text=self.system_prompt,
+                        # Batch 414: and the words the app marks a ride with.
+                        marking=True,
                     )
                 if repaired["attempted"]:
                     raw_response["plainWordsRepair"] = repaired
-                    if repaired.get("outcome") != OUTCOME_REPAIRED:
+                    if repaired.get("outcome") != OUTCOME_REPAIRED or repaired.get("wordsLeft"):
                         left = internal_words(
-                            output_markdown, names, prompt_text=self.system_prompt
+                            output_markdown, names, prompt_text=self.system_prompt, marking=True
                         )
                         admin_alert(
                             log,

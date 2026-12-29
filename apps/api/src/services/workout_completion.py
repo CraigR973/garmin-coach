@@ -5,17 +5,10 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.models.coaching import (
-    Activity,
-    Analysis,
-    PlannedWorkout,
-    PostActivityGenerationStatus,
-)
-from src.services.workout_categories import DAY_CATEGORY_WEIGHTS, category_for_workout_type
-from src.services.workout_match import activity_exercise_sets, material_difference
+from src.models.coaching import Activity
+from src.services.day_sessions import load_day
 
 WORKOUT_STATUS_COMPLETED = "completed"
 
@@ -24,11 +17,12 @@ WORKOUT_STATUS_COMPLETED = "completed"
 class PlannedWorkoutMatch:
     """What an arriving activity did to the day's plan.
 
-    ``planned_workout_id`` is the row the activity *completed*, and is ``None`` both
-    when the day held no session of the category and when the one it held turned out
-    to be a different session (Batch 278). The read this activity produces is a read
-    of what was ridden, so linking it to a planned session it did not do would let
-    every surface that asks "has this session got a read?" answer yes.
+    ``planned_workout_id`` is the row the activity *completed*. It is ``None`` when the
+    day held no session of the category, when the one it held turned out to be a different
+    session (Batch 278), and when another activity of the day did it (Batch 414). The read
+    this activity produces is a read of what was ridden, so linking it to a planned session
+    it did not do would let every surface that asks "has this session got a read?" answer
+    yes.
     """
 
     planned_workout_id: uuid.UUID | None
@@ -51,17 +45,19 @@ async def complete_matched_planned_workout(
     """Flip the planned workout an activity completed to ``completed`` (Batch 60),
     or record why it did not.
 
-    The candidate is chosen by local date + workout category. When a day holds more
-    than one session of the category (two rides, say), a candidate already claimed by
-    a *different* activity's analysis is skipped, so the two activities spread across
-    the two planned rows rather than both landing on the first.
+    **Batch 414:** which activity did which session is decided for the day as a whole, by
+    ``day_sessions``. Before this each activity took the first row nobody had claimed and,
+    when every row was claimed, the first row anyway, so a short second ride was linked to
+    the session the first had already done and was graded against it.
 
-    **Batch 278:** the chosen candidate is then read against the activity, and a row
-    that describes a materially different session is left alone. Before this the
-    match tested date and category and nothing else, so whatever bike row sat on the
-    date was flipped by whatever bike activity arrived — which is how Mark's Zone-2
-    ride came to be recorded as the VO2 he had not done. ``material_difference``
-    holds the two rules and the evidence behind them.
+    **Batch 278:** the session is then read against the activity, and a row that describes a
+    materially different session is left alone. Before this the match tested date and
+    category and nothing else, so whatever bike row sat on the date was flipped by whatever
+    bike activity arrived — which is how Mark's Zone-2 ride came to be recorded as the VO2
+    he had not done. ``material_difference`` holds the two rules and the evidence behind
+    them. That holds for the changed version he was sent too: an easy spin ridden in place
+    of a hard session, as agreed, is read against the spin but never records the hard
+    session as done.
 
     The flip is left uncommitted for the caller to persist in its own transaction, and
     is idempotent: re-running for the same activity re-selects the same row and
@@ -69,87 +65,22 @@ async def complete_matched_planned_workout(
     — this batch stops the wrong record being written, and correcting one already
     written stays a deliberate act.
     """
-    candidates = (
-        (
-            await session.execute(
-                select(PlannedWorkout)
-                .where(
-                    PlannedWorkout.user_id == user_id,
-                    PlannedWorkout.workout_date == subject_date,
-                    PlannedWorkout.is_active.is_(True),
-                )
-                .order_by(PlannedWorkout.version.desc(), PlannedWorkout.id)
-            )
-        )
-        .scalars()
-        .all()
-    )
-    matches = [
-        workout
-        for workout in candidates
-        if category_for_workout_type(workout.workout_type) == category
-    ]
-    if not matches:
-        return PlannedWorkoutMatch(planned_workout_id=None)
-
-    claimed_by_analysis = {
-        row
-        for row in (
-            (
-                await session.execute(
-                    select(Analysis.planned_workout_id).where(
-                        Analysis.planned_workout_id.in_([workout.id for workout in matches]),
-                        Analysis.activity_id.is_not(None),
-                        Analysis.activity_id != activity.id,
-                    )
-                )
-            )
-            .scalars()
-            .all()
-        )
-        if row is not None
-    }
-    claimed_by_status = {
-        row
-        for row in (
-            (
-                await session.execute(
-                    select(PostActivityGenerationStatus.planned_workout_id).where(
-                        PostActivityGenerationStatus.planned_workout_id.in_(
-                            [workout.id for workout in matches]
-                        ),
-                        PostActivityGenerationStatus.activity_id != activity.id,
-                    )
-                )
-            )
-            .scalars()
-            .all()
-        )
-        if row is not None
-    }
-    claimed = claimed_by_analysis | claimed_by_status
-    chosen = next((workout for workout in matches if workout.id not in claimed), matches[0])
-
-    # The strength rule reads the watch's exercises. The activity may have been loaded
-    # without ``raw_summary`` (the post-workout backstop does), so project them by id
-    # rather than touching the attribute; only the strength category pays the query.
-    exercise_sets = (
-        await activity_exercise_sets(session, activity.id)
-        if category == DAY_CATEGORY_WEIGHTS
-        else None
-    )
-    deviation = material_difference(
-        chosen,
-        activity,
-        category=category,
+    day = await load_day(
+        session,
+        user_id=user_id,
+        subject_date=subject_date,
+        activity=activity,
         ftp_watts=ftp_watts,
-        exercise_sets=exercise_sets,
+        categories={category},
     )
-    if deviation is not None:
+    match = day.match_for(activity.id)
+    if match is None:
+        return PlannedWorkoutMatch(planned_workout_id=None)
+    if match.difference is not None:
         return PlannedWorkoutMatch(
             planned_workout_id=None,
-            deviation={"plannedWorkoutId": str(chosen.id), **deviation},
+            deviation={"plannedWorkoutId": str(match.workout.id), **match.difference},
         )
 
-    chosen.status = WORKOUT_STATUS_COMPLETED
-    return PlannedWorkoutMatch(planned_workout_id=chosen.id)
+    match.workout.status = WORKOUT_STATUS_COMPLETED
+    return PlannedWorkoutMatch(planned_workout_id=match.workout.id)
