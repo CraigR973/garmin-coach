@@ -62,7 +62,7 @@ async def test_chat_wall_limit_cancels_a_stalled_answer_and_classifies_it(
         else "src.services.brief_chat.generate_anthropic_text"
     )
     monkeypatch.setattr(target, stalled_answer)
-    toolbox = SimpleNamespace(execute=Mock()) if with_toolbox else None
+    toolbox = SimpleNamespace(execute=Mock(), check_answer=Mock()) if with_toolbox else None
     client = AnthropicBriefChatClient(api_key="test-key")
 
     with pytest.raises(AnthropicApiError) as caught:

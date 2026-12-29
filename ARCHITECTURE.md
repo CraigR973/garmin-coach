@@ -784,8 +784,8 @@ only as a delta. Batch 256
 (DECISIONS #327) added the four categories that bear on almost any question and
 had until then lived *only* inside a read's frozen packet — his knowledge base,
 today's daily metrics, last night's bedroom environment and his personal
-baseline bands — so a question asked from Home is as well-informed as one asked
-from the morning brief. Those four are built from **live rows at ask time**
+baseline bands (four of them; every one, a row each, since Batch 416) — so a
+question asked from Home is as well-informed as one asked from the morning brief. Those four are built from **live rows at ask time**
 rather than copied from a packet, which is strictly better than the copy because
 the knowledge base is edited between reads; their packet builders moved into a
 leaf, `services/coach_sections.py`, so the morning read and the conversation are
@@ -1040,14 +1040,29 @@ Current conversation map:
 ```text
 Authenticated question
         ↓
-Owned read + current source context
+Owned read + current source context (with thisMorning, Batch 416)
         ↓
-Normal model + profile-scoped tools
+Normal model + profile-scoped tools (two goes, four lookups)
         ↓
-Existing answer guards + correction backstop
+Answer check ── a fault ──▶ back to the model once, tools off
+        ↓                          ↓
+        ◀── the second if it passes, else the first (Craig told)
+        ↓
+Existing answer guards + correction and promise backstops
         ↓
 Persist both turns + provider usage
 ```
+
+**Batch 416 — one recommendation, and no false all clear (chat v36, Decision #546).**
+`thisMorning` (`services/chat_this_morning.py`) puts today's call as Home shows it, the
+morning's readings split by his usual range (the brief's own lines) and the move he can still
+take in front of every question. `ONE_RECOMMENDATION_RULE` has an opinion open with one
+recommendation that follows that call; `ALL_CLEAR_RULE` keeps a clear call apart from clear
+readings. `services/chat_answer_check.py` then reads the answer against the same split:
+ending on a lookup, a wrong all clear, or a word he must never be shown sends it back once
+(`generate_anthropic_text_with_tools(check_answer=…)`), inside the 180 seconds the answer
+already had. `generation_usage.answerCheck` records what was found and whether it was put
+right; one that was not raises `coach_answer_check_missed`.
 
 The computed training call and safety floors remain outside the model's
 control. The history lookups remain read-only and profile-scoped. The existing

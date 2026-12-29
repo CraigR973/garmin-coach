@@ -664,7 +664,7 @@ def test_the_chat_and_the_review_speak_in_the_calls_words() -> None:
     from src.services.reviews import SYSTEM_PROMPT as REVIEW_PROMPT
     from src.services.todays_call import TODAYS_CALL_RULE
 
-    assert CHAT_VERSION == "coach-chat-v35-2026-12-24"
+    assert CHAT_VERSION == "coach-chat-v36-2026-12-29"
     assert CHAT_TODAYS_CALL_RULE in CHAT_PROMPT
     assert "without repeating the colour" in CHAT_TODAYS_CALL_RULE
     assert "answer in kind" not in CHAT_TODAYS_CALL_RULE

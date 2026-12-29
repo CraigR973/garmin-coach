@@ -61,7 +61,7 @@ import json
 import logging
 import re
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
@@ -86,6 +86,7 @@ from src.models.profile import Profile
 from src.services.analysis_currentness import manual_entry_input_version
 from src.services.bedroom_overnight import night_window
 from src.services.body_metrics import resolve_effective_vo2max, resolve_effective_weight_kg
+from src.services.brief_app_sections import in_reading_order, printed
 from src.services.brief_generation_status import (
     STATUS_FAILED,
     STATUS_GENERATING,
@@ -97,6 +98,7 @@ from src.services.bulk_history_reads import (
     without_activity_raw_summary,
     without_sleep_raw_payload,
 )
+from src.services.chat_this_morning import ThisMorning, load_this_morning
 from src.services.coach_policy import MODEL_HIDDEN_SECTIONS
 from src.services.coach_ride_history import BIKE_TYPES, activity_states_with_previous
 from src.services.coach_sections import (
@@ -311,16 +313,20 @@ ENVIRONMENT_MEANING = (
     "no readings for it."
 )
 
-#: The four bands the morning read compares against, so the conversation and the
-#: brief argue from the same numbers rather than two different subsets.
-_BASELINE_BAND_KEYS = frozenset(
-    {
-        "age_adjusted_sleep_score",
-        "sleep_score",
-        "hrv_7_day_avg_ms",
-        "resting_heart_rate_bpm",
-    }
-)
+#: Batch 416: every measure that has a usual range, one row each. Batch 256 gave the
+#: conversation four of them, for room, and since Batch 408 the prompt has called the list
+#: complete, so asked from Home the coach could say his readiness has no usual range while
+#: the brief gave it one. Twelve rows take less room than the four objects did.
+PERSONAL_BASELINE_COLUMNS = ("measure", "usual", "usualRangeLow", "usualRangeHigh", "days")
+#: The unit beside a measure's name, where a bare figure could be misread. Batch 230: a
+#: stage percentage never appears without what it is a share of.
+_BASELINE_UNITS = {
+    "hrv_7_day_avg_ms": "ms",
+    "resting_heart_rate_bpm": "bpm",
+    "average_spo2_pct": "%",
+    "average_respiration": "breaths a minute",
+    "rem_sleep_pct": "% of measured sleep",
+}
 
 #: Batch 289. ``plannedWorkouts`` are the plan's rows, and the coach once read
 #: them as the whole truth: it called a session "unmodified" that the morning had
@@ -362,9 +368,10 @@ TODAYS_BRIEF_MEANING = (
 )
 
 PERSONAL_BASELINES_MEANING = (
-    "His own measured bands over the app's baseline window - what is normal for "
-    "Mark, not for a population. Check a figure against his own band before "
-    "calling it high or low."
+    "His own usual and usual range for every measure that has one, a row each in `columns` "
+    "order, over the days from `fromDate` to `toDate` (`days` is how many had a reading) - "
+    "what is normal for Mark, not for a population. Check a figure against his own row "
+    "before calling it high or low."
 )
 
 #: Batch 380: the weeks of his plan the coach can name. Batch 379's review found it
@@ -578,6 +585,10 @@ class ChatContext:
     #: so a change the coach offers is checked against it as it stands. ``None`` when no
     #: draft waits, which is also the answer to "may the coach offer a plan change?".
     proposed_plan: dict[str, Any] | None = None
+    #: Batch 416: this morning as the block gives it, with the readings outside his usual
+    #: range, so an answer that calls them clear can be caught before he reads it. ``None``
+    #: before today's morning is stored.
+    this_morning: ThisMorning | None = None
 
 
 class ChatContextService:
@@ -679,6 +690,10 @@ class ChatContextService:
             inside_holiday=inside_holiday,
         )
         personal_baselines = await self._personal_baselines(player)
+        # Batch 416: the call he is reading, which readings are off, and the move on offer.
+        this_morning = await load_this_morning(
+            self.session, player, today=local_today, as_of_utc=asked_at_utc
+        )
         # Batch 324: the proposed plan as the coach sees it, never the raw draft.
         proposed_plan = await load_waiting_draft(self.session, player.id)
 
@@ -727,6 +742,9 @@ class ChatContextService:
                     "wrote nothing."
                 ),
             },
+            # Batch 416: small, and what an "all clear" and a recommendation rest on, so it
+            # is never dropped for length. ``todaysBrief`` says why there is none yet.
+            "thisMorning": this_morning.state if this_morning is not None else None,
             # Batch 355: the symptom answer today's call used, never the bare tap. Small
             # and safety-bearing, so it is never dropped for length.
             "todaysSymptomAnswer": todays_symptom_answer(today=local_today, mornings=mornings),
@@ -796,6 +814,7 @@ class ChatContextService:
                 adjustable_workout.version if adjustable_workout is not None else None
             ),
             proposed_plan=proposed_plan,
+            this_morning=this_morning,
         )
 
     # -- sections -----------------------------------------------------------
@@ -940,11 +959,7 @@ class ChatContextService:
         }
 
     async def _personal_baselines(self, player: Profile) -> dict[str, Any]:
-        rows = await self._metric_baselines(player.id)
-        return {
-            "bands": baseline_band_packet(rows, keys=set(_BASELINE_BAND_KEYS)),
-            "meaning": PERSONAL_BASELINES_MEANING,
-        }
+        return personal_baseline_rows(await self._metric_baselines(player.id))
 
     async def _since_read(
         self,
@@ -1511,6 +1526,41 @@ def _apply_char_budget(state: dict[str, Any]) -> None:
                 "omitted_for_length": omitted,
             },
         )
+
+
+def personal_baseline_rows(baselines: Iterable[MetricBaseline]) -> dict[str, Any]:
+    """His usual and usual range for every measure that has one, in the order he reads them.
+
+    The figures the brief prints (``brief_app_sections.printed``), so the two never differ by
+    a rounding. The mean is left out: he never reads it, and beside his usual it is a second
+    answer to the same question.
+    """
+
+    bands = baseline_band_packet(baselines)
+    return {
+        "columns": list(PERSONAL_BASELINE_COLUMNS),
+        "rows": [
+            [
+                f"{band['label']} ({_BASELINE_UNITS[key]})"
+                if key in _BASELINE_UNITS
+                else band["label"],
+                _figure(key, band["median"]),
+                _figure(key, band["lowerQuartile"]),
+                _figure(key, band["upperQuartile"]),
+                band["sampleCount"],
+            ]
+            for key in in_reading_order(bands)
+            if (band := bands[key])
+        ],
+        "fromDate": min((band["windowStartDate"] for band in bands.values()), default=None),
+        "toDate": max((band["windowEndDate"] for band in bands.values()), default=None),
+        "meaning": PERSONAL_BASELINES_MEANING,
+    }
+
+
+def _figure(key: str, value: float | int | None) -> float | int | None:
+    shown = printed(key, value)
+    return int(shown) if shown is not None and shown.is_integer() else shown
 
 
 def _state_meaning(*, anchored: bool) -> str:

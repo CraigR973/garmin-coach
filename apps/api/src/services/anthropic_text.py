@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Final, Literal, Protocol, TypedDict
 
@@ -836,6 +836,20 @@ MAX_TOOL_USES = 4
 #: Anthropic's stop-reason guide: a new user message after the tool results.
 EMPTY_ANSWER_CONTINUATION = "Please continue"
 
+#: Batch 416: said inside the result of an answer's last lookup. Two answers spent both their
+#: goes at looking things up and closed on the lookup they wanted next ("I'll check…"): the
+#: last request goes out with lookups off, and nothing had told the model so. It has to
+#: travel in the result itself: a text block after the results is a known cause of the empty
+#: answers above (Anthropic's stop-reason guide).
+LAST_LOOKUP_NOTE: Final = (
+    "That was the last lookup for this answer. Write the answer now from what you have, and "
+    "say what you could not check."
+)
+
+#: Batch 416: the least time a second go is started with. Half of his answers take under
+#: 21 seconds and nine in ten under 56, and a second go has looked everything up already.
+MIN_SECOND_GO_SECONDS: Final = 30.0
+
 #: Batch 403 (Decision #525): the setting that turns thinking off, on the models known to
 #: accept it. Claude Sonnet 5 does; Claude Sonnet 5.5 rejects ``disabled`` (its off setting is
 #: ``between_tools``) and Claude Opus 5.5 cannot turn thinking off, so a model not listed keeps
@@ -870,6 +884,8 @@ async def generate_anthropic_text_with_tools(
     effort: str | None = None,
     max_tool_rounds: int = MAX_TOOL_ROUNDS,
     max_tool_uses: int = MAX_TOOL_USES,
+    check_answer: Callable[[str], str | None] | None = None,
+    answer_within_seconds: float | None = None,
 ) -> AnthropicTextResult:
     """``generate_anthropic_text``, plus the loop that lets the model fetch.
 
@@ -931,7 +947,17 @@ async def generate_anthropic_text_with_tools(
     over-budget round are now refused as ``is_error`` results the model can
     recover from — a dropped ``tool_use`` is a 400 on the next turn — rather
     than executed.
+
+    **An answer the caller can see is wrong gets one second go (Batch 416).**
+    ``check_answer`` returns what to tell the model about a fault in the text, or
+    ``None``. A fault sends the answer back as its own turn with that note after it,
+    tools off, once. The second answer is used only if it passes the same check;
+    otherwise, and on any error, refusal or timeout, the first stands, so a check can
+    cost time but never an answer. ``answer_within_seconds`` is how long the caller
+    allows the whole answer, from its start: the second go gets what is left of it, and
+    is not started with less than :data:`MIN_SECOND_GO_SECONDS`.
     """
+    started = time.monotonic()
     messages: list[dict[str, Any]] = [
         *(prior_messages or []),
         {"role": "user", "content": user_prompt},
@@ -940,7 +966,7 @@ async def generate_anthropic_text_with_tools(
     api_calls = 0
     usage_totals: dict[str, int] = {}
     raw: dict[str, Any] = {}
-    deadline = time.monotonic() + settings.anthropic_read_timeout_seconds
+    deadline = started + settings.anthropic_read_timeout_seconds
 
     async def send(
         tool_choice: dict[str, Any] | None, *, thinking_now: AnthropicThinking | None = None
@@ -1002,6 +1028,8 @@ async def generate_anthropic_text_with_tools(
             for call in refused
         ]
         tool_uses += len(allowed)
+        if tool_uses >= max_tool_uses or round_index + 1 >= max_tool_rounds:
+            results[-1] = _with_note(results[-1], LAST_LOOKUP_NOTE)
         log.info(
             "anthropic_tool_round",
             model_name=model_name,
@@ -1040,6 +1068,37 @@ async def generate_anthropic_text_with_tools(
             )
     if not output:
         raise error_cls("Claude response did not contain text output.")
+    if check_answer is not None and (note := check_answer(output)) is not None:
+        allowed_seconds = (
+            answer_within_seconds
+            if answer_within_seconds is not None
+            else settings.anthropic_read_timeout_seconds
+        )
+        left = allowed_seconds - (time.monotonic() - started)
+        used = False
+        if left >= MIN_SECOND_GO_SECONDS:
+            messages.append({"role": "assistant", "content": raw.get("content", [])})
+            messages.append({"role": "user", "content": note})
+            try:
+                async with asyncio.timeout(left):
+                    again = await send({"type": "none"})
+            except Exception as exc:
+                # The first answer is worth more than none: he asked, and it was written.
+                log.warning(
+                    "anthropic_second_go_failed",
+                    model_name=model_name,
+                    error=type(exc).__name__,
+                )
+            else:
+                second = text_from_content(again.get("content"))
+                if second and check_answer(second) is None:
+                    raw, output, used = again, second, True
+        log.info(
+            "anthropic_answer_checked",
+            model_name=model_name,
+            second_answer_used=used,
+            seconds_left=round(left),
+        )
     resolved_model = _resolved_model(raw, model_name)
     return AnthropicTextResult(
         output_markdown=output,
@@ -1049,6 +1108,13 @@ async def generate_anthropic_text_with_tools(
         api_calls=api_calls,
         usage=usage_totals,
     )
+
+
+def _with_note(result: dict[str, Any], note: str) -> dict[str, Any]:
+    """A tool result with the app's note after what the lookup found, in the same result."""
+    found = result.get("content")
+    blocks = [{"type": "text", "text": found}] if isinstance(found, str) and found else []
+    return {**result, "content": [*blocks, {"type": "text", "text": note}]}
 
 
 def _resolved_model(raw: dict[str, Any], fallback: str) -> str:

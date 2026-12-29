@@ -94,9 +94,11 @@ def test_the_chat_knows_where_a_session_is_moved() -> None:
     assert (
         "Mark moves a session himself, at once and with no approval, in any of three places: "
         "Swap day on today's card, the Week page (Edit week), or the one-tap move Home offers "
-        "when the morning suggests one (recentMornings' swapOffered); all three make the same "
+        "when there is one to make (thisMorning's moveOnOffer); all three make the same "
         "move." in prompt
     )
+    # Batch 416: what the morning suggested is still said once it can no longer be taken.
+    assert "a move this morning suggested (recentMornings' swapOffered)" in prompt
     assert "You cannot move a session from this conversation" in prompt
     assert "never tell him a move needs the week edit or anyone's approval" in prompt
 
@@ -112,4 +114,4 @@ def test_on_an_easy_day_back_the_easy_spin_is_the_most_the_day_allows() -> None:
 
 
 def test_the_chat_prompt_is_bumped_once() -> None:
-    assert PROMPT_VERSION.startswith("coach-chat-v35-")
+    assert PROMPT_VERSION.startswith("coach-chat-v36-")

@@ -48,6 +48,7 @@ import json
 import re
 import time
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Protocol
@@ -63,7 +64,7 @@ from src.database import AsyncSessionLocal
 from src.models.coaching import Analysis, BriefMessage
 from src.models.profile import Profile
 from src.services import improvement_items, operator_email, suggestions
-from src.services.admin_alerts import KIND_COACH_FEEDBACK, admin_alert
+from src.services.admin_alerts import KIND_BRIEF_CHECK, KIND_COACH_FEEDBACK, admin_alert
 from src.services.anthropic_text import (
     AnthropicApiError,
     AnthropicSystemPrompt,
@@ -73,6 +74,12 @@ from src.services.anthropic_text import (
     generate_anthropic_text,
     generate_anthropic_text_with_tools,
 )
+from src.services.chat_answer_check import (
+    AnswerFault,
+    answer_fault,
+    promises_a_pass_on,
+    words_fault,
+)
 from src.services.chat_context import (
     ChatContextService,
     CoachOrigin,
@@ -81,6 +88,7 @@ from src.services.chat_context import (
     local_date,
     normalize_origin_kind,
 )
+from src.services.chat_this_morning import ThisMorning
 from src.services.coach_policy import (
     ANTI_SYCOPHANCY_RULE,
     CHEST_HEART_NOTICE,
@@ -268,7 +276,14 @@ _COULD_NOT_ANSWER = "The coach couldn't answer just now. Please try again in a m
 # (PERSONAL_RANGES_RULE; 18 Dec it said three, the block held ten, item 00b68bc5), and keeps
 # today's repeat of his last hard session as the session after a break (RETURN_REPEAT_RULE).
 # UNFILTERED: nothing withdrawn or regenerated.
-PROMPT_VERSION = "coach-chat-v35-2026-12-24"
+# Batch 416 (Decision #546): v36 opens an opinion with one recommendation and its reason
+# (ONE_RECOMMENDATION_RULE; asked which was better it had set the choices side by side and
+# handed them back), never calls the morning's readings clear while thisMorning lists one
+# outside his usual range (ALL_CLEAR_RULE), and knows how many lookups an answer has, so it
+# never ends on one it cannot make. The block now carries thisMorning (the call Home shows,
+# the readings outside his range, the move on offer) and every usual range, not four of
+# them. UNFILTERED: nothing withdrawn or regenerated.
+PROMPT_VERSION = "coach-chat-v36-2026-12-29"
 #: Batch 264: the marker now carries the change. It was a bare flag meaning "I
 #: offered something"; the offer itself lived only in prose, so the app could
 #: never act on it. ``brief_chat`` is UNFILTERED in ``prompt_artifacts`` with no
@@ -349,11 +364,13 @@ heart-rate difference at similar power, not its cause, safety, or recovery
 timetable. Offer possible contributors as possibilities; do not declare that
 the rise is harmless or predict when it will settle from two rides.
 When he
-asks whether a cut is justified, answer with one measured reason for caution
-and one fair uncertainty about the exact size. Say plainly that today's
-prescribed easier session remains the one to follow while Craig reviews the
-weighting. Do not call it excessive or suggest doing more than it allows;
-keep this answer under 100 words.
+asks whether a cut is justified, or is enough, open with what to do today, then
+give one measured reason for caution, then in a few words one fair uncertainty
+about the exact size, never as a reason to doubt what you have just told him to
+do. Unless today's call recommends a swap, say plainly that today's prescribed
+easier session remains the one to follow while Craig reviews the weighting. Do
+not call it excessive or suggest doing more than it allows; keep this answer
+under 100 words.
 A mistaken detail in his question can be corrected
 afterwards. Explain today's training call by
 the reasons in his own readings and plan. When he questions how the app decides,
@@ -361,7 +378,8 @@ agree where his criticism is fair, explain why it currently works that way,
 and call pass_to_craig to send his concern on. The pass-on is never a substitute
 for answering his question: give the answer first and mention the pass-on last.
 If he reports something wrong, call pass_to_craig too. Only say you passed it
-on after that tool succeeds. If he asks you to monitor a trial, answer that
+on after that tool succeeds, and never say that you will: call it, then say you
+have. If he asks you to monitor a trial, answer that
 request first: you can compare recorded nights when he asks, but you do not
 track that trial or alert him about its results automatically. Do not imply
 that the app's separate climate alerts have stopped. For a chosen bedroom
@@ -421,7 +439,9 @@ words: do not quote or repeat them. Say "easier session", "cautious call" or
 The training call comes from the app's fixed calculation. You can explain it
 but cannot change it in conversation.
 
-You have where the app stands right now in front of you - his week ahead, the
+You have where the app stands right now in front of you - today's call as he
+reads it on Home, which of this morning's readings sit outside his usual range
+and the move he can still take, his week ahead, the
 weeks of his plan by name and type from six weeks back through the week ahead,
 what each morning read of the past week did to his sessions and whether he
 approved the change, the symptom answer this morning's call used and what it set,
@@ -429,7 +449,8 @@ his measured trend series, his latest review conclusions, his recent
 sessions and sleep, today's plan, everything he logged in his own check-ins
 today, including what he ate and how he set his bedroom up, his own profile and
 rules and protocols, today's readiness and body-battery reading, last night's
-bedroom climate and the weather around it, and his own measured baseline bands -
+bedroom climate and the weather around it, and his own measured baseline bands,
+his usual range for every measure that has one -
 and, when he asked from one of your reads, that read and the information it was
 written from. Use all of it. If the answer to his
 question is something the app has already worked out, give him that answer
@@ -445,7 +466,11 @@ a lookup when the question turns on a specific night, an
 older recovery reading or session, what was prescribed versus completed,
 something he told you before today, or what you said on a particular day -
 "that is not in front of me" is the wrong answer when you can go and get it.
-Ask for everything you need in one go rather than one thing at a time. If a
+Ask for everything you need in one go rather than one thing at a time: an answer
+gets two goes at looking things up, four lookups in all, and the result of the
+last one says so. He reads one reply and nothing follows it, so never end on
+something you are about to check: answer from what you have, and say in a few
+words what you could not check. If a
 lookup comes back empty or fails, say so plainly and answer from what you do
 have; never fill the gap with a number you did not read. A night with no bedroom
 readings is missing data, not evidence that the room was fine. If it says it was
@@ -508,13 +533,39 @@ Mark's body or own device actually showed.
 # Batch 407: where a session is moved, and the most an easy day back allows.
 SWAP_PLACES_RULE = """Mark moves a session himself, at once and with no approval, in any of
 three places: Swap day on today's card, the Week page (Edit week), or the one-tap move Home
-offers when the morning suggests one (recentMornings' swapOffered); all three make the same
+offers when there is one to make (thisMorning's moveOnOffer); all three make the same
 move. You cannot move a session from this conversation: say where he can, and never tell
-him a move needs the week edit or anyone's approval."""
+him a move needs the week edit or anyone's approval. When moveOnOffer is null and he asks
+about a move this morning suggested (recentMornings' swapOffered), say what it was and that
+it can no longer be taken: it closes once he makes it, takes the easier ride instead, or
+either session is done, skipped or moved."""
 PERSONAL_RANGES_RULE = """Which of his measures have a usual range is in personalBaselines, one
-entry per measure: when he asks, or when you say a measure has or has no usual range, name
+row per measure: when he asks, or when you say a measure has or has no usual range, name
 them from there, all of them, and say a measure has no usual range only when personalBaselines
-holds no entry for it. Never give a shorter list from memory or from one read."""
+holds no row for it. Never give a shorter list from memory or from one read."""
+#: Batch 416: one recommendation, then why (Mark's coach had set the choices side by side,
+#: and he had to ask again which one it meant). Today's call decides what it is.
+ONE_RECOMMENDATION_RULE = """When Mark asks what you think, what he should do, which of two is
+better, or whether something is enough, too much or worth it, open with one recommendation,
+said as yours: "Make the swap." or "Ride it as planned, and ease the power if you can't hold
+it." Then give the one reason that decides it. Only then, in a few words, the alternative and
+when it would be the better one. For today, start from today's call: where it recommends a
+swap, recommend the swap, with the easier ride as the alternative; where it keeps or eases
+the session, recommend the session as the call has it, with a move in moveOnOffer as the
+alternative; where it leaves him to pick, pick one for him. Recommend something else only
+when he has ruled that out, and never more than the call allows. Never set two options side
+by side as equals, never answer him with a question, and never hand the choice back ("if you'd
+rather", "if you want", "either way", "it's your call", "up to you"). Never close by offering
+the option you did not recommend, unless he has asked you to make that change. A general
+principle comes after the recommendation, as its reason."""
+#: Batch 416: the call is about the session; it was once told to him as if it were about
+#: every reading.
+ALL_CLEAR_RULE = """A clear call is about today's session, not about every reading.
+thisMorning's outsideHisUsualRange lists the readings of this morning that sit outside his
+usual range: while it lists any, never say that his signals, readings or numbers are all
+normal or in range, nor all clear or good when one of them counts against him. Say the call
+is clear, then name what sits outside his usual range and which way. When it lists none, you
+can say so plainly."""
 RETURN_REPEAT_RULE = """After a break, the app may have today's hard session repeat his last
 completed one of its kind, and today's call then says so ("Today's VO₂ repeats your last one
 ... instead of stepping up"). That repeat is today's session: never argue it back up to the
@@ -532,6 +583,8 @@ SYSTEM_PROMPT = "\n\n".join(
         EASY_DAY_BACK_RULE,
         PERSONAL_RANGES_RULE,
         RETURN_REPEAT_RULE,
+        ONE_RECOMMENDATION_RULE,
+        ALL_CLEAR_RULE,
         LEARNED_CONTEXT_PROMPT_GUARDRAIL,
     )
 )
@@ -541,7 +594,8 @@ SYSTEM_PROMPT = "\n\n".join(
 FINAL_REPLY_RULE = (
     "Text written beside a tool call is internal and is not shown to Mark. After "
     "any tool result, restate your complete answer: the final reply is the only "
-    "reply he sees. Before writing it, check what the dated records establish, "
+    "reply he sees. Nothing follows it, so never end on something you are about to look "
+    "up or check. Before writing it, check what the dated records establish, "
     "what is only a possible cause, and whether an app action was advised, "
     "proposed or applied. A Garmin HRV floor change changes a classification; "
     "it does not establish recovery. One better night is encouraging, not a confirmed "
@@ -585,7 +639,16 @@ FINAL_REPLY_RULE = (
     "its contents show, even if an earlier answer said so. When he asks for "
     "something you said before, give it in full; never offer to give it or more of it. "
     "Answer Mark's actual question in the first sentence, even after passing "
-    "a concern to Craig. If he caught your mistake, own it and correct the fact "
+    "a concern to Craig. When he asks what you think, what to do, which is better or "
+    "whether something is enough, that sentence is one recommendation, said as yours and "
+    "starting from today's call: the swap where the call recommends one, otherwise the "
+    "session as the call has it. Its one deciding reason comes next and the alternative "
+    "last, in a few words. Never hand the choice back ('if you'd rather', 'if you want', "
+    "'either way', 'it's your call') or close by offering what you did not recommend, "
+    "unless he asked you to make that change. A clear call is not every reading being "
+    "clear: while thisMorning's outsideHisUsualRange lists any, never say his signals, "
+    "readings or numbers are all clear, normal or in range; name what is outside and "
+    "which way. If he caught your mistake, own it and correct the fact "
     "first. Mention a successful pass-on only in the last sentence; never open "
     "with 'Passed', 'Sent' or Craig's name. Use one paragraph of 2–4 sentences, "
     "about 65 words and under 100 unless he asks for detail. If he asks for a "
@@ -593,9 +656,10 @@ FINAL_REPLY_RULE = (
     "challenge is not a request for a point-by-point report. Use at most two "
     "deciding facts; omit extra history and rule recital. Do not copy the "
     "length or style of earlier assistant turns. "
-    "For a challenge to a cut, judge its size before correcting one supporting "
-    "number. Give one recorded reason for caution and one fair uncertainty "
-    "about the exact amount, then keep today's prescribed easier session while "
+    "For a challenge to a cut, open with what to do today, then judge the cut's size "
+    "before correcting one supporting number: one recorded reason for caution, then one "
+    "fair uncertainty about the exact amount. Unless today's call recommends a swap, keep "
+    "today's prescribed easier session while "
     "Craig reviews the weighting. Do not call the cut excessive, suggest "
     "exceeding it or argue the "
     "training call down. A complaint that the app over-reacted or gives one "
@@ -731,6 +795,8 @@ _PASS_ON_CLAIM = re.compile(
 _CORRECTION_SUMMARY = (
     "Mark corrected an earlier factual explanation; the coach acknowledged the error."
 )
+#: Batch 416: for an answer that says it is about to pass something on and has not.
+_PROMISE_SUMMARY = "The coach told Mark it would pass this question on to Craig."
 
 
 def _acknowledges_own_error(answer: str) -> bool:
@@ -757,15 +823,59 @@ async def _pass_on_acknowledged_error(answer: str, toolbox: CoachChatToolbox) ->
     return _append_correction_pass_on(answer), True
 
 
+async def _keep_promised_pass_on(answer: str, toolbox: CoachChatToolbox) -> bool:
+    """Pass on what the answer says it is about to (Batch 416); its words then stand.
+
+    An answer once told Mark it would raise his question with Craig, and nothing was sent:
+    the call it needed was a lookup it no longer had.
+    """
+    if toolbox.passed_to_craig or not promises_a_pass_on(answer):
+        return False
+    await toolbox.execute(
+        tool_use_id=f"server-promise-{uuid.uuid4()}",
+        name="pass_to_craig",
+        payload={"summary": _PROMISE_SUMMARY},
+    )
+    return toolbox.passed_to_craig
+
+
 class CoachChatToolbox(CoachToolbox):
     """Keep history lookups read-only; isolate the one deliberate alert side effect."""
 
-    def __init__(self, session: AsyncSession, player: Profile, question: str) -> None:
+    def __init__(
+        self,
+        session: AsyncSession,
+        player: Profile,
+        question: str,
+        *,
+        this_morning: ThisMorning | None = None,
+    ) -> None:
         super().__init__(session, player)
         self.question = question
+        self.this_morning = this_morning
         self.passed_to_craig = False
         self.message_id = uuid.uuid4()
         self.answer_id = uuid.uuid4()
+        #: What each check of this answer found, in order (Batch 416): one entry for an
+        #: answer sent as written, two when it was sent back.
+        self.checked: list[AnswerFault | None] = []
+
+    def check_answer(self, answer: str) -> str | None:
+        """What is wrong with an answer, said to the coach, before Mark reads it (Batch 416).
+
+        ``None`` lets it through. A fault in the check itself does too: he asked a
+        question, and an answer was written.
+        """
+        try:
+            words = _words_for_mark(answer)
+            fault = words_fault(_refused_words(_plain_grades(words)[0])) or answer_fault(
+                words, self.this_morning
+            )
+        except Exception:
+            log.exception("coach_answer_check_failed", profile_id=str(self.player.id))
+            fault = None
+        self.checked.append(fault)
+        return fault.note if fault is not None else None
 
     async def execute(self, *, tool_use_id: str, name: str, payload: Any) -> ToolResult:
         if name != "pass_to_craig":
@@ -829,6 +939,10 @@ class CoachChatToolbox(CoachToolbox):
 
 class BriefChatError(Exception):
     pass
+
+
+#: Batch 416: how long before the whole answer's limit its second go must be done.
+_SECOND_GO_MARGIN_SECONDS = 5.0
 
 
 class BriefChatClient(Protocol):
@@ -898,6 +1012,12 @@ class AnthropicBriefChatClient:
                         error_cls=BriefChatError,
                         tools=COACH_CHAT_TOOLS,
                         execute_tool=toolbox.execute,
+                        check_answer=toolbox.check_answer,
+                        # Short of the limit above, so a second go that runs out of time
+                        # costs the second go and not the answer already written.
+                        answer_within_seconds=(
+                            settings.anthropic_chat_wall_timeout_seconds - _SECOND_GO_MARGIN_SECONDS
+                        ),
                     )
         except TimeoutError as exc:
             # The router's classified timeout path returns a retryable 503,
@@ -916,6 +1036,17 @@ class AnthropicBriefChatClient:
                 api_calls=result.api_calls,
             )
         return result.output_markdown
+
+
+def _answer_check(checked: Sequence[AnswerFault | None]) -> dict[str, Any] | None:
+    """What the check found in an answer and whether its second go put it right (Batch 416).
+
+    Stored with the answer's cost, so how often it happens can be counted. ``None`` for an
+    answer sent as it was first written.
+    """
+    if not checked or checked[0] is None:
+        return None
+    return {"fault": checked[0].kind, "putRight": len(checked) > 1 and checked[1] is None}
 
 
 def _answer_usage(result: Any, effort: str) -> dict[str, Any]:
@@ -966,8 +1097,15 @@ _GRADE_AFTER = re.compile(
 )
 
 
-def _guard_mark_answer(answer: str, profile_id: uuid.UUID) -> str:
-    """Translate a recognisable training grade; never deliver other forbidden terms."""
+def _words_for_mark(answer: str) -> str:
+    """What he would read of an answer: no history label, no offer to be carried out."""
+    words, _, _ = _extract_proposal(_strip_history_labels(answer))
+    words, _, _ = extract_plan_change(words)
+    return words
+
+
+def _plain_grades(answer: str) -> tuple[str, list[str]]:
+    """The answer with a recognisable training grade in the call's words, and the grades."""
     translated: list[str] = []
 
     def plain_grade(match: re.Match[str]) -> str:
@@ -978,7 +1116,18 @@ def _guard_mark_answer(answer: str, profile_id: uuid.UUID) -> str:
         translated.append(match.group().lower())
         return _GRADE_WORDS[match.group().lower()]
 
-    guarded = _ANSWER_LEAKS["colour"].sub(plain_grade, answer)
+    return _ANSWER_LEAKS["colour"].sub(plain_grade, answer), translated
+
+
+def _refused_words(answer: str) -> list[str]:
+    """The words an answer is refused for, one for each kind found."""
+    found = (pattern.search(answer) for pattern in _ANSWER_LEAKS.values())
+    return [match.group() for match in found if match is not None]
+
+
+def _guard_mark_answer(answer: str, profile_id: uuid.UUID) -> str:
+    """Translate a recognisable training grade; never deliver other forbidden terms."""
+    guarded, translated = _plain_grades(answer)
     if translated:
         log.info(
             "coach_answer_grade_plain_language",
@@ -1486,7 +1635,7 @@ class BriefChatService:
         )
         chat_client = client or AnthropicBriefChatClient()
         started = time.perf_counter()
-        toolbox = CoachChatToolbox(self.session, player, cleaned)
+        toolbox = CoachChatToolbox(self.session, player, cleaned, this_morning=context.this_morning)
         async with workload_slot(workload="anthropic", user_id=player.id):
             answer = await chat_client.generate(
                 system_prompt=system_prompt,
@@ -1500,9 +1649,14 @@ class BriefChatService:
                 toolbox=toolbox,
             )
         elapsed_ms = round((time.perf_counter() - started) * 1000)
+        checked = _answer_check(toolbox.checked)
         usage = getattr(chat_client, "last_usage", None)
         if isinstance(usage, dict):
-            usage = {**usage, "durationMs": elapsed_ms}
+            usage = {
+                **usage,
+                "durationMs": elapsed_ms,
+                **({"answerCheck": checked} if checked is not None else {}),
+            }
             log.info(
                 "coach_answer_usage",
                 profile_id=str(player.id),
@@ -1525,6 +1679,19 @@ class BriefChatService:
         answer_for_mark = _guard_mark_answer(answer_for_mark, player.id)
         if server_pass_on:
             log.info("coach_correction_passed_to_craig", profile_id=str(player.id))
+        if await _keep_promised_pass_on(answer_for_mark, toolbox):
+            log.info("coach_promised_pass_on_kept", profile_id=str(player.id))
+        if checked is not None and not checked["putRight"]:
+            # He reads the answer as it was written, and Craig hears that it was wrong.
+            admin_alert(
+                log,
+                "coach_answer_check_missed",
+                kind=KIND_BRIEF_CHECK,
+                artifact="coach_answer",
+                profile_id=str(player.id),
+                message_id=str(toolbox.answer_id),
+                fault=checked["fault"],
+            )
         _log_answer_shape(answer_for_mark, player.id)
         plan_change = (
             plan_change_offer(plan_payload, context.proposed_plan, today=local_today, now=now)

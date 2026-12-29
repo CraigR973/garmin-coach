@@ -233,6 +233,10 @@ class CoachToolbox:
         self.session = session
         self.player = player
 
+    def check_answer(self, answer: str) -> str | None:
+        """What to tell the model about a fault in its answer (Batch 416); here, nothing."""
+        return None
+
     async def _capped_rows(self, statement: Select[Any]) -> tuple[list[Any], bool]:
         """Fetch one sentinel row so an ORM-row range can report its SQL cap.
 

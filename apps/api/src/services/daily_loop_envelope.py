@@ -128,7 +128,7 @@ from src.services.symptom_check import (
     SYMPTOMS_FEVER_ACHES,
 )
 from src.services.todays_call import (
-    STATE_SWAP_RECOMMENDED,
+    call_without_move,
     lines_beside_move,
     lines_without_move,
     needs_plan_week,
@@ -1102,10 +1102,8 @@ async def _with_live_offers(
         plan_lines = lines_without_move(
             plan_lines, todays_call(morning.context_packet), orders=SECOND_CHOICE_ORDERS
         )
-        if call is not None and call.get("state") == STATE_SWAP_RECOMMENDED:
-            call = todays_call(morning.context_packet, move_on_offer=False).to_packet()
-        elif call is not None:
-            call = {key: value for key, value in call.items() if key != "weekMove"}
+        if call is not None:
+            call = call_without_move(morning.context_packet, call)
     mix = await WeeklyMixService(db).live_packet(player, morning, offer=offer)
     return serialized.model_copy(
         update={
