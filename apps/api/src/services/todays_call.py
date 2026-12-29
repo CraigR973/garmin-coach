@@ -21,12 +21,21 @@ the morning (``todaysCall``), so Home, the brief page, the written brief and the
 chat read one copy. A morning stored before this batch is read with the same rule from
 its stored fields. Nothing here changes the colour, the engine, the ride changes or the
 rule that a Red day never sends VO2 to Zwift.
+
+Batch 415 (Craig, 28 Dec 2026, ``docs/drafts/2026-12-28-batch-415-wording.md``): when the
+app would rather he moved a session, the call says so first. A move for today is the
+headline ("Swap recommended"), with what the call would otherwise have said to do as the
+second choice; a move for a later day keeps the headline and adds one sentence. The calls
+that carry a caution of their own (a health warning, a head cold, a night with no data), a
+test and a held session keep their words, move or no move. Once the move can no longer be
+taken, ``move_on_offer=False`` gives the call the morning would have had without it.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
+from datetime import date, timedelta
 from typing import Any, Final
 
 from src.services.holiday_return import return_day
@@ -157,7 +166,9 @@ EASY_DAY_LINE: Final = "Today's hard session becomes an easy spin — the note b
 NO_TRAINING: Final = "No training today"
 NO_TRAINING_LINE: Final = "The symptoms you've reported rule out training today."
 OFF_THE_BIKE: Final = "Take today off the bike"
-OFF_THE_BIKE_LINE: Final = "An acute recovery signal rules out riding today."
+#: Batch 415: it was "An acute recovery signal rules out riding today."; "signal" is the
+#: app's word, not his. The web's ``restHeadline`` holds the same line.
+OFF_THE_BIKE_LINE: Final = "This morning's readings rule out riding today."
 
 REST_DAY: Final = "Rest day"
 REST_DAY_LINES: Final[dict[str, str]] = {
@@ -248,6 +259,26 @@ NO_SESSION_PLANNED_LINE: Final = (
     "There's no plan loaded for today. Make your next plan when you're ready."
 )
 
+#: Batch 415: the move the app would rather he made, said first. Signed off by Craig on
+#: 28 Dec 2026 (docs/drafts/2026-12-28-batch-415-wording.md). ``{ride}`` is "easy ride", or
+#: "ride" when what comes forward is not an easy one.
+SWAP_RECOMMENDED: Final = "Swap recommended"
+SWAP_TODAY_LINE: Final = (
+    "Swap today's hard session with {weekday}'s {ride} and you keep both this week."
+)
+SWAP_OTHERWISE_LINE: Final = "If you'd rather not, {otherwise}."
+SWAP_WEEK_LINE: Final = "One for the week: swap {day} hard session with {weekday}'s {ride}."
+#: Why today, in the words of the call the move stands in front of, and that call's own
+#: thing to do as the second choice.
+SWAP_STILL_RECOVERING: Final = "Your body's still recovering."
+SWAP_SOME_FATIGUE: Final = "There's some fatigue about."
+SWAP_JUST_BACK: Final = "You're only just back from your holiday."
+SWAP_AFTER_SYMPTOMS: Final = "Today needs to stay easy."
+SWAP_OR_REST: Final = "make today rest or an easy spin"
+SWAP_OR_EASIER: Final = "ride the easier version below"
+SWAP_OR_PICK: Final = "pick easy Zone 2 or tempo below"
+SWAP_OR_SPIN: Final = "ride the easy spin"
+
 NOT_READY: Final = "Not ready yet"
 NOT_READY_LINE: Final = "Today's call lands once your overnight data has synced."
 
@@ -279,6 +310,14 @@ STATE_HEAD_COLD: Final = 20
 STATE_NOT_ENOUGH_DATA: Final = 21
 #: Batch 364: a rest day graded without the night's data.
 STATE_REST_NOT_ENOUGH_DATA: Final = 22
+#: Batch 415: a move for today is on offer, in front of states 5, 6, 8 or 10.
+STATE_SWAP_RECOMMENDED: Final = 23
+
+#: The calls a later day's move is not said beside: a health warning, a holiday ("the plan
+#: picks up when you're home"), no plan loaded, and no call yet.
+_NO_WEEK_MOVE: Final = frozenset(
+    {STATE_HEALTH_WARNING, STATE_HOLIDAY, STATE_NO_SESSION_PLANNED, STATE_NOT_READY}
+)
 
 _REST_STATES: Final[dict[str, int]] = {
     READING_RECOVERED: STATE_REST_RECOVERED,
@@ -302,7 +341,12 @@ _LADDER_HARD_TYPES: Final = frozenset({"bike_vo2", "bike_sweet_spot", "bike_thre
 
 @dataclass(frozen=True, slots=True)
 class TodaysCall:
-    """One morning's call: its state, headline, line, reading and look."""
+    """One morning's call: its state, headline, line, reading and look.
+
+    ``week_move`` (Batch 415) is the one sentence added while a later day's session has a
+    move on offer. ``move_lines`` is how that morning's plan lines open: the same move, then
+    the second choice. They are the plan lines' words, so they are not stored with the call.
+    """
 
     state: int
     key: str
@@ -310,13 +354,15 @@ class TodaysCall:
     line: str
     reading: str
     look: str
+    week_move: str | None = None
+    move_lines: tuple[str, ...] = ()
 
     @property
     def reading_words(self) -> str:
         return READING_WORDS[self.reading]
 
     def to_packet(self) -> dict[str, Any]:
-        return {
+        packet = {
             "state": self.state,
             "key": self.key,
             "headline": self.headline,
@@ -325,6 +371,28 @@ class TodaysCall:
             "readingWords": self.reading_words,
             "look": self.look,
         }
+        # Present only while a later day's session has a move on offer.
+        if self.week_move is not None:
+            packet["weekMove"] = self.week_move
+        return packet
+
+
+@dataclass(frozen=True, slots=True)
+class _Move:
+    """The move a morning offers (``verdict.swapSuggestion``), as it is said to him."""
+
+    is_today: bool
+    day: str
+    weekday: str
+    ride: str
+
+    @property
+    def today_line(self) -> str:
+        return SWAP_TODAY_LINE.format(weekday=self.weekday, ride=self.ride)
+
+    @property
+    def week_line(self) -> str:
+        return SWAP_WEEK_LINE.format(day=self.day, weekday=self.weekday, ride=self.ride)
 
 
 @dataclass(frozen=True, slots=True)
@@ -450,8 +518,77 @@ def _call(state: int, key: str, headline: str, line: str, reading: str, look: st
     )
 
 
-def todays_call(packet: Any, *, in_plan_week: bool | None = None) -> TodaysCall:
+def _day(value: Any) -> date | None:
+    try:
+        return date.fromisoformat(value) if isinstance(value, str) else None
+    except ValueError:
+        return None
+
+
+def _move(packet: Mapping[str, Any]) -> _Move | None:
+    """The move this morning offers, or ``None`` (Batch 415)."""
+
+    swap = _mapping(_mapping(packet.get("verdict")).get("swapSuggestion"))
+    weekday = swap.get("moveToWeekday")
+    if not swap.get("hardWorkoutId") or not isinstance(weekday, str) or not weekday:
+        return None
+    subject, hard = _day(packet.get("subjectDate")), _day(swap.get("hardDate"))
+    tomorrow = subject is not None and hard == subject + timedelta(days=1)
+    return _Move(
+        # A move stored without its day (before Batch 182) was always today's.
+        is_today=hard is None or hard == subject,
+        day="tomorrow's" if tomorrow or hard is None else f"{hard.strftime('%A')}'s",
+        weekday=weekday,
+        ride="easy ride" if swap.get("bringForwardIsEasy") is True else "ride",
+    )
+
+
+def _or_swap(call: TodaysCall, move: _Move | None, *, why: str, otherwise: str) -> TodaysCall:
+    """``call``, or on a morning with a move for today, that move first (Batch 415).
+
+    ``why`` and ``otherwise`` are the call's own reason and its own thing to do, which
+    becomes the second choice. The reading and the look stay the call's.
+    """
+
+    if move is None or not move.is_today:
+        return call
+    second = SWAP_OTHERWISE_LINE.format(otherwise=otherwise)
+    return replace(
+        call,
+        state=STATE_SWAP_RECOMMENDED,
+        key="swap_recommended",
+        headline=SWAP_RECOMMENDED,
+        line=f"{why} {move.today_line} {second}",
+        move_lines=(move.today_line, second),
+    )
+
+
+def todays_call(
+    packet: Any, *, in_plan_week: bool | None = None, move_on_offer: bool = True
+) -> TodaysCall:
     """The call for one stored morning (313.3). Pure and deterministic.
+
+    ``move_on_offer`` (Batch 415): ``False`` gives the call the morning would have had
+    without the move it suggests, for a move he has taken, or can no longer take.
+    """
+
+    packet = _mapping(packet)
+    move = _move(packet) if move_on_offer else None
+    call = _pick_call(packet, in_plan_week=in_plan_week, move=move)
+    if move is None or call.state == STATE_SWAP_RECOMMENDED:
+        return call
+    if move.is_today:
+        # The call keeps its own words; the plan lines still open with the move.
+        return replace(call, move_lines=(move.today_line,))
+    if call.state in _NO_WEEK_MOVE:
+        return call
+    return replace(call, week_move=move.week_line, move_lines=(move.week_line,))
+
+
+def _pick_call(
+    packet: Mapping[str, Any], *, in_plan_week: bool | None, move: _Move | None
+) -> TodaysCall:
+    """The state the morning is in, and its words.
 
     The order is the draft's: a health warning first, on any day; then a holiday or a
     rest day; then a day with nothing planned; then the session actions, the most
@@ -459,7 +596,6 @@ def todays_call(packet: Any, *, in_plan_week: bool | None = None) -> TodaysCall:
     hard work, offer shorter, move or hold, hold the targets, as planned).
     """
 
-    packet = _mapping(packet)
     verdict = _mapping(packet.get("verdict"))
     status = _status(verdict.get("status"))
     if status is None:
@@ -553,13 +689,18 @@ def todays_call(packet: Any, *, in_plan_week: bool | None = None) -> TodaysCall:
                 LOOK_RECOVER,
             )
         if any(session.action == "recovery" and session.is_hard for session in sessions):
-            return _call(
-                STATE_RECOVERY_DAY,
-                "recovery_day",
-                RECOVERY_DAY,
-                RECOVERY_DAY_LINE,
-                reading,
-                LOOK_RECOVER,
+            return _or_swap(
+                _call(
+                    STATE_RECOVERY_DAY,
+                    "recovery_day",
+                    RECOVERY_DAY,
+                    RECOVERY_DAY_LINE,
+                    reading,
+                    LOOK_RECOVER,
+                ),
+                move,
+                why=SWAP_STILL_RECOVERING,
+                otherwise=SWAP_OR_REST,
             )
         if "shortened_zone2" in actions:
             return _call(
@@ -598,7 +739,12 @@ def todays_call(packet: Any, *, in_plan_week: bool | None = None) -> TodaysCall:
     if "recovery" in actions:
         # Below Red only what follows a symptom (Batch 303) makes a hard session an
         # easy spin: an easy day back after a fever, or an unanswered chest question.
-        return _call(STATE_EASY_DAY, "easy_day", EASY_DAY, EASY_DAY_LINE, reading, LOOK_RECOVER)
+        return _or_swap(
+            _call(STATE_EASY_DAY, "easy_day", EASY_DAY, EASY_DAY_LINE, reading, LOOK_RECOVER),
+            move,
+            why=SWAP_AFTER_SYMPTOMS,
+            otherwise=SWAP_OR_SPIN,
+        )
     # Batch 336: a test is moved or ridden as planned, before any other session's call.
     if "move_test" in actions:
         return _call(
@@ -611,24 +757,34 @@ def todays_call(packet: Any, *, in_plan_week: bool | None = None) -> TodaysCall:
         )
     if "pick_zone2_or_tempo" in actions:
         cause = _FEEL_CAUSE if _tired_cause(verdict) == "feel" else _SLEEP_CAUSE
-        return _call(
-            STATE_EASY_OR_TEMPO,
-            "easy_or_tempo",
-            EASY_OR_TEMPO,
-            EASY_OR_TEMPO_LINE.format(cause=cause),
-            reading,
-            LOOK_ADJUST,
+        return _or_swap(
+            _call(
+                STATE_EASY_OR_TEMPO,
+                "easy_or_tempo",
+                EASY_OR_TEMPO,
+                EASY_OR_TEMPO_LINE.format(cause=cause),
+                reading,
+                LOOK_ADJUST,
+            ),
+            move,
+            why=f"{cause}.",
+            otherwise=SWAP_OR_PICK,
         )
     if "ease_hard" in actions:
         # Batch 406: a recovered morning eases a hard ride only on one of his first mornings
         # home after a holiday, so its line names that rather than fatigue.
-        return _call(
-            STATE_TAKE_THE_EDGE_OFF,
-            "take_the_edge_off",
-            TAKE_THE_EDGE_OFF,
-            TAKE_THE_EDGE_OFF_RETURN_LINE if back else TAKE_THE_EDGE_OFF_LINE,
-            reading,
-            LOOK_ADJUST,
+        return _or_swap(
+            _call(
+                STATE_TAKE_THE_EDGE_OFF,
+                "take_the_edge_off",
+                TAKE_THE_EDGE_OFF,
+                TAKE_THE_EDGE_OFF_RETURN_LINE if back else TAKE_THE_EDGE_OFF_LINE,
+                reading,
+                LOOK_ADJUST,
+            ),
+            move,
+            why=SWAP_JUST_BACK if back else SWAP_SOME_FATIGUE,
+            otherwise=SWAP_OR_EASIER,
         )
     if "offer_shorter" in actions:
         cause = _FEEL_CAUSE if _tired_cause(verdict) == "feel" else _SLEEP_CAUSE
@@ -680,8 +836,51 @@ def todays_call(packet: Any, *, in_plan_week: bool | None = None) -> TodaysCall:
     return _call(STATE_GREEN_LIGHT, "green_light", GREEN_LIGHT, line, reading, LOOK_GO)
 
 
+def lines_with_move(lines: Sequence[str], call: TodaysCall, *, instead: Sequence[str]) -> list[str]:
+    """The day's plan lines, opening with the move the morning offers (Batch 415).
+
+    The brief is told them and Home lists them under the ride. The move used to come first
+    and the ride's own change after it, as one more order. ``instead`` names the lines that
+    say, as an order, what "If you'd rather not…" now says as the second choice; they go on
+    a morning whose call is the move.
+    """
+
+    dropped = frozenset(instead) if call.state == STATE_SWAP_RECOMMENDED else frozenset()
+    return [*call.move_lines, *(line for line in lines if line not in dropped)]
+
+
+def lines_beside_move(lines: Sequence[str], call: TodaysCall) -> list[str]:
+    """The lines for the box over the ride's own button, while the move is open (Batch 415).
+
+    That button approves the easier ride. The move has its own card and its own button, so
+    its sentence in this box would read as what the button does.
+    """
+
+    move = call.move_lines[:1]
+    return [line for line in lines if line not in move]
+
+
+def lines_without_move(
+    lines: Sequence[str], call: TodaysCall, *, orders: Mapping[str, str]
+) -> list[str]:
+    """The same lines once the move can no longer be taken (Batch 415).
+
+    What was the second choice is the day's order again: ``orders`` gives, for each
+    ``otherwise`` that stood in for one, the plan line that says it.
+    """
+
+    kept = [line for line in lines if line not in call.move_lines]
+    said = " ".join(call.move_lines)
+    order = next((line for otherwise, line in orders.items() if otherwise in said), None)
+    return [order, *kept] if order is not None and order not in kept else kept
+
+
 def stored_call(packet: Any, *, in_plan_week: bool | None = None) -> TodaysCall:
-    """The call a morning stored, or the same rule read from its stored fields."""
+    """The call a morning stored, or the same rule read from its stored fields.
+
+    A morning stored without its call is one from before 5 Oct 2026, read as it would have
+    been then: no call led with a move before Batch 415.
+    """
 
     stored = _mapping(_mapping(packet).get("todaysCall"))
     if isinstance(stored.get("state"), int) and isinstance(stored.get("headline"), str):
@@ -694,8 +893,11 @@ def stored_call(packet: Any, *, in_plan_week: bool | None = None) -> TodaysCall:
                 line=str(stored.get("line") or ""),
                 reading=reading,
                 look=str(stored.get("look") or LOOK_NEUTRAL),
+                week_move=(
+                    str(stored["weekMove"]) if isinstance(stored.get("weekMove"), str) else None
+                ),
             )
-    return todays_call(packet, in_plan_week=in_plan_week)
+    return todays_call(packet, in_plan_week=in_plan_week, move_on_offer=False)
 
 
 def needs_plan_week(packet: Any) -> bool:

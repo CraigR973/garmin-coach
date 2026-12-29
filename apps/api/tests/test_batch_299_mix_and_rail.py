@@ -108,7 +108,6 @@ def _mix(status: str, actions: dict[str, str] | None, **kwargs: Any) -> Any:
     sessions = kwargs.pop("sessions", None) or _w12()
     return mix_for_verdict(
         sessions,
-        [],
         subject_date=THU,
         verdict_status=status,
         swap=None,

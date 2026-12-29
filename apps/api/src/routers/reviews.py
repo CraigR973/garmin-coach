@@ -58,6 +58,10 @@ class StrengthSummary(BaseModel):
     trendReason: str
     sessions4w: int
     sessionsPerWeek4w: float
+    # Batch 415: his dumbbell sessions and his circuits, counted apart; the two counts above
+    # hold both.
+    loadedSessions4w: int
+    circuitSessions4w: int
     sessions12w: int
     sourceState: str
     zeroInterpretation: str | None
@@ -145,6 +149,8 @@ def _data(
             trendReason=preview.strength_brief.trend_reason,
             sessions4w=preview.strength_brief.window_4w.session_count,
             sessionsPerWeek4w=preview.strength_brief.window_4w.sessions_per_week,
+            loadedSessions4w=preview.strength_brief.window_4w.loaded_sessions,
+            circuitSessions4w=preview.strength_brief.window_4w.circuit_sessions,
             sessions12w=preview.strength_brief.window_12w.session_count,
             sourceState=(
                 "tracked_strength_activity_present"

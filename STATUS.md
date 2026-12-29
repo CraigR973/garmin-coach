@@ -6,6 +6,13 @@
 
 ## Now
 
+**29 Dec — Batch 415 is built: the move the app would rather he made comes first, and the brief drops the app's own words (Decision #545).** The second of the three releases in the plan Craig approved on 28 Dec. When a morning would rather Mark moved a hard session, Home's call, the plan lines the brief is written from, the action card and the week's box now all say so in the same words, with the button. One rule (`services/move_offer.py`) says when a move can still be taken, so none of them offers one he has taken or passed over. Code only: no prompt change, no paid run, no migration.
+- *A move for a later day* is on Home again. Since Batch 335 it had been stored but shown on no screen.
+- *The brief* has his usual range for Body Battery at the end of the day and for all-day stress, from the first nightly refresh after the release; one figure for the week's HRV, Garmin's; and no age verdict on REM.
+- *The word check* now looks for "floor", "signal" and their like, so its repair call (about 1.6 cents) runs on more mornings: about 20 cents a month. A word left after it reaches Craig by the brief-check alert that was there.
+- *Reviews* counts dumbbell sessions and circuits apart. *The Sunday email* lists the points nobody is on.
+- *When Home, the brief page and the Week page seem to disagree about a move,* start at `open_move_offer`: they all read it. A past day keeps the words it was given.
+
 **29 Dec — Batch 414 is live: the reads after exercise are told what he was set and what he did ([PR #523](https://github.com/CraigR973/garmin-coach/pull/523), `1ae061d1`, Decision #544).** It is the first of three releases, one a day, in the plan for the queue's open points; Craig approved all seven of its decisions on 28 Dec, and said again that the repo stays public. The app now works out which activity did which planned session, how much of each part of a ride was ridden, which dumbbells are done, what each morning reading covers and where a hard ride can move to, and says so in plain words. Its own marking stays in the stored packet and is no longer sent to the model. Ride prompt v25, strength prompt v15.
 - *A second ride of a day* is read on its own and waits on Home on its own. It used to be graded against the session the first ride had done.
 - *Trial:* $0.88 of the $1 agreed. Nine stored sessions read afresh from their own data; after the fixes the trial led to, none makes the mistakes it was filed for and none has a marking word left.
@@ -3240,6 +3247,7 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 
 ## Log
 
+- **29 Dec — Built Batch 415** (Decision #545): a move on offer leads today's call and every screen names the same one, and the brief loses the app's own words. The second of the three releases in the plan Craig approved on 28 Dec.
 - **29 Dec — Shipped Batch 414** (PR #523, `1ae061d1`, Decision #544): the reads after exercise are told what he was set and what he did; ride v25, strength v15. The first of three releases in the plan Craig approved on 28 Dec.
 - **28 Dec — Shipped Batch 338** (PR #520, `c49bf854`; PR #521; Decision #543): part two puts invented readings in the test data, and nine rules only the old season had held have tests of their own.
 - **28 Dec — Batch 338, part one** (PR #520, Decision #543): names, account numbers, places, notes and quoted sentences in the tests, samples and defaults are invented ones; a guard test and a written rule keep them so.

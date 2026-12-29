@@ -79,7 +79,7 @@ const CALLS = {
     state: 11,
     key: 'off_the_bike',
     headline: 'Take today off the bike',
-    line: 'An acute recovery signal rules out riding today.',
+    line: "This morning's readings rule out riding today.",
     reading: 'recovered',
     readingWords: 'Recovered',
     look: 'warning',
@@ -376,7 +376,7 @@ describe('morning brief page', () => {
     );
 
     expect(await screen.findByText('Take today off the bike')).toBeTruthy();
-    expect(screen.getByText('An acute recovery signal rules out riding today.')).toBeTruthy();
+    expect(screen.getByText("This morning's readings rule out riding today.")).toBeTruthy();
     const alert = screen.getByRole('alert');
     expect(within(alert).getByText('Why this needs rest')).toBeTruthy();
     expect(within(alert).getByText(/resting heart rate is 51/i)).toBeTruthy();

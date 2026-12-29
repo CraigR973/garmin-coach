@@ -292,7 +292,8 @@ STATES: dict[str, tuple[dict[str, Any], tuple[int, str, str, str, str]]] = {
         (
             11,
             "Take today off the bike",
-            "An acute recovery signal rules out riding today.",
+            # Batch 415: it was "An acute recovery signal rules out riding today."
+            "This morning's readings rule out riding today.",
             "Some fatigue",
             LOOK_WARNING,
         ),
@@ -388,6 +389,7 @@ def test_each_state_reads_as_signed_off(name: str) -> None:
 
 
 def test_every_one_of_the_17_states_is_reachable() -> None:
+    # The later ones (18 to 23) are pinned where they were added.
     assert {expected[0] for _, expected in STATES.values()} == set(range(1, 18))
 
 

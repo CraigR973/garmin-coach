@@ -398,7 +398,8 @@ async def _offers(session: AsyncSession, user: Profile, morning: Analysis) -> tu
         planned_workouts=workouts,
         deliveries=await DailyLoopService(session)._deliveries(user.id, workouts),
     )
-    return await _with_live_offers(session, user, snapshot, _serialize_analysis(morning)), snapshot
+    serialized = _serialize_analysis(morning)
+    return await _with_live_offers(session, user, snapshot, serialized, today=THU), snapshot
 
 
 @pytest.mark.asyncio
@@ -424,7 +425,20 @@ async def test_the_swap_offer_goes_once_either_fix_is_taken(db_conn: AsyncConnec
         assert before.swapSuggestion is not None
         assert [a["kind"] for a in before.todayActions] == ["apply_swap", "approve_ride"]
         assert _sweet_spot_bucket(before.weeklyMix)["atRisk"] is True
-        assert before.weeklyMix["shortfall"]["bucket"] == "sweet_spot"
+        # Batch 415: while the move is on offer the week's box holds it, not made yet, and
+        # not the morning's line that read as if it had been.
+        assert before.weeklyMix["shortfall"] is None
+        assert before.weeklyMix["move"] == {
+            "bucket": "sweet_spot",
+            "label": "Sweet Spot",
+            "workoutId": str(thursday.id),
+            "moveToDate": SAT.isoformat(),
+            "moveToWeekday": "Saturday",
+            "message": (
+                "Not moved yet: your Sweet Spot session is still on Thursday. Swap it with "
+                "Saturday's easy ride and you keep both this week."
+            ),
+        }
 
         # He approves the easier ride: the move offer goes (choose one).
         await service.regenerate_for_verdict(user, THU, analysis=morning)
@@ -433,6 +447,12 @@ async def test_the_swap_offer_goes_once_either_fix_is_taken(db_conn: AsyncConnec
         assert approved is not None
         assert approved.swapSuggestion is None
         assert [a["kind"] for a in approved.todayActions] == ["approve_ride"]
+        # Batch 415: and the box stops suggesting the move he has turned down.
+        assert "move" not in approved.weeklyMix
+        assert approved.weeklyMix["shortfall"]["message"] == (
+            "No Sweet Spot session this week. That's the right call while you're recovering, "
+            "not a gap to make up."
+        )
 
 
 @pytest.mark.asyncio
@@ -475,6 +495,7 @@ async def test_after_the_move_the_week_mix_and_the_alert_read_the_live_week(
         assert [a["kind"] for a in after.todayActions] == ["approve_ride"]
         assert _sweet_spot_bucket(after.weeklyMix)["atRisk"] is False
         assert after.weeklyMix["shortfall"] is None
+        assert "move" not in after.weeklyMix
         assert await StateChangeCoachService(session)._candidates(user, as_of=THU) == []
 
 

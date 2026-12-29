@@ -43,18 +43,6 @@ export interface MetricBaselineRow {
   reliabilityStartDate?: string | null;
   basis?: string;
   unavailableReason?: string;
-  /** Batch 230: the population frame for a metric that also has a personal one
-   *  (REM today), so a night that is normal for him and below the band reads as
-   *  both rather than as neither. Server-computed from the same age row the
-   *  Sleep page's stage table renders, so the two cannot disagree. */
-  ageFrame?: {
-    ageBand: string;
-    bandLow: number;
-    bandHigh: number;
-    unit?: string;
-    tone: Tone;
-    descriptor: string;
-  };
 }
 
 export interface AgeComparisonRow {
@@ -146,6 +134,8 @@ const WHOLE_NUMBER_METRICS = new Set([
   'hrv_7_day_avg_ms',
   'body_battery_charge',
   'body_battery_drain',
+  'body_battery_end',
+  'stress_avg',
   'average_spo2_pct',
   'average_respiration',
 ]);
@@ -186,11 +176,9 @@ function printedRow(row: MetricBaselineRow): MetricBaselineRow {
 // Which baseline metric an age-norm row lines up against. Resting HR shares a
 // key; the age HRV norm is overnight RMSSD, which we sit against the 7-day HRV
 // baseline. VO₂max has no nightly baseline, so it appends as an age-only row.
-// REM stays absent here, but not for Batch 227's reason: this map joins
-// `ageComparison.rows`, and REM's age row lives in `sleepRows`. Batch 230 gives
-// it the band through the server-computed `ageFrame` on its baseline row
-// instead, so the frame reaches every surface rather than only `/sleep`, where
-// `SleepStageAgeTable` happens to render.
+// REM stays absent: its age band is on the Sleep page's stage table
+// (`SleepStageAgeTable`). Batch 230 put the band on this table too; Batch 415 took it off
+// (Craig, 28 Dec 2026), so here REM is read against his own usual range.
 const AGE_TO_BASELINE_KEY: Record<string, string> = {
   resting_heart_rate_bpm: 'resting_heart_rate_bpm',
   hrv_overnight_ms: 'hrv_7_day_avg_ms',
@@ -355,7 +343,7 @@ export function MetricComparisonTable({
   const reliabilityNote = baselineRows.some(
     (r) => (r.excludedSampleCount ?? 0) > 0 && r.reliabilityStartDate,
   );
-  const hasAge = rows.some((r) => r.age != null || r.baseline?.ageFrame != null);
+  const hasAge = rows.some((r) => r.age != null);
 
   return (
     <div className="space-y-3">
@@ -386,7 +374,6 @@ export function MetricComparisonTable({
               // metrics have no age norm — so it folds into a per-row descriptor
               // that only renders when this metric actually has one.
               const age = row.age ? ageDiff(row.age) : null;
-              const ageFrame = row.baseline?.ageFrame ?? null;
               const primaryStatus = diff ?? age;
               return (
                 <tr key={row.key} className="border-t border-border">
@@ -437,23 +424,6 @@ export function MetricComparisonTable({
                         {diff && age && (
                           <div className={cn('mt-0.5 text-sm font-medium', toneText[age.tone])}>
                             {age.text} for your age
-                          </div>
-                        )}
-                        {/* Batch 230: the population frame for a row whose age
-                            comparison does not come through `ageComparison.rows`
-                            (REM). Rendered with the band's own numbers, so "in
-                            range" above it can only mean the personal range. */}
-                        {ageFrame && (
-                          <div
-                            className={cn(
-                              'mt-0.5 inline-flex items-center justify-end gap-1 text-sm font-medium',
-                              toneText[ageFrame.tone],
-                            )}
-                          >
-                            <ToneIcon tone={ageFrame.tone} className="h-3 w-3" />
-                            {ageFrame.descriptor} ({fmt(ageFrame.bandLow)}–
-                            {fmt(ageFrame.bandHigh)}
-                            {ageFrame.unit ?? ''})
                           </div>
                         )}
                       </>

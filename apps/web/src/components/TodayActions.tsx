@@ -47,9 +47,13 @@ const ICONS: Record<TodayAction['kind'], LucideIcon> = {
 export function TodayActions({
   actions,
   workouts,
+  recommendsMove = false,
 }: {
   actions: readonly TodayAction[];
   workouts: readonly TodayWorkout[];
+  /** Batch 415: today's call recommends the move, so the solid button is the move's and the
+   *  easier ride, the second choice, is outlined. */
+  recommendsMove?: boolean;
 }) {
   const queryClient = useQueryClient();
   const zwiftRail = useZwiftRail();
@@ -103,6 +107,7 @@ export function TodayActions({
           <Button
             type="button"
             size="sm"
+            variant={recommendsMove ? 'outline' : 'default'}
             disabled={busy}
             onClick={() => approveMutation.mutate({ workoutId })}
           >
@@ -130,7 +135,7 @@ export function TodayActions({
                   key={choice.variant}
                   type="button"
                   size="sm"
-                  variant={choice.variant === 'zone2' ? 'default' : 'outline'}
+                  variant={choice.variant === 'zone2' && !recommendsMove ? 'default' : 'outline'}
                   disabled={busy}
                   onClick={() => approveMutation.mutate({ workoutId, variant: choice.variant })}
                 >
@@ -151,7 +156,7 @@ export function TodayActions({
           <Button
             type="button"
             size="sm"
-            variant="outline"
+            variant={recommendsMove ? 'default' : 'outline'}
             disabled={busy}
             onClick={() => swapMutation.mutate({ workoutId, targetDate })}
           >

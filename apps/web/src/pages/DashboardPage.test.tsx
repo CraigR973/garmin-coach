@@ -51,7 +51,7 @@ const OFF_THE_BIKE_CALL = {
   state: 11,
   key: 'off_the_bike',
   headline: 'Take today off the bike',
-  line: 'An acute recovery signal rules out riding today.',
+  line: "This morning's readings rule out riding today.",
   reading: 'some_fatigue',
   readingWords: 'Some fatigue',
   look: 'warning',
@@ -636,7 +636,7 @@ describe('DashboardPage', () => {
     renderPage(withAcuteBoundary);
 
     expect(await screen.findByText('Take today off the bike')).toBeTruthy();
-    expect(screen.getByText('An acute recovery signal rules out riding today.')).toBeTruthy();
+    expect(screen.getByText("This morning's readings rule out riding today.")).toBeTruthy();
     const alert = screen.getByRole('alert');
     expect(within(alert).getByText('Why this needs rest')).toBeTruthy();
     expect(within(alert).getByText(/overnight HRV is 28 ms/i)).toBeTruthy();
@@ -2671,5 +2671,108 @@ describe('Batch 372 — one immediate pick and an honest completed day', () => {
     if (!screen.queryByTestId('no-plan-loaded')) await user.click(screen.getByRole('button', { name: /Rest day/i }));
     expect(await screen.findByTestId('no-plan-loaded')).toBeTruthy();
     expect(screen.queryByText(/Rest is still the plan today/)).toBeNull();
+  });
+});
+
+// Batch 415 (docs/drafts/2026-12-28-batch-415-wording.md): when the app would rather he moved
+// a session, Home says so first, with the buttons for it, before he has opened the brief.
+describe('Batch 415 — a move on offer', () => {
+  const SWAP_CALL = {
+    state: 23,
+    key: 'swap_recommended',
+    headline: 'Swap recommended',
+    line: "Your body's still recovering. Swap today's hard session with Saturday's easy ride and you keep both this week. If you'd rather not, make today rest or an easy spin.",
+    reading: 'still_recovering',
+    readingWords: 'Still recovering',
+    look: 'recover',
+  };
+  const REST_CALL = {
+    state: 14,
+    key: 'rest_day',
+    headline: 'Rest day',
+    line: "Well timed — your body's still recovering, and rest is exactly what it needs.",
+    reading: 'still_recovering',
+    readingWords: 'Still recovering',
+    look: 'recover',
+    weekMove: "One for the week: swap tomorrow's hard session with Saturday's easy ride.",
+  };
+  const move = (title: string, targetDate: string) => ({
+    kind: 'apply_swap' as const,
+    title,
+    detail: 'Pull Easy Zone 2 forward.',
+    plannedWorkoutId: WORKOUT_ID,
+    targetDate,
+  });
+  const unreadCta = () => screen.getByLabelText('Your morning brief is ready — read it');
+
+  it('leads with the move and both choices while the brief is unread', async () => {
+    renderPage(buildSnapshot((snapshot) => {
+      const workout = snapshot.data.plannedWorkouts[0];
+      workout.delivery = { liveStatus: 'pushed', intervalsEventId: 'synthetic', changed: true, adjustment: {} };
+      snapshot.data.morningAnalysis!.todaysCall = SWAP_CALL;
+      snapshot.data.morningAnalysis!.todayActions = [
+        move('Move Tempo ride from Tuesday to Saturday', '2026-06-27'),
+        { kind: 'approve_ride', title: "Approve today's eased ride", plannedWorkoutId: workout.id },
+        { kind: 'sleep', title: 'Add a wind-down breathwork session tonight', href: '/sleep' },
+      ];
+    }));
+
+    const hero = await screen.findByTestId('todays-call');
+    expect(within(hero).getByText('Swap recommended')).toBeTruthy();
+    expect(within(hero).getByText(`Good morning, Mark. ${SWAP_CALL.line}`)).toBeTruthy();
+    expect(within(hero).queryByTestId('call-week-move')).toBeNull();
+
+    // The move first, then the easier ride, in one "Choose one" card above "Read it".
+    const card = screen.getByTestId('choose-one');
+    expect(within(card).getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Apply',
+      'Approve',
+    ]);
+    // The solid button is the one the call recommends.
+    expect(
+      within(card).getAllByRole('button').map((button) => button.className.includes('text-on-primary')),
+    ).toEqual([true, false]);
+    expect(card.compareDocumentPosition(unreadCta()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The other nudges wait for the brief, as before.
+    expect(screen.queryByText('Add a wind-down breathwork session tonight')).toBeNull();
+    expect(screen.getAllByTestId('today-actions')).toHaveLength(1);
+  });
+
+  it("keeps a rest day's headline, adds the week's move, and shows its button", async () => {
+    const user = userEvent.setup();
+    renderPage(buildSnapshot((snapshot) => {
+      snapshot.data.plannedWorkouts = [];
+      snapshot.data.morningAnalysis!.todaysCall = REST_CALL;
+      snapshot.data.morningAnalysis!.todayActions = [
+        move('Move VO2 5x4 from Wednesday to Saturday', '2026-06-27'),
+      ];
+    }));
+
+    const hero = await screen.findByTestId('todays-call');
+    expect(within(hero).getByText('Rest day')).toBeTruthy();
+    expect(within(hero).getByTestId('call-week-move').textContent).toBe(
+      `${REST_CALL.weekMove} The button's below.`,
+    );
+    expect(unreadCta()).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    await waitFor(() =>
+      expect(apiFetchMock).toHaveBeenCalledWith(
+        `/api/v1/workout-delivery/planned-workouts/${WORKOUT_ID}/swap`,
+        expect.objectContaining({ method: 'POST', body: JSON.stringify({ targetDate: '2026-06-27' }) }),
+      ),
+    );
+  });
+
+  it('an eased ride with no move still waits for the brief', async () => {
+    renderPage(buildSnapshot((snapshot) => {
+      const workout = snapshot.data.plannedWorkouts[0];
+      workout.delivery = { liveStatus: 'pushed', intervalsEventId: 'synthetic', changed: true, adjustment: {} };
+      snapshot.data.morningAnalysis!.todayActions = [
+        { kind: 'approve_ride', title: "Approve today's eased ride", plannedWorkoutId: workout.id },
+      ];
+    }));
+
+    expect(await screen.findByLabelText('Your morning brief is ready — read it')).toBeTruthy();
+    expect(screen.queryByTestId('today-actions')).toBeNull();
   });
 });

@@ -191,6 +191,56 @@ describe('WeekAheadPage', () => {
     dailyLoopMock.value = null;
   });
 
+  // Batch 415: the box said "VO2 → Sat" with nothing on the page to do it with.
+  it("moves the session from the week's box in one tap", async () => {
+    const VO2_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const message =
+      "Not moved yet: your VO2 session is still on Tuesday. Swap it with Saturday's easy ride and you keep both this week.";
+    dailyLoopMock.value = {
+      data: {
+        morningAnalysis: {
+          weeklyMix: {
+            weekStart: '2026-06-22',
+            buckets: [{ bucket: 'vo2', label: 'VO2', target: 1, done: 0, due: 1, atRisk: true }],
+            shortfall: null,
+            move: {
+              bucket: 'vo2',
+              label: 'VO2',
+              workoutId: VO2_ID,
+              moveToDate: '2026-06-27',
+              moveToWeekday: 'Saturday',
+              message,
+            },
+          },
+        },
+      },
+    };
+    apiFetchMock.mockImplementation((path: string) => {
+      if (path === '/api/v1/plan-actions/schedule?start_date=2026-06-22&days=14') return Promise.resolve(schedule);
+      if (path === `/api/v1/workout-delivery/planned-workouts/${VO2_ID}/swap`) return Promise.resolve({});
+      return Promise.reject(new Error(`Unexpected request: ${path}`));
+    });
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <WeekAheadPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('VO2 0/1, move to Sat?')).toBeTruthy();
+    expect(screen.getByText(message)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Move it to Saturday' }));
+    await waitFor(() =>
+      expect(apiFetchMock).toHaveBeenCalledWith(
+        `/api/v1/workout-delivery/planned-workouts/${VO2_ID}/swap`,
+        { method: 'POST', body: JSON.stringify({ targetDate: '2026-06-27' }) },
+      ),
+    );
+    dailyLoopMock.value = null;
+  });
+
   it('marks the local day as Today across the BST/UTC boundary (Batch 138)', async () => {
     // 2026-06-23 23:30 UTC is 2026-06-24 00:30 BST — locally already Wednesday the
     // 24th. The old `new Date().toISOString().slice(0,10)` returned the UTC date

@@ -71,6 +71,46 @@ describe('TodaysCallHero', () => {
     expect(hero.textContent ?? '').not.toMatch(/\b(amber|red|verdict)\b/i);
   });
 
+  // Batch 415: signed off by Craig, 28 Dec 2026 (docs/drafts/2026-12-28-batch-415-wording.md).
+  describe("a later day's move", () => {
+    const restDay = call({
+      state: 14,
+      key: 'rest_day',
+      headline: 'Rest day',
+      line: "Well timed — your body's still recovering, and rest is exactly what it needs.",
+      reading: 'still_recovering',
+      readingWords: 'Still recovering',
+      look: 'recover',
+      weekMove: "One for the week: swap tomorrow's hard session with Saturday's easy ride.",
+    });
+
+    it('keeps the headline and adds one sentence, saying where its button is', () => {
+      render(<TodaysCallHero call={restDay} moveBelow />);
+
+      expect(screen.getByText('Rest day')).toBeTruthy();
+      expect(screen.getByText(restDay.line)).toBeTruthy();
+      expect(screen.getByTestId('call-week-move').textContent).toBe(
+        "One for the week: swap tomorrow's hard session with Saturday's easy ride. The button's below.",
+      );
+    });
+
+    it('does not point to a button that is not on the screen', () => {
+      render(<TodaysCallHero call={restDay} />);
+      expect(screen.getByTestId('call-week-move').textContent).toBe(restDay.weekMove);
+    });
+
+    it('stays while the move is on offer after today is done', () => {
+      render(<TodaysCallHero call={restDay} completedLine="Easy ride logged." moveBelow />);
+      expect(screen.getByText('Easy ride logged.')).toBeTruthy();
+      expect(screen.getByTestId('call-week-move')).toBeTruthy();
+    });
+
+    it('is absent from a call with no move', () => {
+      render(<TodaysCallHero call={call({})} moveBelow />);
+      expect(screen.queryByTestId('call-week-move')).toBeNull();
+    });
+  });
+
   it('puts the greeting in front of the line on Home', () => {
     render(<TodaysCallHero call={call({})} lead="Good morning, Mark." />);
 

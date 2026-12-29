@@ -151,7 +151,6 @@ function ReviewBody({
 }) {
   const { rollup, strength, insights, review, dissents } = data;
   const planSourceNote = rollup.adherence.zeroInterpretation;
-  const strengthSourceNote = strength.zeroInterpretation ?? strength.trendReason;
 
   return (
     <div className="space-y-4">
@@ -213,14 +212,12 @@ function ReviewBody({
         <SummaryCard
           icon={<Dumbbell className="h-4 w-4 text-primary" aria-hidden />}
           title="Strength & signals"
-          trend={strength.trend}
           rows={[
-            ['Sessions (4w)', String(strength.sessions4w)],
-            ['Per week (4w)', String(strength.sessionsPerWeek4w)],
+            ...strengthRows(strength),
             ['Source', sourceLabel(strength.sourceState)],
             ['Fitness trend', insights.ftpDriftStatus],
           ]}
-          note={strengthSourceNote}
+          note={strength.zeroInterpretation ?? undefined}
         />
       </div>
 
@@ -276,6 +273,23 @@ function ReviewBody({
       </Card>
     </div>
   );
+}
+
+/** Batch 415: his dumbbell sessions and his circuits apart, each with its weekly rate. They
+ *  were one count, and the trend and its sentence still count both, so neither is shown. */
+function strengthRows(
+  strength: ReviewEnvelope['data']['strength'],
+): ReadonlyArray<readonly [string, string]> {
+  const { loadedSessions4w: dumbbells, circuitSessions4w: circuits } = strength;
+  if (dumbbells === undefined || circuits === undefined) {
+    // An older server sends only the two together.
+    return [['Sessions (4w)', String(strength.sessions4w)]];
+  }
+  const shown = (count: number) => `${count} · ${fmt(count / 4)} a week`;
+  return [
+    ['Dumbbells (4w)', shown(dumbbells)],
+    ['Circuits (4w)', shown(circuits)],
+  ];
 }
 
 function SummaryCard({

@@ -18,7 +18,7 @@ describe('restHeadline (Batch 294)', () => {
       restHeadline({ requiresBikeRest: true, triggeredSignals: [], escalations: [] }),
     ).toEqual({
       label: 'Take today off the bike',
-      line: 'An acute recovery signal rules out riding today.',
+      line: "This morning's readings rule out riding today.",
     });
   });
 

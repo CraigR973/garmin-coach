@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 import type { WeeklyMix } from '@coach/shared';
 import { WeeklyMixCard } from './WeeklyMixCard';
 
@@ -23,21 +24,58 @@ describe('WeeklyMixCard', () => {
     expect(screen.getByText(/Zone 2 1\/3/)).not.toBeNull();
   });
 
-  it('shows the re-patch weekday on the eased bucket but hides the full message by default', () => {
-    const mix: WeeklyMix = {
-      ...baseMix,
-      shortfall: {
-        bucket: 'vo2',
-        label: 'VO2',
-        repatched: true,
-        moveToWeekday: 'Saturday',
-        moveToDate: '2026-07-11',
-        message: 'moving it to Saturday keeps the week’s quality work',
-      },
+  // Batch 415: "VO2 0/1 → Sat" read as a move already made, with no button to make it.
+  // Wording signed off by Craig, 28 Dec 2026 (docs/drafts/2026-12-28-batch-415-wording.md).
+  describe('a move on offer', () => {
+    const move = {
+      bucket: 'vo2',
+      label: 'VO2',
+      workoutId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      moveToDate: '2026-07-11',
+      moveToWeekday: 'Saturday',
+      message:
+        "Not moved yet: your VO2 session is still on Tuesday. Swap it with Saturday's easy ride and you keep both this week.",
     };
-    render(<WeeklyMixCard mix={mix} />);
-    expect(screen.getByText(/→ Sat/)).not.toBeNull();
-    expect(screen.queryByText(/keeps the week’s quality work/)).toBeNull();
+
+    it('asks on the chip, says it has not moved, and makes the move in one tap', async () => {
+      const onMove = vi.fn();
+      render(<WeeklyMixCard mix={{ ...baseMix, move }} showShortfall onMove={onMove} />);
+
+      expect(screen.getByText('VO2 0/1, move to Sat?')).toBeTruthy();
+      expect(screen.getByText('Sweet Spot 1/1')).toBeTruthy();
+      expect(screen.getByText(move.message)).toBeTruthy();
+      await userEvent.click(screen.getByRole('button', { name: 'Move it to Saturday' }));
+      expect(onMove).toHaveBeenCalledWith(move);
+    });
+
+    it('holds the button while a move is being made', () => {
+      render(<WeeklyMixCard mix={{ ...baseMix, move }} showShortfall onMove={vi.fn()} moving />);
+      expect(screen.getByRole('button', { name: 'Move it to Saturday' })).toHaveProperty('disabled', true);
+    });
+
+    it('shows only the chip on Home, where the action card holds the button', () => {
+      render(<WeeklyMixCard mix={{ ...baseMix, move }} />);
+      expect(screen.getByText('VO2 0/1, move to Sat?')).toBeTruthy();
+      expect(screen.queryByText(/Not moved yet/)).toBeNull();
+      expect(screen.queryByRole('button')).toBeNull();
+    });
+
+    it('never shows an arrow, even for a shortfall an older server still calls moved', () => {
+      const mix: WeeklyMix = {
+        ...baseMix,
+        shortfall: {
+          bucket: 'vo2',
+          label: 'VO2',
+          repatched: true,
+          moveToWeekday: 'Saturday',
+          moveToDate: '2026-07-11',
+          message: 'moving it to Saturday',
+        },
+      };
+      render(<WeeklyMixCard mix={mix} />);
+      expect(screen.getByText('VO2 0/1')).toBeTruthy();
+      expect(screen.queryByText(/→/)).toBeNull();
+    });
   });
 
   it('renders the shortfall message when showShortfall is set (Plan page)', () => {
@@ -49,11 +87,13 @@ describe('WeeklyMixCard', () => {
         repatched: false,
         moveToWeekday: null,
         moveToDate: null,
-        message: 'No VO2 session this week — readiness gets the veto.',
+        message:
+          "No VO2 session this week. That's the right call while you're recovering, not a gap to make up.",
       },
     };
-    render(<WeeklyMixCard mix={mix} showShortfall />);
-    expect(screen.getByText(/No VO2 session this week/)).not.toBeNull();
+    render(<WeeklyMixCard mix={mix} showShortfall onMove={vi.fn()} />);
+    expect(screen.getByText(/No VO2 session this week\./)).not.toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   // Batch 299: under the graded verdict an Amber eases today's hard intervals a zone at

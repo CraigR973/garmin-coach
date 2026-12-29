@@ -107,9 +107,10 @@ from src.services.fan_control import describe_fan_intent
 from src.services.ftp_test import FtpTestService
 from src.services.graded_morning import brief_is_written, brief_written_at
 from src.services.holiday_return import return_line
-from src.services.live_ride import LIVE_RIDE_CHANGED, LiveRide
+from src.services.live_ride import LiveRide
 from src.services.medicines_check import medicines_question_due
-from src.services.morning_verdict import MEDICAL_BOUNDARY_STANDING_LINE
+from src.services.morning_verdict import MEDICAL_BOUNDARY_STANDING_LINE, SECOND_CHOICE_ORDERS
+from src.services.move_offer import open_move_offer
 from src.services.post_activity_analysis import (
     post_activity_kind,
 )
@@ -126,12 +127,18 @@ from src.services.symptom_check import (
     SYMPTOMS_CHEST_HEART,
     SYMPTOMS_FEVER_ACHES,
 )
-from src.services.todays_call import needs_plan_week, stored_call
+from src.services.todays_call import (
+    STATE_SWAP_RECOMMENDED,
+    lines_beside_move,
+    lines_without_move,
+    needs_plan_week,
+    stored_call,
+    todays_call,
+)
 from src.services.tonight_advice import FOLLOW_ANSWERS
 from src.services.verdict_grading import FLOOR_HARD_WORK_TO_EASY
 from src.services.walking_brief import WalkingBriefResult
 from src.services.weekly_mix import WeeklyMixService
-from src.services.workout_completion import WORKOUT_STATUS_COMPLETED
 from src.services.zwift_rail import current_rail
 
 log: structlog.stdlib.BoundLogger = structlog.get_logger(__name__)
@@ -1055,43 +1062,62 @@ def split_stored_morning(
 
 
 async def _with_live_offers(
-    db: AsyncSession, player: CurrentUser, snapshot: Any, serialized: AnalysisOut | None
+    db: AsyncSession,
+    player: CurrentUser,
+    snapshot: Any,
+    serialized: AnalysisOut | None,
+    *,
+    today: date | None = None,
 ) -> AnalysisOut | None:
-    """The morning's swap offer and week mix as the plan stands now (Batch 335, UX333-02).
+    """The morning's move, call and week mix as the plan stands now (Batches 335 and 415).
 
     Home once offered "Move it to Saturday" beside "Approve & upload" for one
     session, kept both after Mark had taken both, and kept the stale offer
-    all day. A swap offer is live while its session is still today's, not done, and not
-    already changed for today (the other fix was taken: choose one). The week mix is
-    counted from the live rows.
+    all day. ``open_move_offer`` holds the one rule for when a move can still be taken, for
+    today's session or a later day's. The week mix is counted from the live rows.
+
+    Batch 415: today's call leads with the move ("Swap recommended"), so once it can no
+    longer be taken the call and the plan lines read as they would without one. While it
+    can be, Home's box of plan lines leaves the move out: the button under that box approves
+    the easier ride. An earlier day's morning keeps the words it was given: the Sleep page
+    shows them as that day's record.
     """
     morning = snapshot.morning_analysis
     if morning is None or serialized is None:
         return serialized
-    workouts = {str(workout.id): workout for workout in snapshot.planned_workouts}
-
-    def offer_is_live(workout_id: object) -> bool:
-        workout = workouts.get(str(workout_id))
-        if workout is None or workout.status == WORKOUT_STATUS_COMPLETED:
-            return False
-        state = snapshot.deliveries.get(workout.id)
-        ride = state.live_ride if state is not None else None
-        return ride is None or ride.state != LIVE_RIDE_CHANGED
-
-    swap = serialized.swapSuggestion
-    if swap is not None and not offer_is_live(swap.get("hardWorkoutId")):
-        swap = None
-    actions = [
-        action
-        for action in serialized.todayActions
-        if action.get("kind") != "apply_swap" or offer_is_live(action.get("plannedWorkoutId"))
-    ]
-    mix = await WeeklyMixService(db).live_packet(player, morning)
+    day = today if today is not None else local_today(player.timezone)
+    offer = await open_move_offer(
+        db,
+        player.id,
+        morning,
+        today=day,
+        live_rides={
+            workout_id: state.live_ride for workout_id, state in snapshot.deliveries.items()
+        },
+    )
+    call, plan_lines = serialized.todaysCall, serialized.planAdjustments
+    if offer is not None:
+        plan_lines = lines_beside_move(plan_lines, todays_call(morning.context_packet))
+    elif morning.subject_date == day:
+        plan_lines = lines_without_move(
+            plan_lines, todays_call(morning.context_packet), orders=SECOND_CHOICE_ORDERS
+        )
+        if call is not None and call.get("state") == STATE_SWAP_RECOMMENDED:
+            call = todays_call(morning.context_packet, move_on_offer=False).to_packet()
+        elif call is not None:
+            call = {key: value for key, value in call.items() if key != "weekMove"}
+    mix = await WeeklyMixService(db).live_packet(player, morning, offer=offer)
     return serialized.model_copy(
         update={
-            "swapSuggestion": swap,
-            "todayActions": actions,
+            "swapSuggestion": serialized.swapSuggestion if offer is not None else None,
+            "todayActions": [
+                action
+                for action in serialized.todayActions
+                if offer is not None or action.get("kind") != "apply_swap"
+            ],
             "weeklyMix": mix if mix is not None else serialized.weeklyMix,
+            "todaysCall": call,
+            "planAdjustments": plan_lines,
         }
     )
 

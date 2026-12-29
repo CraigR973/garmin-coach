@@ -34,6 +34,7 @@ function renderActions(
   actions: TodayAction[],
   workouts: TodayWorkout[] = [],
   zwiftRail?: DailyLoopData['zwiftRail'],
+  recommendsMove?: boolean,
 ) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   // Batch 326: the day the app already holds, which says whether rides reach Zwift.
@@ -41,7 +42,7 @@ function renderActions(
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <TodayActions actions={actions} workouts={workouts} />
+        <TodayActions actions={actions} workouts={workouts} recommendsMove={recommendsMove} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -79,6 +80,34 @@ describe('TodayActions — one choice for one session (Batch 335)', () => {
     expect(screen.getByText('Wind-down breathwork tonight')).toBeTruthy();
   });
 
+  // Batch 415: one of the two buttons is solid green. "Swap recommended" over a solid
+  // "Approve" would recommend one thing and point at the other.
+  it("gives the solid button to the move when the day's call recommends it", () => {
+    const solid = (name: string) =>
+      screen.getByRole('button', { name }).className.includes('text-on-primary');
+
+    const { unmount } = renderActions([move, ease], [ride()], undefined, true);
+    expect([solid('Apply'), solid('Approve')]).toEqual([true, false]);
+    unmount();
+
+    // A call that keeps its own headline (a head cold, say) keeps its own choice first.
+    const plain = renderActions([move, ease], [ride()]);
+    expect([solid('Apply'), solid('Approve')]).toEqual([false, true]);
+    plain.unmount();
+
+    const pick: TodayAction = {
+      kind: 'pick_ride',
+      title: 'Choose your ride',
+      plannedWorkoutId: 'w1',
+      choices: [
+        { variant: 'zone2', label: 'Easy Zone 2' },
+        { variant: 'tempo', label: 'Tempo' },
+      ],
+    };
+    renderActions([move, pick], [ride()], undefined, true);
+    expect([solid('Apply'), solid('Easy Zone 2'), solid('Tempo')]).toEqual([true, false, false]);
+  });
+
   it('keeps only the move once the easier ride is approved', () => {
     renderActions([move, ease], [ride({ delivery: { changed: false } as TodayWorkout['delivery'] })]);
 
@@ -87,8 +116,24 @@ describe('TodayActions — one choice for one session (Batch 335)', () => {
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
   });
 
-  it('drops both once the session has moved off today', () => {
-    renderActions([move, ease], [ride({ id: 'w2' })]);
+  // Batch 415: today's list holds only today's sessions, so asking for the session in it
+  // dropped every move for a later day. The server withdraws a move that can no longer be
+  // taken (`open_move_offer`), so what it sends is shown.
+  it("offers a later day's move, whose session is not in today's list", () => {
+    renderActions([{ ...move, title: 'Move VO2 from Wednesday to Saturday' }], []);
+
+    expect(screen.getByText('Move VO2 from Wednesday to Saturday')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Apply' })).toBeTruthy();
+  });
+
+  it.each(['completed', 'skipped'])('drops the move of a session already %s today', (status) => {
+    renderActions([move], [ride({ status } as Partial<TodayWorkout>)]);
+
+    expect(screen.queryByTestId('today-actions')).toBeNull();
+  });
+
+  it('drops the easier ride of a session that is no longer today', () => {
+    renderActions([ease], [ride({ id: 'w2' })]);
 
     expect(screen.queryByTestId('today-actions')).toBeNull();
   });

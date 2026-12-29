@@ -106,6 +106,9 @@ PROTECTED_WEEKDAYS: frozenset[int] = frozenset({0, 4})
 # Guard the permutation search against pathological weeks.
 MAX_PERMUTE_SESSIONS = 7
 
+#: A session done or skipped has nothing left to move (Batch 415).
+SETTLED_STATUSES: frozenset[str] = frozenset({"completed", "skipped"})
+
 # Recovery-signal thresholds (14.2).
 LOW_READINESS_SCORE = 40
 TREND_WINDOW_DAYS = 4
@@ -181,6 +184,10 @@ class SwapSuggestion:
     exact pairwise move a category-scoped ``swap_day`` (Batch 65-safe on split
     days) executes. It never mutates; the morning verdict leads with it and the
     verdict card offers it as one tap, with softening the ride as the fallback.
+
+    Batch 415: how the move is said to him (today's call, the plan lines) is
+    ``todays_call``'s, from this packet; ``bringForwardIsEasy`` tells it whether the
+    session coming forward is an easy ride, since a tempo ride can come forward too.
     """
 
     subject_date: date
@@ -190,13 +197,13 @@ class SwapSuggestion:
     move_to_date: date
     bring_forward_workout_id: uuid.UUID
     bring_forward_title: str
+    bring_forward_category: str | None = None
 
-    def lead_text(self) -> str:
+    @property
+    def bring_forward_is_easy(self) -> bool:
         return (
-            f"Move {self.hard_title} from {self.subject_date.strftime('%A')} to "
-            f"{self.move_to_date.strftime('%A')} and bring {self.bring_forward_title} "
-            f"forward to {self.subject_date.strftime('%A')}, keeping the week's volume "
-            "instead of softening the ride."
+            self.bring_forward_category is not None
+            and intensity_for(self.bring_forward_category) == INTENSITY_EASY
         )
 
     def to_packet(self) -> dict[str, Any]:
@@ -210,6 +217,7 @@ class SwapSuggestion:
             "moveToWeekday": self.move_to_date.strftime("%A"),
             "bringForwardWorkoutId": str(self.bring_forward_workout_id),
             "bringForwardTitle": self.bring_forward_title,
+            "bringForwardIsEasy": self.bring_forward_is_easy,
         }
 
 
@@ -380,6 +388,7 @@ def plan_swap_first(
     *,
     subject_date: date,
     protected_weekdays: frozenset[int] = frozenset(),
+    settled: frozenset[uuid.UUID] = frozenset(),
 ) -> SwapSuggestion | None:
     """Swap-first recovery suggestion (Batch 66, #139).
 
@@ -395,6 +404,9 @@ def plan_swap_first(
     also guards a future layout; it defaults to empty so the Batch 66 callers and
     unit tests are unchanged.
 
+    ``settled`` (Batch 415) names the week's sessions already done or skipped: neither can
+    trade places, though a done one still counts toward the spacing rule.
+
     Pure and deterministic. It reuses the restructure engine's spacing
     primitives (:data:`HARD_CATEGORIES`, :func:`_conflicts`, ``WeekItem.category``)
     rather than a parallel rule set, and the recommended move maps to a single
@@ -408,6 +420,7 @@ def plan_swap_first(
             if item.workout_date == subject_date
             and item.is_bike
             and item.category in HARD_CATEGORIES
+            and item.workout_id not in settled
         ),
         None,
     )
@@ -426,6 +439,7 @@ def plan_swap_first(
             and item.workout_date > subject_date
             and item.category not in HARD_CATEGORIES
             and item.workout_date.weekday() not in protected_weekdays
+            and item.workout_id not in settled
         ),
         key=lambda item: item.workout_date,
     )
@@ -443,6 +457,7 @@ def plan_swap_first(
             move_to_date=target.workout_date,
             bring_forward_workout_id=target.workout_id,
             bring_forward_title=target.title,
+            bring_forward_category=target.category,
         )
     return None
 
@@ -636,9 +651,16 @@ class WeeklyRestructureService:
         (Batch 70, #143).
         """
         week_start = subject_date - timedelta(days=subject_date.weekday())
-        items, _ = await self._week_items(player, week_start)
+        items, by_id = await self._week_items(player, week_start)
         return plan_swap_first(
-            items, subject_date=subject_date, protected_weekdays=protected_weekdays
+            items,
+            subject_date=subject_date,
+            protected_weekdays=protected_weekdays,
+            settled=frozenset(
+                workout_id
+                for workout_id, workout in by_id.items()
+                if workout.status in SETTLED_STATUSES
+            ),
         )
 
     async def swap_suggestion_in_horizon(

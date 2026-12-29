@@ -547,6 +547,9 @@ class GradingInputs:
     #: The nights of his HRV history he slept away, dated as his readings are, for (e).
     hrv_history_nights_away: frozenset[date] = frozenset()
     readiness_never_confirms: bool = False
+    #: Batch 415: Garmin's own 7-day average this morning, for the words only (``_against``):
+    #: no rating reads it.
+    garmin_hrv_weekly_ms: float | None = None
     #: Batch 310: the nights inside this morning's 7-night week that he slept away, each
     #: dated by the morning after it (:func:`week_nights_away`). Stored with the morning
     #: (``references.hrvWeekNightsAway``), so the replay sees what the morning saw.
@@ -583,6 +586,10 @@ class SignalReading:
     #: Garmin's own number (no age credit, or the raw-score pass). Not in the packet: the
     #: reason line names the score.
     garmin_score: float | None = None
+    #: Batch 415: Garmin's own 7-day average, on a 7-day reading, for the words only. The
+    #: engine judges its own mean of the nights, which can round a point away from the
+    #: figure Garmin and the metrics list show him. Not in the packet.
+    garmin_week_ms: float | None = None
 
     def to_packet(self) -> dict[str, Any]:
         packet: dict[str, Any] = {
@@ -964,7 +971,10 @@ def _hrv_week(inputs: GradingInputs) -> SignalReading:
 
     week = _hrv_week_on(inputs, inputs.subject_date, in_recovery_week=inputs.in_recovery_week)
     reading = _hrv_week_reading(inputs, week)
-    return _hrv_catching_up(inputs, week, reading) or reading
+    return replace(
+        _hrv_catching_up(inputs, week, reading) or reading,
+        garmin_week_ms=inputs.garmin_hrv_weekly_ms,
+    )
 
 
 def _hrv_week_reading(inputs: GradingInputs, week: _HrvWeek) -> SignalReading:
@@ -1438,7 +1448,7 @@ def grade(inputs: GradingInputs) -> GradedVerdict:
         # The off-the-bike floors keep the day at least Amber, as they cap it today.
         if status == "Green":
             status, held = "Amber", False
-        reasons.append("An acute signal rules out riding today.")
+        reasons.append("This morning's readings rule out riding today.")
     # Batch 303: what follows a symptom. An easy day back after a fever is at least
     # Amber whatever is planned; an unanswered chest question eases a hard session and
     # otherwise only asks, so with none planned it changes nothing. Neither is Red. A
@@ -1612,9 +1622,17 @@ def _against(signal: SignalReading) -> str:
 
     Batch 317: in a recovery week that is his recovery-week usual, not the usual every
     other line quotes, so the words say so.
+
+    Batch 415: his week is Garmin's 7-day average, the figure he sees everywhere else; the
+    two can round a point apart, and a brief then gave both. The engine's own mean is
+    printed only when Garmin sent none, or when Garmin's is not under the usual these words
+    say it is below.
     """
 
     value, usual = signal.value, signal.usual
+    garmin = signal.garmin_week_ms
+    if garmin is not None and (usual is None or round(garmin) < round(usual)):
+        value = garmin
     text = (
         f"{_n(round(value) if value is not None else None)} ms against "
         f"{_n(round(usual) if usual is not None else None)}"
@@ -1810,13 +1828,14 @@ def _session_action(
     if verdict.floor == FLOOR_NO_TRAINING:
         return ACTION_NO_TRAINING, "No training of any kind today."
     if verdict.floor == FLOOR_BIKE_REST and session.is_bike:
-        return ACTION_OFF_THE_BIKE, "An acute signal rules out riding."
+        return ACTION_OFF_THE_BIKE, "This morning's readings rule out riding."
     # Batch 368.4 (FC360-05 = CI359-04): the signal that rules out riding rules out loaded
     # legs too. Proved on 12,960 mornings: loaded strength stayed "as planned" under it.
     if verdict.floor == FLOOR_BIKE_REST and _loaded_strength(session):
         return (
             ACTION_MOBILITY_INSTEAD,
-            "An acute signal rules out loaded training: gentle mobility instead of strength.",
+            "This morning's readings rule out loaded training: gentle mobility instead of "
+            "strength.",
         )
     if verdict.easing == EASING_CHEST_FOLLOW_UP and _loaded_strength(session):
         return (
@@ -2320,6 +2339,7 @@ def build_grading_inputs(
         notes_feel_words=notes_feel_words,
         hrv_nights_away=week_nights_away(day, holiday_windows),
         holiday_return_day=holiday_return_day(day, holiday_windows),
+        garmin_hrv_weekly_ms=garmin_hrv_weekly_ms,
         garmin_hrv_below_balanced=garmin_hrv_below_balanced(
             garmin_hrv_status, garmin_hrv_weekly_ms, garmin_hrv_baseline_low_ms
         ),

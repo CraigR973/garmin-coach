@@ -7,6 +7,7 @@ Rønnestad 30/15 emission, and versioned + approval-gated delivery.
 from __future__ import annotations
 
 import uuid
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 
 import pytest
@@ -241,7 +242,7 @@ def test_swap_first_skips_a_target_on_a_protected_weekday() -> None:
     assert guarded.move_to_date == SAT
 
 
-def test_swap_suggestion_packet_and_lead_text() -> None:
+def test_swap_suggestion_packet_says_whether_an_easy_ride_comes_forward() -> None:
     suggestion = SwapSuggestion(
         subject_date=TUE,
         hard_workout_id=uuid.uuid4(),
@@ -250,6 +251,7 @@ def test_swap_suggestion_packet_and_lead_text() -> None:
         move_to_date=SAT,
         bring_forward_workout_id=uuid.uuid4(),
         bring_forward_title="Saturday Z2",
+        bring_forward_category="endurance",
     )
 
     packet = suggestion.to_packet()
@@ -262,10 +264,11 @@ def test_swap_suggestion_packet_and_lead_text() -> None:
     assert packet["bringForwardWorkoutId"] == str(suggestion.bring_forward_workout_id)
     assert packet["bringForwardTitle"] == "Saturday Z2"
 
-    lead = suggestion.lead_text()
-    assert "VO2 30/15" in lead
-    assert "Saturday" in lead
-    assert "Saturday Z2" in lead
+    # Batch 415: "easy ride" is said only of an easy one; a tempo ride can come forward too,
+    # and a suggestion made without the category claims nothing.
+    assert packet["bringForwardIsEasy"] is True
+    assert replace(suggestion, bring_forward_category="tempo").bring_forward_is_easy is False
+    assert replace(suggestion, bring_forward_category=None).bring_forward_is_easy is False
 
 
 def test_horizon_swap_never_moves_a_hard_session_into_the_next_week() -> None:

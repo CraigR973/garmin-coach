@@ -57,6 +57,7 @@ from src.services.symptom_check import (
     reports_symptoms,
     symptom_signal,
 )
+from src.services.todays_call import SWAP_OR_REST, SWAP_OR_SPIN
 from src.services.verdict_grading import (
     ACTION_MOBILITY_INSTEAD,
     ACTION_MOVE_TEST,
@@ -1359,9 +1360,21 @@ def _red_plan_lines(planned_workouts: Sequence[PlannedWorkout]) -> list[str]:
         # planned" while this line said substitute, and the session said a weight up.
         lines = [RED_STRENGTH_PLAN_LINE]
     else:
-        lines = ["Substitute recovery, mobility, or rest."]
+        lines = [RED_SUBSTITUTE_PLAN_LINE]
     return _with_reset_week(lines, _live_workouts(planned_workouts))
 
+
+RED_SUBSTITUTE_PLAN_LINE = "Substitute recovery, mobility, or rest."
+RED_VO2_PLAN_LINE = "Replace VO2 with rest, mobility, or a very easy spin."
+#: Batch 415: the plan lines that give, as an order, what a morning that would rather he
+#: moved the session offers as the second choice ("If you'd rather not, make today rest or
+#: an easy spin."). Left in, the move and the order read as two instructions for one day.
+SECOND_CHOICE_PLAN_LINES = (RED_SUBSTITUTE_PLAN_LINE, RED_VO2_PLAN_LINE, EASY_RIDING_PLAN_LINE)
+#: And back again, once the move can no longer be taken.
+SECOND_CHOICE_ORDERS = {
+    SWAP_OR_REST: RED_SUBSTITUTE_PLAN_LINE,
+    SWAP_OR_SPIN: EASY_RIDING_PLAN_LINE,
+}
 
 #: Batch 321.3 (FC331-02): draft for Craig's sign-off.
 RED_STRENGTH_PLAN_LINE = (
@@ -1538,7 +1551,7 @@ def graded_plan_adjustments(
     if graded.status == "Red":
         red_lines = _red_plan_lines(planned_workouts)
         if has_vo2:
-            red_lines.append("Replace VO2 with rest, mobility, or a very easy spin.")
+            red_lines.append(RED_VO2_PLAN_LINE)
         return red_lines
 
     actions = {action.session_id: action.action for action in graded.actions}

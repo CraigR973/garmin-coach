@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import type { z } from 'zod';
+import type { WeeklyMixMove } from '@coach/shared';
 import {
   freeformBikeWorkoutInputSchema,
   planScheduleEnvelopeSchema,
@@ -261,6 +262,21 @@ export function WeekAheadPage() {
     onError: (error) => toast.error(friendlyError(error, 'save')),
   });
 
+  // Batch 415: the move the morning offers, from the week's box. Its own mutation, so the
+  // button stays off until the week has been read again.
+  const takeMoveMutation = useMutation({
+    mutationFn: ({ workoutId, moveToDate }: WeeklyMixMove) =>
+      apiFetch(`/api/v1/workout-delivery/planned-workouts/${workoutId}/swap`, {
+        method: 'POST',
+        body: JSON.stringify({ targetDate: moveToDate }),
+      }),
+    onSuccess: async () => {
+      await invalidate();
+      toast.success('Day swapped');
+    },
+    onError: (error) => toast.error(friendlyError(error, 'save')),
+  });
+
   const skipDayMutation = useMutation({
     mutationFn: (date: string) => apiFetch(`/api/v1/plan-actions/days/${date}/skip`, { method: 'POST' }),
     onSuccess: async () => {
@@ -327,6 +343,7 @@ export function WeekAheadPage() {
     structuredAddMutation.isPending ||
     structuredEditMutation.isPending ||
     moveMutation.isPending ||
+    takeMoveMutation.isPending ||
     skipDayMutation.isPending ||
     skipMutation.isPending ||
     removeMutation.isPending ||
@@ -419,7 +436,14 @@ export function WeekAheadPage() {
         />
       ) : null}
 
-      {weeklyMix ? <WeeklyMixCard mix={weeklyMix} showShortfall /> : null}
+      {weeklyMix ? (
+        <WeeklyMixCard
+          mix={weeklyMix}
+          showShortfall
+          onMove={(move) => takeMoveMutation.mutate(move)}
+          moving={busy}
+        />
+      ) : null}
 
       {query.isLoading ? (
         <div className="space-y-3">

@@ -1078,16 +1078,26 @@ async def test_amber_morning_leads_with_week_swap_and_keeps_softening(
     assert [choice["variant"] for choice in pick["choices"]] == ["zone2", "tempo"]
 
     adjustments = verdict["planAdjustments"]
-    # The swap leads; the pick is the fallback.
-    assert "move vo2 max 30/30 from thursday to saturday" in adjustments[0].lower()
-    assert GRADED_PICK_LINE.format(title=swap["hardTitle"]) in adjustments[1:]
+    # The swap leads; the pick is the second choice, named as one (Batch 415).
+    assert adjustments[:2] == [
+        "Swap today's hard session with Saturday's easy ride and you keep both this week.",
+        "If you'd rather not, pick easy Zone 2 or tempo below.",
+    ]
+    assert GRADED_PICK_LINE.format(title=swap["hardTitle"]) in adjustments[2:]
+    # Batch 415: and today's call says it first, with the morning's own reason and look.
+    call = packet["todaysCall"]
+    assert (call["key"], call["headline"]) == ("swap_recommended", "Swap recommended")
+    assert call["line"] == " ".join(["Sleep let you down last night.", *adjustments[:2]])
+    assert (call["reading"], call["look"]) == ("some_fatigue", "adjust")
 
     # Batch 70 (#143): the same cautious morning reports the week's mix. Batch 306:
     # neither pick keeps the VO2 work, so today's VO2 counts as missed this week.
     mix = verdict["weeklyMix"]
     assert mix.get("eased") is None
     assert mix["shortfall"]["bucket"] == "vo2"
-    assert mix["shortfall"]["message"] in adjustments
+    assert mix["shortfall"]["message"].startswith("Not moved yet: your VO2 session is still on")
+    # Batch 415: the plan lines open with the move, so the week's line is not said again.
+    assert mix["shortfall"]["message"] not in adjustments
     vo2_bucket = next(bucket for bucket in mix["buckets"] if bucket["bucket"] == "vo2")
     assert vo2_bucket["target"] == 1 and vo2_bucket["atRisk"] is True
 

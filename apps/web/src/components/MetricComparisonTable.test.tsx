@@ -383,8 +383,9 @@ describe('MetricComparisonTable', () => {
     expect(within(rowFor('REM sleep')).getByText(/just below, still typical/)).toBeTruthy();
   });
 
-  it('states REM against its age band as well as his own range (Batch 230)', () => {
-    const rem: MetricBaselineRow[] = [
+  it('reads REM against his own usual range, with no verdict for his age (Batch 415)', () => {
+    // A morning stored between Batch 230 and 415 still carries the band on its row.
+    const rem = [
       {
         metricKey: 'rem_sleep_pct',
         label: 'REM sleep',
@@ -402,18 +403,15 @@ describe('MetricComparisonTable', () => {
           descriptor: 'Below the healthy range for your age',
         },
       },
-    ];
+    ] as unknown as MetricBaselineRow[];
     render(<MetricComparisonTable rows={rem} ageComparison={{ rows: [] }} />);
 
     const row = rowFor('REM sleep');
-    // Normal for him...
     expect(within(row).getByText('7.5–13.1%')).toBeTruthy();
     expect(within(row).getByText('in range')).toBeTruthy();
-    // ...and below the band, on the same row, with the band's own numbers.
-    expect(within(row).getByText(/Below the healthy range for your age \(15–23%\)/)).toBeTruthy();
-    // And which total the percentage is a percentage of.
+    // Which total the percentage is a percentage of stays.
     expect(within(row).getByText(/% of measured sleep/)).toBeTruthy();
-    // The age footnote appears for a frame that never came through `rows`.
-    expect(screen.getByText(/general-population average for/i)).toBeTruthy();
+    expect(row.textContent).not.toMatch(/for your age|15|23%/);
+    expect(screen.queryByText(/general-population average for/i)).toBeNull();
   });
 });

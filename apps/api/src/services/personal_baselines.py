@@ -31,6 +31,8 @@ WHOLE_NUMBER_METRICS: Final[frozenset[str]] = frozenset(
         "hrv_7_day_avg_ms",
         "body_battery_charge",
         "body_battery_drain",
+        "body_battery_end",
+        "stress_avg",
         "average_spo2_pct",
         "average_respiration",
     }
