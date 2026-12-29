@@ -22,6 +22,15 @@ export const NOT_READY_CALL: TodaysCall = {
   look: 'neutral',
 };
 
+/** Batch 415: the call that recommends moving today's hard session. */
+export function recommendsMove(call: TodaysCall | null | undefined): boolean {
+  return call?.key === 'swap_recommended';
+}
+
+/** Batch 415: said after a later day's move, only where its button is on the same screen
+ *  (Craig, 28 Dec 2026, docs/drafts/2026-12-28-batch-415-wording.md). */
+export const MOVE_BUTTON_BELOW = "The button's below.";
+
 /** Home greets in front of every call but the health warnings, whose line is unchanged
  *  from before (signed off 28 Sep 2026), and the not-ready call, which is not a morning. */
 export function greetsCall(call: TodaysCall | null | undefined): boolean {

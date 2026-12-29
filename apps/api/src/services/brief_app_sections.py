@@ -216,6 +216,27 @@ def says_recovery_week_usual(call: str, week: int) -> bool:
     return False
 
 
+def _against_usual(key: str, value: float, row: Mapping[str, Any]) -> str:
+    """ ", against your usual 40 and inside your usual range of 35–45"; empty with no usual."""
+
+    unit = _UNIT.get(key, "")
+    # The usual is the median wherever there is one; the HRV row has none and carries his
+    # one usual HRV in its place (Batch 317).
+    usual = _printed(key, row.get("baselineMedian"))
+    if usual is None:
+        usual = _printed(key, row.get("baselineMean"))
+    if usual is None:
+        return ""
+    said = f", against your usual {_say(key, usual)}{unit}"
+    low, high = _printed(key, row.get("lowerQuartile")), _printed(key, row.get("upperQuartile"))
+    if low is not None and high is not None and low < high:
+        said += (
+            f" and {range_position(value, usual, low, high)} your usual range of "
+            f"{_say(key, low)}–{_say(key, high)}{unit}"
+        )
+    return said
+
+
 def _metric_line(packet: Mapping[str, Any], row: Mapping[str, Any], call: str = "") -> str | None:
     key = str(row.get("metricKey") or "")
     label = _text(row.get("label"))
@@ -231,22 +252,10 @@ def _metric_line(packet: Mapping[str, Any], row: Mapping[str, Any], call: str = 
         label += f" ({day}, your last finished day)" if day else " (your last finished day)"
     unit = _UNIT.get(key, "")
     said = f"{_say(key, value)}{unit}{_SAID.get(key, '')}"
-    # The usual is the median wherever there is one; the HRV row has none and carries his
-    # one usual HRV in its place (Batch 317).
-    usual = _printed(key, row.get("baselineMedian"))
-    if usual is None:
-        usual = _printed(key, row.get("baselineMean"))
-    if usual is None:
-        return f"- **{label}:** {said}."
-    line = f"- **{label}:** {said}, against your usual {_say(key, usual)}{unit}"
-    low, high = _printed(key, row.get("lowerQuartile")), _printed(key, row.get("upperQuartile"))
-    if low is not None and high is not None and low < high:
-        line += (
-            f" and {range_position(value, usual, low, high)} your usual range of "
-            f"{_say(key, low)}–{_say(key, high)}{unit}"
-        )
-    line += "."
-    if key == "hrv_7_day_avg_ms":
+    line = f"- **{label}:** {said}{_against_usual(key, value, row)}."
+    if key == "hrv_7_day_avg_ms" and (
+        row.get("baselineMedian") is not None or row.get("baselineMean") is not None
+    ):
         week = _printed(key, _recovery_week_usual(packet))
         # Batch 407: only when the call does set it against that usual; on 14 Dec the call
         # gave his ordinary usual and this line still said otherwise.
@@ -259,11 +268,15 @@ def _metric_line(packet: Mapping[str, Any], row: Mapping[str, Any], call: str = 
 
 
 def _cost_line(packet: Mapping[str, Any]) -> str | None:
-    """What yesterday cost beyond its drain, when Garmin's day was complete (Batch 226)."""
+    """What yesterday cost beyond its drain, when Garmin's day was complete (Batch 226).
+
+    Batch 415: each figure against his usual, in the words of the rest of the list. "There's
+    no usual yet" is said only of a day whose figures have none stored.
+    """
 
     cost = _mapping(_mapping(packet.get("yesterdayLoad")).get("wholeDayCost"))
     said: list[str] = []
-    compared = False
+    compared: list[str] = []
     for field, words in (
         ("bodyBatteryEnd", "Body Battery ended the day at"),
         ("allDayStressAvg", "stress averaged"),
@@ -271,17 +284,22 @@ def _cost_line(packet: Mapping[str, Any]) -> str | None:
         value = _as_float(cost.get(field))
         if value is None:
             continue
-        said.append(f"{words} {math.floor(value + 0.5)}")
         baseline = _mapping(_mapping(cost.get("baselines")).get(field))
-        compared = compared or baseline.get("baselineMedian") is not None
+        whole = float(math.floor(value + 0.5))
+        said.append(f"{words} {int(whole)}")
+        compared.append(_against_usual(str(baseline.get("metricKey") or ""), whole, baseline))
     if not said:
         return None
     day = _day_label(cost.get("calendarDate"))
-    line = f"- **Also {f'on {day}' if day else 'yesterday'}:** {' and '.join(said)}."
-    if not compared:
-        these = "those" if len(said) > 1 else "that"
-        line += f" There's no usual yet to set {these} against."
-    return line
+    label = f"- **Also {f'on {day}' if day else 'yesterday'}:**"
+    if any(compared):
+        sentences = [
+            f"{words[:1].upper()}{words[1:]}{usual}."
+            for words, usual in zip(said, compared, strict=True)
+        ]
+        return f"{label} {' '.join(sentences)}"
+    these = "those" if len(said) > 1 else "that"
+    return f"{label} {' and '.join(said)}. There's no usual yet to set {these} against."
 
 
 def metric_lines_by_key(packet: Mapping[str, Any], call: str = "") -> dict[str, str]:
@@ -366,7 +384,8 @@ def _written_tonight(written: str) -> str:
 def app_call(packet: Mapping[str, Any], written: str = "") -> str | None:
     """The call the app writes on a day with no session, or ``None`` to keep the written one.
 
-    Home's headline, reading, line and reason, then tonight's advice and its evidence: every
+    Home's headline, reading, line and reason, then a later day's move while one is on offer
+    (Batch 415), then tonight's advice and its evidence: every
     word is one the app already shows him. A morning with nothing off has no advice of the
     app's, so ``written``'s own "Tonight:" is kept. The written call is kept whole when a rule
     gives it something those words do not say.
@@ -381,7 +400,8 @@ def app_call(packet: Mapping[str, Any], written: str = "") -> str | None:
     if _more_to_say(packet) or not (opening and line and reason):
         return None
     tonight = tonight_sentence(packet) or _written_tonight(written)
-    return "\n\n".join(part for part in (opening, f"{line} {reason}", tonight) if part)
+    week_move = _text(stored.get("weekMove"))
+    return "\n\n".join(part for part in (opening, f"{line} {reason}", week_move, tonight) if part)
 
 
 def tonight_sentence(packet: Mapping[str, Any]) -> str:
@@ -407,6 +427,35 @@ def _without_tonight(body: str) -> str:
         end = after.start() if after is not None else len(body)
         body = body[:start].rstrip(" \t") + body[end:]
     return re.sub(r"\n{3,}", "\n\n", body)
+
+
+#: Batch 415: the section the brief is asked for only when he asked something. Some briefs
+#: still gave it, with only a sentence saying he had not.
+QUESTION_HEADING: Final = "Your question"
+QUESTION_EMPTY_MAX_WORDS: Final = 40
+_NO_QUESTION: Final = re.compile(
+    r"\b(?:did|does|do|was|is)(?:n['’]t| not)\b[^.!?\n]{0,40}?\bquestions?\b"
+    r"|\bno\s+(?:\w+\s+){0,2}?questions?\s+(?:was|were|is|has|have|in|from|today|this|asked|logged)\b"
+    r"|\b(?:nothing|no question)\s+to\s+answer\b",
+    re.IGNORECASE,
+)
+
+
+def strip_empty_question(markdown: str) -> str:
+    """The brief less a "Your question" section that only says he asked nothing (Batch 415).
+
+    Only a short one, whose first sentence says so: an answer that happens to hold those
+    words is longer, or opens with the answer.
+    """
+
+    span = _span(markdown, QUESTION_HEADING)
+    if span is None:
+        return markdown
+    body = " ".join(markdown[span[1] : span[2]].split())
+    first = re.split(r"(?<=[.!?])\s+", body, maxsplit=1)[0]
+    if len(body.split()) > QUESTION_EMPTY_MAX_WORDS or _NO_QUESTION.search(first) is None:
+        return markdown
+    return f"{markdown[: span[0]].rstrip()}\n\n{markdown[span[2] :].lstrip()}".strip() + "\n"
 
 
 def call_without_tonight(packet: Mapping[str, Any], call: str) -> str:

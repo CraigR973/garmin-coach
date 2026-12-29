@@ -164,6 +164,7 @@ from src.services.morning_output_contract import (
 )
 from src.services.morning_verdict import (  # noqa: F401 — compatibility re-exports
     PLANNED_REST_REASON,
+    SECOND_CHOICE_PLAN_LINES,
     WIND_DOWN_DETAIL,
     _breathwork_recommendation,
     _todays_bike_workout,
@@ -249,7 +250,7 @@ from src.services.symptom_check import (
     morning_easing,
     ride_jump_words,
 )
-from src.services.todays_call import TODAYS_CALL_RULE, todays_call
+from src.services.todays_call import TODAYS_CALL_RULE, lines_with_move, todays_call
 from src.services.tonight_advice import tonight_advice
 from src.services.training_week import TrainingWeekService
 from src.services.verdict_grading import (
@@ -1319,17 +1320,14 @@ class MorningAnalysisService:
         age_comparison = _age_comparison(
             daily_metric, sleep, knowledge_base, vo2max=effective_vo2max
         )
-        # Batch 230: the age comparison is computed first now because the metrics
-        # table needs REM's population frame, and `yesterday_load` (already built
-        # above) supplies the closed-day drain the table used to withhold. Both
-        # are reads of values these callers have; nothing new is queried.
+        # Batch 230: `yesterday_load` (already built above) supplies the closed-day drain
+        # the table used to withhold; nothing new is queried.
         metrics_table = _metrics_vs_baselines(
             daily_metric,
             sleep,
             baselines,
             age_adjusted_sleep_score,
             day_aggregates=day_aggregate_metric,
-            age_comparison=age_comparison,
             closed_day_cost=yesterday_load.get("wholeDayCost"),
         )
         thermal_review = _thermal_review(
@@ -1581,22 +1579,20 @@ class MorningAnalysisService:
                 swap = None
             if swap is not None:
                 verdict["swapSuggestion"] = swap.to_packet()
-                verdict["planAdjustments"] = [
-                    swap.lead_text(),
-                    *verdict.get("planAdjustments", []),
-                ]
         # Batch 70 (#143): weekly-mix maintenance. Always report the week's
         # done/due/at-risk mix (so the week view can show it even on a Green day);
-        # when a cautious morning eases today's hard bike session, either confirm
-        # the re-patch (the swap above) or say plainly it won't be made up this
+        # when a cautious morning eases today's hard bike session, either name the
+        # move on offer above, not made yet, or say plainly it won't be made up this
         # week — advisory accounting, never an auto-schedule. Read-only.
         from src.services.weekly_mix import WeeklyMixService
+
+        swap_today = swap if swap is not None and swap.subject_date == subject_date else None
 
         weekly_mix = await WeeklyMixService(self.session).summarize_for_verdict(
             player,
             subject_date,
             verdict_status=str(verdict.get("status") or ""),
-            swap=swap if swap is not None and swap.subject_date == subject_date else None,
+            swap=swap_today,
             suppress_today_easing=bool(rest_day["isRestDay"]),
             # Batch 299: the mix reads each session's action, so a held, moved or eased
             # session is never "a session short".
@@ -1606,7 +1602,9 @@ class MorningAnalysisService:
         )
         verdict["weeklyMix"] = weekly_mix.to_packet()
         existing_adjustments = verdict.get("planAdjustments", [])
-        for message in weekly_mix.plan_adjustments():
+        # Batch 415: a morning that offers to move the session says so in its first plan
+        # line, so the week's own line about the same session would only say it again.
+        for message in weekly_mix.plan_adjustments() if swap_today is None else ():
             if message not in existing_adjustments:
                 existing_adjustments.append(message)
         verdict["planAdjustments"] = existing_adjustments
@@ -1778,7 +1776,12 @@ class MorningAnalysisService:
         # Batch 313: today's call, picked by one rule from the morning just assembled
         # and stored with it, before the paid brief: Home, the brief page, the written
         # brief and the coach chat read these words.
-        packet["todaysCall"] = todays_call(packet).to_packet()
+        call = todays_call(packet)
+        packet["todaysCall"] = call.to_packet()
+        # Batch 415: the plan lines open with the same move, the second choice named as one.
+        verdict["planAdjustments"] = lines_with_move(
+            verdict["planAdjustments"], call, instead=SECOND_CHOICE_PLAN_LINES
+        )
         # Batch 322: Garmin's readiness factors, kept with the morning as Garmin gave them.
         packet["readinessFactors"] = readiness_factors(
             daily_metric.raw_payload if daily_metric is not None else None
@@ -3307,57 +3310,12 @@ def _metric_statements(
     )
 
 
-def _rem_age_frame(age_comparison: Mapping[str, Any] | None) -> dict[str, Any] | None:
-    """REM's population frame, taken from the row the stage table already renders.
-
-    Batch 230 restores the age frame the metrics table lost. Batch 227 left REM
-    out of ``AGE_TO_BASELINE_KEY`` on purpose — its age row lives in ``sleepRows``
-    and renders in ``SleepStageAgeTable`` — but that table appears only on
-    ``/sleep``, so on the morning brief and on Home REM was the one age-normed
-    metric shown with no population frame at all: "✓ in range" and nothing else,
-    on the metric Mark has now raised in three separate feedback waves.
-
-    It reads the *same computed row* rather than re-deriving a band, so the two
-    tables cannot drift about one night. On ``/sleep``, where both render, this
-    repeats the band once — the accepted trade, because the frame's job is to stop
-    the personal comparison reading as the whole story, and that job exists on
-    every surface.
-    """
-    if age_comparison is None:
-        return None
-    sleep_rows = age_comparison.get("sleepRows")
-    if not isinstance(sleep_rows, list):
-        return None
-    row = next(
-        (
-            entry
-            for entry in sleep_rows
-            if isinstance(entry, Mapping) and entry.get("metricKey") == "rem_sleep_pct"
-        ),
-        None,
-    )
-    if row is None:
-        return None
-    band_low, band_high = row.get("bandLow"), row.get("bandHigh")
-    if band_low is None or band_high is None:
-        return None
-    return {
-        "ageBand": row.get("ageBand"),
-        "bandLow": band_low,
-        "bandHigh": band_high,
-        "unit": row.get("unit", ""),
-        "tone": row.get("tone"),
-        "descriptor": row.get("descriptor"),
-    }
-
-
 def _metrics_vs_baselines(
     daily_metric: DailyMetric | None,
     sleep: Sleep | None,
     baselines: Sequence[MetricBaseline],
     age_adjusted_sleep_score: int | None,
     day_aggregates: DayAggregates | None = None,
-    age_comparison: Mapping[str, Any] | None = None,
     closed_day_cost: Mapping[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     # Batch 216/224: recovery reads (readiness, RHR, HRV) stay on the morning
@@ -3426,6 +3384,8 @@ def _metrics_vs_baselines(
     }
     rows: list[dict[str, Any]] = []
     for baseline in baselines:
+        if baseline.metric_key in _DAY_COST_ONLY_METRICS:
+            continue
         current = current_values.get(baseline.metric_key)
         row = {
             "metricKey": baseline.metric_key,
@@ -3443,11 +3403,9 @@ def _metrics_vs_baselines(
             # Batch 230: the denominator, in words, beside the number it divides
             # by — Batch 217's convention, and the half of 227.3 that never
             # shipped. The percentage is a share of measured sleep including time
-            # awake, which is why it will never equal what Mark's own watch shows.
+            # awake, which is why it will never equal what Mark's own watch shows. Its age
+            # band is on the Sleep page's stage table; Batch 415 took it off this one.
             row["basis"] = SLEEP_STAGE_PCT_BASIS
-            age_frame = _rem_age_frame(age_comparison)
-            if age_frame is not None:
-                row["ageFrame"] = age_frame
         if morning_battery_source is not None and baseline.metric_key == "body_battery_charge":
             if morning_charge is not None:
                 row["basis"] = (
@@ -3796,15 +3754,19 @@ def build_today_actions(
 
 
 # Batch 226: the whole-day-cost figures, mapped to the stored baseline that
-# describes each one. Drain is the only one of the three Mark has a personal
-# distribution for; stress and end-of-day level are named here anyway so the
-# packet can say *why* they are uncompared instead of leaving a bare number to
-# be read as normal or abnormal at the model's discretion.
+# describes each one. Until Batch 415 drain was the only one of the three with a personal
+# distribution. A figure with none stored still says *why* it is uncompared instead of
+# leaving a bare number to be read as normal or abnormal at the model's discretion.
 _WHOLE_DAY_COST_BASELINE_KEYS: tuple[tuple[str, str], ...] = (
     ("bodyBatteryDrained", "body_battery_drain"),
     ("allDayStressAvg", "stress_avg"),
     ("bodyBatteryEnd", "body_battery_end"),
 )
+
+
+#: Batch 415: compared where the brief says what yesterday cost, and only there. Neither is a
+#: figure of last night, which is what the metrics table holds.
+_DAY_COST_ONLY_METRICS: frozenset[str] = frozenset({"stress_avg", "body_battery_end"})
 
 
 def _whole_day_cost_baselines(

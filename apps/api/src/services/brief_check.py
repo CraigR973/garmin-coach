@@ -32,6 +32,9 @@ The checks (318.3):
 * ``engine_words`` also carries the app's phrases for what it was given and did (Batch 386:
   "credited" cooling, "not a miss", "targets held", "the gate", "marked off"): as phrases,
   never bare words, because "miss" and "gate" are ordinary English;
+* and the app's words for what it decides by (Batch 415: "floor" and "signal" for the
+  readings and the limits, "human-approved", what "the app treats" or "flags") and the brief
+  speaking about him by name, as patterns that leave ordinary English alone;
 * ``internal_words``: the app's own words for what it was given — "packet", a field name, a
   raw source label, an ``r=`` figure (Batch 382: the 7 Nov brief said "the packet only gives
   me today's planned sessions"; ``services.internal_words`` holds the rule);
@@ -145,6 +148,25 @@ _APP_PHRASE_PATTERNS: Final = (
     r"\btargets-held\b",
 )
 _APP_PHRASES = re.compile("|".join(_APP_PHRASE_PATTERNS), re.IGNORECASE)
+#: Batch 415 (approved by Craig, 28 Dec 2026): the words the app decides by, which reached the
+#: brief as if they were his. Looked for in the brief only, not in the loop's own replies
+#: (``suggestion_dispatch``). "On the floor", a floor press and a figure taken "as a floor"
+#: are ordinary English, and so are a mixed or a useful signal. "The app hasn't measured them
+#: for you" is the app's own line and stays.
+_BRIEF_WORD_PATTERNS: Final = (
+    r"(?<!\bon the )(?<!\boff the )(?<!\bto the )(?<!\bfrom the )(?<!\bpelvic )(?<!\bas a )"
+    r"\bfloors?\b(?!\s+(?:press|bridge|exercise|mat|work|stretch|slide))",
+    r"(?<!\bmixed )(?<!\buseful )(?<!\bGPS )\bsignals?\b",
+    r"\bhuman[- ](?:approv\w+|gated)\b",
+    r"\bthe app\s+(?:(?:also|has|is|now|still)\s+)?(?:treats?|flags?|flagged|watch(?:es|ing))\b",
+)
+_BRIEF_WORDS = re.compile("|".join(_BRIEF_WORD_PATTERNS), re.IGNORECASE)
+#: The brief speaks to him, so his name in it is about him ("Mark slept well").
+#: Cased, and only where a verb follows: "mark" and "marked" are ordinary words.
+_ABOUT_HIM = re.compile(
+    r"\bMark(?:'s\b|(?=\s+(?:did|does|has|had|is|was|will|can|could|should|said|asked|"
+    r"reported|needs|wants|feels|felt|rode|slept)(?:n't)?\b))"
+)
 #: Batch 396: the words an age band is given in, and the stages it may not be given for. "Age"
 #: on its own is neither: "age-adjusted sleep score" is the app's own name for a figure. The
 #: first set is only ever said of a band, so a stage anywhere in the same paragraph or bullet
@@ -686,8 +708,10 @@ def check_brief(packet: Mapping[str, Any], markdown: str) -> BriefCheck:
             {match.group(0).lower() for match in _ENGINE_WORDS.finditer(scrubbed)}
             | {
                 " ".join(match.group(0).lower().split())
-                for match in _APP_PHRASES.finditer(scrubbed)
+                for pattern in (_APP_PHRASES, _BRIEF_WORDS)
+                for match in pattern.finditer(scrubbed)
             }
+            | {match.group(0) for match in _ABOUT_HIM.finditer(scrubbed)}
         )
     )
     if engine:

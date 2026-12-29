@@ -762,21 +762,6 @@ export const metricBaselineRowSchema = z.object({
   reliabilityStartDate: z.string().nullable().optional(),
   basis: z.string().min(1).optional(),
   unavailableReason: z.string().min(1).optional(),
-  // Batch 230: the population frame for a metric that also has a personal one.
-  // Only REM carries it today — its age row lives in `ageComparison.sleepRows`
-  // and renders in `SleepStageAgeTable`, which exists only on `/sleep`, so on the
-  // brief and on Home the row read "✓ in range" with no band at all. Optional so
-  // every analysis stored before this shipped still parses.
-  ageFrame: z
-    .object({
-      ageBand: z.string().min(1),
-      bandLow: z.number(),
-      bandHigh: z.number(),
-      unit: z.string().default(''),
-      tone: z.enum(['good', 'warn', 'neutral']),
-      descriptor: z.string().min(1),
-    })
-    .optional(),
 });
 
 export const ageComparisonRowSchema = z.object({
@@ -1226,12 +1211,26 @@ export const weeklyMixEasedSchema = z.object({
 });
 export type WeeklyMixEased = z.infer<typeof weeklyMixEasedSchema>;
 
+// Batch 415: a move he can still take for one of this week's hard sessions, with what its
+// button needs. Sent only while the move is on offer, so once it is taken, or the easier
+// ride is, the box stops suggesting it.
+export const weeklyMixMoveSchema = z.object({
+  bucket: z.string(),
+  label: z.string(),
+  workoutId: z.guid(),
+  moveToDate: z.string(),
+  moveToWeekday: z.string(),
+  message: z.string(),
+});
+export type WeeklyMixMove = z.infer<typeof weeklyMixMoveSchema>;
+
 export const weeklyMixSchema = z.object({
   weekStart: z.string(),
   subjectDate: z.string().optional(),
   buckets: z.array(weeklyMixBucketSchema).default([]),
   shortfall: weeklyMixShortfallSchema.nullable().optional(),
   eased: weeklyMixEasedSchema.nullable().optional(),
+  move: weeklyMixMoveSchema.nullable().optional(),
 });
 export type WeeklyMix = z.infer<typeof weeklyMixSchema>;
 
@@ -1340,6 +1339,8 @@ export const todaysCallSchema = z.object({
   reading: z.string(),
   readingWords: z.string().min(1),
   look: z.string(),
+  // Batch 415: one more sentence, only while a later day's session has a move on offer.
+  weekMove: z.string().optional(),
 });
 export type TodaysCall = z.infer<typeof todaysCallSchema>;
 
@@ -2337,6 +2338,10 @@ export const reviewEnvelopeSchema = z.object({
       trendReason: z.string(),
       sessions4w: z.number().int(),
       sessionsPerWeek4w: z.number(),
+      // Batch 415: his dumbbell sessions and his circuits, counted apart. Absent from an
+      // older server.
+      loadedSessions4w: z.number().int().optional(),
+      circuitSessions4w: z.number().int().optional(),
       sessions12w: z.number().int(),
       sourceState: z.string(),
       zeroInterpretation: z.string().nullable(),

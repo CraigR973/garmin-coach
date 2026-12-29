@@ -27,6 +27,8 @@ import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { markBriefReviewed } from '@/lib/briefReview';
 import { friendlyDate, writtenAt } from '@/lib/dailyFlow';
 import { briefState, noteUnread, storedMorning } from '@/lib/storedMorning';
+import { visibleTodayActions } from '@/lib/todayActions';
+import { recommendsMove } from '@/lib/todaysCall';
 import { dissentFromVerdict, VERDICT_DISSENT_COPY } from '@/lib/disputes';
 
 export function MorningBriefPage() {
@@ -128,6 +130,13 @@ export function MorningBriefPage() {
             cause={dataSufficiencyLine ? null : analysis.verdictCause}
             back={analysis.verdictReturn}
             repeats={analysis.verdictRepeats}
+            // Batch 415: the action card below holds the button for a later day's move.
+            moveBelow={
+              !query.data.unavailableFields?.includes('plannedWorkouts') &&
+              visibleTodayActions(analysis.todayActions, data.plannedWorkouts).some(
+                (item) => item.kind === 'apply_swap',
+              )
+            }
           />
           {/* Batch 274: disagreement is recorded beside the day and changes nothing. */}
           <div className="px-1">
@@ -143,7 +152,11 @@ export function MorningBriefPage() {
             <ErrorState title="Today's plan couldn't load" description={friendlyError(null)} onRetry={() => query.refetch()} />
           ) : (
             <>
-              <TodayActions actions={analysis.todayActions} workouts={data.plannedWorkouts} />
+              <TodayActions
+                actions={analysis.todayActions}
+                workouts={data.plannedWorkouts}
+                recommendsMove={recommendsMove(analysis.todaysCall)}
+              />
               {/* Batch 335: the brief was written in the morning; this is what Zwift
                   holds now, when it is not the planned ride. */}
               {data.plannedWorkouts

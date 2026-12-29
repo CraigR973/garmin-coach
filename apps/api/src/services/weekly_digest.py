@@ -36,6 +36,16 @@ STORAGE_BUDGET_MB: Final = 500
 EGRESS_BUDGET_GB: Final = 5
 INTERVALS_DORMANT_AFTER_DAYS: Final = 90
 JOB_REPORT_URL: Final = "https://api-production-e2bc7.up.railway.app/api/v1/health/jobs"
+#: Batch 415 (Craig's yes, 28 Dec 2026): the states in which nobody is working on a point.
+#: Left out: with Mark for his answer, being built, and shipped.
+WAITING_STATES: Final = frozenset({"new", "triaged", "proposed", "escalated", "approved"})
+WAITING_WORDS: Final = {
+    "correction": "A correction Mark wrote",
+    "pass_on": "Mark asked the coach to pass something on",
+    "dispute": "A figure Mark disputed",
+    "alert": "An alert",
+    "job_outcome": "A job that failed or ran short",
+}
 LANE_WORDS: Final = {
     "fix_alone": "fix alone",
     "mark": "Mark's yes",
@@ -55,6 +65,8 @@ class DigestData:
     runs: Counter[str] = field(default_factory=Counter)
     unhealthy: dict[str, Counter[str]] = field(default_factory=dict)
     open_items: int = 0
+    #: Batch 415: every open point nobody is on that the week's findings do not list.
+    waiting: list[dict[str, Any]] = field(default_factory=list)
     reviews: dict[date, str] = field(default_factory=dict)
     #: Batch 393: the week's shipped changes (What's changed), loop-made or by hand.
     changes: list[dict[str, Any]] = field(default_factory=list)
@@ -137,6 +149,31 @@ async def collect(session: AsyncSession, *, now: datetime | None = None) -> Dige
             )
         )
     )
+
+    listed = {finding["id"] for finding in data.findings}
+    waiting = await session.scalars(
+        select(ImprovementItem)
+        .where(
+            ImprovementItem.closed_utc.is_(None),
+            ImprovementItem.state.in_(WAITING_STATES),
+            ImprovementItem.first_seen_utc < end,
+        )
+        .order_by(ImprovementItem.first_seen_utc, ImprovementItem.id)
+    )
+    data.waiting = [
+        {
+            "id": str(item.id),
+            "source": item.source,
+            "action": (item.proposal or {}).get("action"),
+            "kind": item.kind,
+            "detail": item.detail or {},
+            "lane": item.lane,
+            "state": item.state,
+            "first_seen_utc": item.first_seen_utc,
+        }
+        for item in waiting
+        if str(item.id) not in listed
+    ]
 
     for offset in range(8):
         day = _local(end).date() - timedelta(days=offset)
@@ -224,6 +261,17 @@ def _finding_line(finding: Mapping[str, Any]) -> str:
     return f"{kind}{suffix} — {action}"
 
 
+def _waiting_line(item: Mapping[str, Any]) -> str:
+    """One waiting point by its code, its kind and how long it has waited: never its words."""
+
+    said = WAITING_WORDS.get(str(item.get("source"))) or _finding_line(item)
+    lane = LANE_WORDS.get(item.get("lane"), "unknown")
+    return (
+        f"{_item_id(item)} {said}, waiting since {_day(item['first_seen_utc'])} "
+        f"({lane}, {_state(item)})"
+    )
+
+
 def messages(data: DigestData) -> list[tuple[str, str]]:
     """The relay also slices at 5000 JS code units. All generated labels are BMP."""
     subject, body = compose(data)
@@ -280,6 +328,16 @@ def compose(data: DigestData) -> tuple[str, str]:
     else:
         lines.append("- No findings this week.")
     lines.append(f"- Open items in the queue: {data.open_items}")
+
+    # Batch 415: the findings above are only this week's, so an older one dropped out of sight
+    # with nobody on it.
+    lines += ["", "NOBODY IS ON THESE (besides this week's findings)"]
+    if data.waiting:
+        lines += [f"  • {_waiting_line(item)}" for item in data.waiting]
+        if any(item["first_seen_utc"] < data.week_start for item in data.waiting):
+            attention.append("points nobody is on")
+    else:
+        lines.append("- None.")
 
     lines += ["", "CHANGES SHIPPED (Mark sees each on What's changed)"]
     if data.changes:
@@ -422,7 +480,8 @@ def compose(data: DigestData) -> tuple[str, str]:
         attention.append("production CI")
     lines += ["", f"Job report: {JOB_REPORT_URL}"]
     if attention:
-        subject = f"[Garmin Coach] Weekly digest: {len(attention)} things to look at"
+        things = "thing" if len(attention) == 1 else "things"
+        subject = f"[Garmin Coach] Weekly digest: {len(attention)} {things} to look at"
     else:
         subject = "[Garmin Coach] Weekly digest: all clear"
     return subject, "\n".join(lines)

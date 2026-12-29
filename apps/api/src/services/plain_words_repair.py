@@ -31,6 +31,7 @@ from typing import TYPE_CHECKING, Any, Final
 from src.services.brief_app_sections import (
     place_app_sections,
     place_tonight,
+    strip_empty_question,
     strip_written_tonight,
 )
 from src.services.coach_policy import STATISTICS_WORDING_LEAKS, statistics_wording_leaks
@@ -539,6 +540,9 @@ async def finish_brief(
             )
         ),
     )
+    # Batch 415: a question section saying he asked nothing goes, before the repair is paid
+    # to mend it.
+    stripped = strip_empty_question(stripped)
     # Batch 407.7: his usual HRV said one way, corrected in code (the repair keeps figures).
     stripped, corrected = correct_usual_hrv(packet, stripped)
     text = place_app_sections(packet, stripped)

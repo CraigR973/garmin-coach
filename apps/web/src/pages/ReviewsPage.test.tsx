@@ -106,6 +106,8 @@ function envelope(period: 'weekly' | 'monthly', withReview: boolean) {
         trendReason: 'Frequency holding at ~1.5/wk over 28 days.',
         sessions4w: 6,
         sessionsPerWeek4w: 1.5,
+        loadedSessions4w: 5,
+        circuitSessions4w: 1,
         sessions12w: 18,
         sourceState: 'tracked_strength_activity_present',
         zeroInterpretation: null,
@@ -194,6 +196,27 @@ describe('ReviewsPage', () => {
     ).toBeTruthy();
     expect(screen.queryByText('Verdicts')).toBeNull();
     expect(screen.queryByText(/\b\d+G · \d+A · \d+R\b/)).toBeNull();
+  });
+
+  // Batch 415: his circuits were added to his dumbbells in one count.
+  it('counts his dumbbells and his circuits apart, with no figure for the two together', async () => {
+    apiFetchMock.mockImplementation((path: string) =>
+      path === '/api/v1/reviews/weekly'
+        ? Promise.resolve(envelope('weekly', false))
+        : Promise.reject(new Error(`Unexpected request: ${path}`)),
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <ReviewsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect((await screen.findByText('Dumbbells (4w)')).nextSibling?.textContent).toBe('5 · 1.25 a week');
+    expect(screen.getByText('Circuits (4w)').nextSibling?.textContent).toBe('1 · 0.25 a week');
+    expect(screen.queryByText('Sessions (4w)')).toBeNull();
+    expect(screen.queryByText(/Frequency holding/)).toBeNull();
   });
 
   it('explains the bedroom figures under the written review (Batch 273.2)', async () => {

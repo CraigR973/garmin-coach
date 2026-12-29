@@ -1,12 +1,17 @@
-import { Target } from 'lucide-react';
-import type { WeeklyMix } from '@coach/shared';
+import { ArrowLeftRight, Target } from 'lucide-react';
+import type { WeeklyMix, WeeklyMixMove } from '@coach/shared';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 /** Batch 70 (#143): the week's protected quality mix (VO2 / Sweet-Spot / Zone-2)
- *  as done/target chips — at-risk buckets flagged amber, met buckets green. When
- *  a cautious morning eases today's hard session, the eased bucket shows where it
- *  re-patches to (e.g. "→ Sat"); `showShortfall` additionally renders the coach's
- *  full note (used on the Plan page, where the verdict text isn't shown).
+ *  as done/target chips — at-risk buckets flagged amber, met buckets green.
+ *  `showShortfall` additionally renders the coach's note (used on the Plan page, where
+ *  the verdict text isn't shown).
+ *
+ *  Batch 415 (Craig, 28 Dec 2026, docs/drafts/2026-12-28-batch-415-wording.md): while the
+ *  morning's move is on offer the chip asks ("VO2 0/1, move to Sat?"), the note says it has
+ *  not moved yet, and `onMove` puts the button for it here. The chip used to read "→ Sat",
+ *  which reads as done, with nothing on the page to do it with.
  *
  *  Batch 217 adds the disclosure. Mark asked where a target of two VO2 sessions
  *  came from, and the chip alone could not tell him: the
@@ -16,18 +21,22 @@ import { cn } from '@/lib/utils';
 export function WeeklyMixCard({
   mix,
   showShortfall = false,
+  onMove,
+  moving = false,
   className,
 }: {
   mix: WeeklyMix;
   showShortfall?: boolean;
+  onMove?: (move: WeeklyMixMove) => void;
+  moving?: boolean;
   className?: string;
 }) {
   const buckets = mix.buckets ?? [];
   if (buckets.length === 0) return null;
-  const shortfall = mix.shortfall ?? null;
+  const move = mix.move ?? null;
   // Batch 299: an eased session is still in the week; its note takes the shortfall's
-  // place, since the two never come together.
-  const note = shortfall?.message ?? mix.eased?.message ?? null;
+  // place, since the two never come together. Batch 415: nor does either come with a move.
+  const note = move?.message ?? mix.shortfall?.message ?? mix.eased?.message ?? null;
   // A pre-217 stored read carries no basis; the disclosure disappears rather
   // than rendering an empty shell.
   const bases = buckets.flatMap((bucket) =>
@@ -43,10 +52,6 @@ export function WeeklyMixCard({
       <div className="flex flex-wrap gap-2">
         {buckets.map((bucket) => {
           const met = bucket.done >= bucket.target && bucket.target > 0;
-          const repatchTo =
-            shortfall && shortfall.bucket === bucket.bucket && shortfall.repatched
-              ? shortfall.moveToWeekday
-              : null;
           return (
             <span
               key={bucket.bucket}
@@ -60,7 +65,7 @@ export function WeeklyMixCard({
               )}
             >
               {bucket.label} {bucket.done}/{bucket.target}
-              {repatchTo ? <span className="opacity-80">→ {repatchTo.slice(0, 3)}</span> : null}
+              {move?.bucket === bucket.bucket ? `, move to ${move.moveToWeekday.slice(0, 3)}?` : null}
             </span>
           );
         })}
@@ -78,6 +83,12 @@ export function WeeklyMixCard({
         </details>
       ) : null}
       {showShortfall && note ? <p className="mt-2 text-xs text-text-secondary">{note}</p> : null}
+      {move && onMove ? (
+        <Button type="button" size="sm" className="mt-3" disabled={moving} onClick={() => onMove(move)}>
+          <ArrowLeftRight className="h-4 w-4" aria-hidden />
+          Move it to {move.moveToWeekday}
+        </Button>
+      ) : null}
     </div>
   );
 }

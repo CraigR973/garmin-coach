@@ -89,6 +89,10 @@ BASELINE_SPECS: tuple[BaselineMetricSpec, ...] = (
     BaselineMetricSpec("rem_sleep_pct", "REM sleep"),
     BaselineMetricSpec("body_battery_charge", "Body Battery charge"),
     BaselineMetricSpec("body_battery_drain", "Body Battery drain"),
+    # Batch 415: the other two figures a finished day costs. The brief said "there's no usual
+    # yet to set those against" every morning, though Garmin gives both for every finished day.
+    BaselineMetricSpec("body_battery_end", "Body Battery at the end of the day"),
+    BaselineMetricSpec("stress_avg", "All-day stress"),
     BaselineMetricSpec(
         "average_spo2_pct",
         "Average Pulse Ox",

@@ -10,7 +10,7 @@ import {
 import { Link } from 'react-router-dom';
 import type { TodaysCall } from '@coach/shared';
 import { Logomark } from '@/components/Brand';
-import { EASY_RIDING_ONLY_KEY, NOT_READY_CALL } from '@/lib/todaysCall';
+import { EASY_RIDING_ONLY_KEY, MOVE_BUTTON_BELOW, NOT_READY_CALL } from '@/lib/todaysCall';
 import { DONE_HEADLINE } from '@/lib/homeCheckInWords';
 import { cn } from '@/lib/utils';
 
@@ -27,6 +27,9 @@ import { cn } from '@/lib/utils';
  * Batch 317: under the call, the stored one-line reason with his numbers (the graded
  * verdict's `summary`, words signed off in Batch 296), so he sees which of his numbers
  * made it.
+ *
+ * Batch 415: a move for a later day adds one sentence under the line (`weekMove`), ending
+ * with where its button is when that is on the same screen.
  */
 
 interface LookStyle {
@@ -99,6 +102,8 @@ interface TodaysCallHeroProps {
   /** Batch 408: each of today's hard sessions that repeats his last one after a break
    * (`verdictRepeats`). Shown after the first-days-back line. */
   repeats?: string[] | null;
+  /** Batch 415: the button for the call's later-day move is below on this screen. */
+  moveBelow?: boolean;
   recap?: {
     title: string;
     text: string;
@@ -117,6 +122,7 @@ export function TodaysCallHero({
   cause = null,
   back = null,
   repeats = null,
+  moveBelow = false,
   recap = null,
 }: TodaysCallHeroProps) {
   const shown = call ?? NOT_READY_CALL;
@@ -165,6 +171,11 @@ export function TodaysCallHero({
           </p>
           <p className="mt-0.5 text-sm text-text-secondary">{lead ? `${lead} ${text}` : text}</p>
           {completedLine && keepMedicalCall ? <p className="mt-2 text-sm text-text-primary">{DONE_HEADLINE}. {completedLine}</p> : null}
+          {shown.weekMove ? (
+            <p data-testid="call-week-move" className="mt-2 text-sm text-text-secondary">
+              {moveBelow ? `${shown.weekMove} ${MOVE_BUTTON_BELOW}` : shown.weekMove}
+            </p>
+          ) : null}
           {reason ? (
             <p data-testid="call-reason" className="mt-2 text-sm text-text-primary">
               {reason}

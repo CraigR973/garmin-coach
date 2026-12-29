@@ -14,12 +14,10 @@ that already exist — no migration, no auto-scheduling.
     ``target`` (derived from his own week — not a hardcoded number), what's
     ``done``, what's still ``due``, and whether the bucket is ``at_risk`` of
     missing target given what's genuinely still scheduled.
-  * The re-patch decision reuses the Batch 66 swap-first engine
-    (:func:`weekly_restructure.plan_swap_first`) with Mark's protected days
-    (Mon/Fri) applied: a readiness-dropped hard session either moves to a sound
-    later slot this week, or the coach says plainly it won't be made up — the
-    **soft, readiness-gated quota** (mix protected, readiness vetoes, shortfall
-    explained), never a forced session.
+  * When a morning drops today's hard session, the mix says whether it can still be
+    kept. Batch 415: it names a move only when the morning itself offers one, and says it
+    has not happened yet. It used to look for a slot of its own, so it could name a move the
+    morning had withheld, and its line read as if the session had already moved.
 
 :class:`WeeklyMixService` reads the week once and assembles the packet the
 morning verdict carries; the pure reducer keeps the rules unit-testable without a
@@ -38,6 +36,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.coaching import Analysis, PlannedWorkout
 from src.models.profile import Profile
+from src.services.move_offer import MoveOffer
 from src.services.verdict_grading import (
     ACTION_EASE_HARD,
     ACTION_NO_TRAINING,
@@ -45,6 +44,7 @@ from src.services.verdict_grading import (
     ACTION_PICK_ZONE2_OR_TEMPO,
     ACTION_RECOVERY,
     ACTION_SHORTENED_Z2,
+    is_test_workout,
     stored_actions,
     stored_rest_day,
 )
@@ -55,11 +55,10 @@ from src.services.weekly_restructure import (
     CATEGORY_TEMPO,
     CATEGORY_THRESHOLD,
     CATEGORY_VO2,
-    PROTECTED_WEEKDAYS,
+    INTENSITY_EASY,
     SwapSuggestion,
-    WeekItem,
     categorize,
-    plan_swap_first,
+    intensity_for,
 )
 from src.services.workout_completion import WORKOUT_STATUS_COMPLETED
 
@@ -107,8 +106,31 @@ DROPPING_ACTIONS: frozenset[str] = frozenset(
 )
 
 
+#: Batch 415: the two lines about a hard session this morning drops. Signed off by Craig on
+#: 28 Dec 2026 (docs/drafts/2026-12-28-batch-415-wording.md).
+NOT_MOVED_LINE = (
+    "Not moved yet: your {label} session is still on {weekday}. Swap it with {to_weekday}'s "
+    "{ride} and you keep both this week."
+)
+NOT_THIS_WEEK_LINE = (
+    "No {label} session this week. That's the right call while you're recovering, not a gap "
+    "to make up."
+)
+
+
 def bucket_label(bucket: str) -> str:
     return _BUCKET_LABELS.get(bucket, bucket)
+
+
+def not_moved_line(
+    label: str, *, weekday: str, to_weekday: str, bring_forward_is_easy: bool
+) -> str:
+    return NOT_MOVED_LINE.format(
+        label=label,
+        weekday=weekday,
+        to_weekday=to_weekday,
+        ride="easy ride" if bring_forward_is_easy else "ride",
+    )
 
 
 def mix_bucket(workout_type: str) -> str | None:
@@ -180,9 +202,9 @@ class MixBucketStatus:
 class MixShortfall:
     """The dropped-hard-session outcome the verdict narrates.
 
-    Set only when a low-readiness morning eases today's hard bike session. It
-    records whether that session is re-patched to a sound later day this week or
-    explicitly not made up — never a silent loss.
+    Set only when a low-readiness morning eases today's hard bike session. It records
+    whether the morning offers to move that session (``repatched``; nothing moves until he
+    taps) or it is explicitly not made up — never a silent loss.
     """
 
     bucket: str
@@ -216,6 +238,32 @@ class MixEased:
 
     def to_packet(self) -> dict[str, Any]:
         return {"bucket": self.bucket, "label": self.label, "message": self.message}
+
+
+@dataclass(frozen=True)
+class MixMove:
+    """A move he can still take for one of this week's hard sessions (Batch 415).
+
+    The Week page's line and its button. Built only from a morning's open offer
+    (``move_offer``), so the box never suggests a move the app did not make, and stops
+    suggesting it once it is taken.
+    """
+
+    bucket: str
+    label: str
+    workout_id: str
+    move_to_date: date
+    message: str
+
+    def to_packet(self) -> dict[str, Any]:
+        return {
+            "bucket": self.bucket,
+            "label": self.label,
+            "workoutId": self.workout_id,
+            "moveToDate": self.move_to_date.isoformat(),
+            "moveToWeekday": self.move_to_date.strftime("%A"),
+            "message": self.message,
+        }
 
 
 @dataclass(frozen=True)
@@ -408,41 +456,77 @@ def summarize_weekly_mix(
 def build_shortfall(
     *,
     eased_bucket: str,
-    swap: SwapSuggestion | None,
+    swap: SwapSuggestion | None = None,
 ) -> MixShortfall:
-    """Turn a dropped hard bucket + the re-patch result into the coach's message.
+    """What the week says of a hard session this morning drops.
 
-    ``swap`` is the Batch 66 swap-first result (already computed with protected
-    days applied): non-``None`` means the dropped session can move to a sound
-    later day this week; ``None`` means no sound later slot exists.
+    ``swap`` is the move the morning offers for it, or ``None`` when it offers none, when
+    he has taken the easier ride instead, or when the move can no longer be made.
     """
     label = bucket_label(eased_bucket)
-    if swap is not None:
-        weekday = swap.move_to_date.strftime("%A")
-        message = (
-            f"You'd be a {label} session short this week — moving it to {weekday} "
-            "keeps the week's quality work instead of quietly dropping it."
-        )
+    if swap is None:
         return MixShortfall(
             bucket=eased_bucket,
             label=label,
-            repatched=True,
-            move_to_weekday=weekday,
-            move_to_date=swap.move_to_date,
-            message=message,
+            repatched=False,
+            move_to_weekday=None,
+            move_to_date=None,
+            message=NOT_THIS_WEEK_LINE.format(label=label),
         )
-    message = (
-        f"No {label} session this week — that's the right call on this recovery, "
-        "not a gap to force. The mix is protected, but readiness gets the veto, "
-        "and the quality work resumes once you've recovered."
-    )
+    weekday = swap.move_to_date.strftime("%A")
     return MixShortfall(
         bucket=eased_bucket,
         label=label,
-        repatched=False,
-        move_to_weekday=None,
-        move_to_date=None,
-        message=message,
+        repatched=True,
+        move_to_weekday=weekday,
+        move_to_date=swap.move_to_date,
+        message=not_moved_line(
+            label,
+            weekday=swap.subject_date.strftime("%A"),
+            to_weekday=weekday,
+            bring_forward_is_easy=swap.bring_forward_is_easy,
+        ),
+    )
+
+
+def _shortfall_for(
+    mix: WeeklyMix, eased_bucket: str, *, swap: SwapSuggestion | None = None
+) -> MixShortfall | None:
+    """The dropped session's line, or ``None`` when another of its kind is done or to come.
+
+    "No VO2 session this week" would be untrue then (Batch 415); the chip still shows the
+    count.
+    """
+    counted = mix.bucket(eased_bucket)
+    if swap is None and counted is not None and (counted.done or counted.remaining_planned):
+        return None
+    return build_shortfall(eased_bucket=eased_bucket, swap=swap)
+
+
+def build_move(offer: MoveOffer | None, *, week_start: date) -> MixMove | None:
+    """The Week box's move for this week's hard session, from the morning's open offer.
+
+    ``None`` for a session outside the week, and for a test: the week counts it with its
+    kind of ride, and "your Sweet Spot session" is not what he would call a test.
+    """
+    if offer is None or not week_start <= offer.hard_date <= week_start + timedelta(days=6):
+        return None
+    bucket = mix_bucket(offer.hard.workout_type)
+    if bucket not in HARD_BUCKETS or is_test_workout(offer.hard):
+        return None
+    label = bucket_label(bucket)
+    return MixMove(
+        bucket=bucket,
+        label=label,
+        workout_id=str(offer.hard.id),
+        move_to_date=offer.move_to_date,
+        message=not_moved_line(
+            label,
+            weekday=offer.hard_date.strftime("%A"),
+            to_weekday=offer.move_to_date.strftime("%A"),
+            bring_forward_is_easy=intensity_for(categorize(offer.brought_forward.workout_type))
+            == INTENSITY_EASY,
+        ),
     )
 
 
@@ -465,12 +549,10 @@ def build_eased(bucket: str) -> MixEased:
 
 def mix_for_verdict(
     sessions: Sequence[MixSession],
-    items: Sequence[WeekItem],
     *,
     subject_date: date,
     verdict_status: str,
     swap: SwapSuggestion | None,
-    protected_weekdays: frozenset[int] = PROTECTED_WEEKDAYS,
     suppress_today_easing: bool = False,
     session_actions: Mapping[str, str] | None = None,
 ) -> WeeklyMix:
@@ -478,7 +560,9 @@ def mix_for_verdict(
 
     Pure: :meth:`WeeklyMixService.summarize_for_verdict` reads the week and hands it
     here. ``session_actions`` are the graded verdict's actions for today's sessions,
-    keyed by planned workout id; absent actions never imply a dropped session.
+    keyed by planned workout id; absent actions never imply a dropped session. ``swap`` is
+    the move the morning offers for today's hard session, if it offers one (Batch 415: the
+    only move the mix names).
     """
     eased_bucket = None
     kept_bucket = None
@@ -507,10 +591,7 @@ def mix_for_verdict(
     if eased_bucket is None:
         return mix
 
-    repatch = swap or plan_swap_first(
-        items, subject_date=subject_date, protected_weekdays=protected_weekdays
-    )
-    shortfall = build_shortfall(eased_bucket=eased_bucket, swap=repatch)
+    shortfall = _shortfall_for(mix, eased_bucket, swap=swap)
     return WeeklyMix(
         week_start=mix.week_start,
         subject_date=mix.subject_date,
@@ -525,9 +606,7 @@ class WeeklyMixService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    async def _week_sessions(
-        self, player: Profile, week_start: date
-    ) -> tuple[list[MixSession], list[WeekItem]]:
+    async def _week_sessions(self, player: Profile, week_start: date) -> list[MixSession]:
         week_end = week_start + timedelta(days=6)
         workouts = (
             (
@@ -545,7 +624,7 @@ class WeeklyMixService:
             .scalars()
             .all()
         )
-        sessions = [
+        return [
             MixSession(
                 workout_date=w.workout_date,
                 workout_type=w.workout_type,
@@ -557,16 +636,6 @@ class WeeklyMixService:
             for w in workouts
             if w.workout_type.startswith("bike_")
         ]
-        items = [
-            WeekItem(
-                workout_id=w.id,
-                workout_date=w.workout_date,
-                title=w.title,
-                workout_type=w.workout_type,
-            )
-            for w in workouts
-        ]
-        return sessions, items
 
     async def summarize_for_verdict(
         self,
@@ -575,18 +644,16 @@ class WeeklyMixService:
         *,
         verdict_status: str,
         swap: SwapSuggestion | None,
-        protected_weekdays: frozenset[int] = PROTECTED_WEEKDAYS,
         suppress_today_easing: bool = False,
         session_actions: Mapping[str, str] | None = None,
     ) -> WeeklyMix:
         """Compute the week's mix and, on a cautious morning that drops today's
-        hard bike session, the re-patch/"not this week" shortfall.
+        hard bike session, the "not moved yet"/"not this week" shortfall.
 
-        ``swap`` is the swap-first suggestion the morning packet already computed
-        (Batch 66). It *is* the re-patch when present; when it is ``None`` the
-        engine is re-run here so a hard drop with no accompanying swap lead still
-        resolves to an explicit "not this week" (belt-and-braces, and it lets the
-        shortfall stand alone in tests). Nothing is mutated or scheduled.
+        ``swap`` is the move the morning packet already offers for today (Batch 66), or
+        ``None``. Batch 415: with none, the mix says the session is not made up. It used to
+        run the move engine again here, without the morning's own checks, and so named a
+        move the morning had withheld. Nothing is mutated or scheduled.
 
         ``suppress_today_easing`` is the Batch 98 rest-day guard: the weekly
         accounting remains visible, but a paused holiday session cannot become a
@@ -596,27 +663,32 @@ class WeeklyMixService:
         moved or eased session is not counted as lost. Missing actions do not drop it.
         """
         week_start = subject_date - timedelta(days=subject_date.weekday())
-        sessions, items = await self._week_sessions(player, week_start)
+        sessions = await self._week_sessions(player, week_start)
         return mix_for_verdict(
             sessions,
-            items,
             subject_date=subject_date,
             verdict_status=verdict_status,
             swap=swap,
-            protected_weekdays=protected_weekdays,
             suppress_today_easing=suppress_today_easing,
             session_actions=session_actions or {},
         )
 
-    async def live_packet(self, player: Profile, morning: Analysis) -> dict[str, Any] | None:
+    async def live_packet(
+        self, player: Profile, morning: Analysis, *, offer: MoveOffer | None = None
+    ) -> dict[str, Any] | None:
         """A stored morning's week mix, counted from the plan rows as they stand (Batch 335).
 
         Home once kept saying "Sweet Spot 0/1 → Sat" all day after Mark had moved
         the session to Saturday, and the state-change alert announced the same
         shortfall, both from the morning's packet. The counts here are the week's live rows.
         The morning's own lines (the shortfall, or the session eased and kept) stand while
-        the session they speak of is still today's; once it has moved, they go. With no
-        change since the morning, this is the stored mix exactly.
+        the session they speak of is still today's; once it has moved, they go.
+
+        ``offer`` (Batch 415) is the morning's move while he can still take it
+        (``move_offer``). While it stands, the box holds that move, its day and its button
+        (``move``), in place of the morning's line; once he has taken the easier ride
+        instead, or the move can no longer be made, the line says the session is not made
+        up this week.
         """
         packet = morning.context_packet if isinstance(morning.context_packet, dict) else {}
         verdict = packet.get("verdict")
@@ -624,9 +696,8 @@ class WeeklyMixService:
         if not isinstance(stored, dict) or not isinstance(verdict, dict):
             return None
         subject_date = morning.subject_date
-        sessions, _ = await self._week_sessions(
-            player, subject_date - timedelta(days=subject_date.weekday())
-        )
+        week_start = subject_date - timedelta(days=subject_date.weekday())
+        sessions = await self._week_sessions(player, week_start)
         status = str(verdict.get("status") or "")
         actions = stored_actions(packet)
         eased_bucket = None
@@ -639,12 +710,15 @@ class WeeklyMixService:
                 kept_bucket = _kept_eased_bucket(
                     sessions, subject_date=subject_date, verdict_status=status, actions=actions
                 )
-        live = summarize_weekly_mix(
-            sessions, subject_date=subject_date, eased_bucket=eased_bucket
-        ).to_packet()
-        shortfall = stored.get("shortfall")
-        if isinstance(shortfall, dict) and shortfall.get("bucket") == eased_bucket:
-            live["shortfall"] = shortfall
+        mix = summarize_weekly_mix(sessions, subject_date=subject_date, eased_bucket=eased_bucket)
+        live = mix.to_packet()
+        move = build_move(offer, week_start=week_start)
+        if move is not None:
+            live["move"] = move.to_packet()
+            return live
+        shortfall = _shortfall_for(mix, eased_bucket) if eased_bucket is not None else None
+        if shortfall is not None:
+            live["shortfall"] = shortfall.to_packet()
         eased = stored.get("eased")
         if isinstance(eased, dict) and eased.get("bucket") == kept_bucket:
             live["eased"] = eased

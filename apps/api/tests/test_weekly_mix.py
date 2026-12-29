@@ -29,7 +29,11 @@ from src.services.weekly_mix import (
     mix_bucket,
     summarize_weekly_mix,
 )
-from src.services.weekly_restructure import SwapSuggestion
+from src.services.weekly_restructure import (
+    PROTECTED_WEEKDAYS,
+    SwapSuggestion,
+    WeeklyRestructureService,
+)
 
 # Week of Monday 2026-06-22, a usual plan shape: VO2 Tue, SS Wed, Z2 Thu/Sat/Sun.
 MON = date(2026, 6, 22)
@@ -296,8 +300,12 @@ def test_build_shortfall_repatched_names_the_day() -> None:
     assert shortfall.repatched is True
     assert shortfall.move_to_weekday == "Saturday"
     assert shortfall.move_to_date == SAT
-    assert "Saturday" in shortfall.message
-    assert "VO2" in shortfall.message
+    # Batch 415: it has not happened yet, and the line says so. The ride it trades with is
+    # called easy only when it is known to be.
+    assert shortfall.message == (
+        "Not moved yet: your VO2 session is still on Tuesday. Swap it with Saturday's ride "
+        "and you keep both this week."
+    )
 
 
 def test_build_shortfall_not_this_week_when_no_swap() -> None:
@@ -305,8 +313,11 @@ def test_build_shortfall_not_this_week_when_no_swap() -> None:
     assert shortfall.repatched is False
     assert shortfall.move_to_weekday is None
     assert shortfall.move_to_date is None
-    assert "No VO2 session this week" in shortfall.message
-    assert "readiness" in shortfall.message.lower()
+    # Batch 415: signed off by Craig, 28 Dec 2026.
+    assert shortfall.message == (
+        "No VO2 session this week. That's the right call while you're recovering, not a gap "
+        "to make up."
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -345,9 +356,10 @@ def _planned(
 
 
 @pytest.mark.asyncio
-async def test_service_repatches_dropped_vo2_when_a_later_easy_day_exists(
+async def test_service_names_a_later_day_only_when_the_morning_offers_the_move(
     db_conn: AsyncConnection,
 ) -> None:
+    """Batch 415: it searched for a slot of its own, so it named a move the morning withheld."""
     session_factory = async_sessionmaker(bind=db_conn, expire_on_commit=False)
     player = _profile()
     async with session_factory() as session:
@@ -362,19 +374,24 @@ async def test_service_repatches_dropped_vo2_when_a_later_easy_day_exists(
         )
         await session.commit()
 
-        mix = await WeeklyMixService(session).summarize_for_verdict(
-            player,
-            TUE,
-            verdict_status="Amber",
-            swap=None,
-            session_actions={
-                str(w.id): "recovery"
-                for w in (
-                    await session.scalars(
-                        select(PlannedWorkout).where(PlannedWorkout.user_id == player.id)
-                    )
-                ).all()
-            },
+        offered = await WeeklyRestructureService(session).swap_suggestion_for_day(
+            player, subject_date=TUE, protected_weekdays=PROTECTED_WEEKDAYS
+        )
+        assert offered is not None and offered.move_to_date == SAT
+        actions = {
+            str(w.id): "recovery"
+            for w in (
+                await session.scalars(
+                    select(PlannedWorkout).where(PlannedWorkout.user_id == player.id)
+                )
+            ).all()
+        }
+        service = WeeklyMixService(session)
+        mix = await service.summarize_for_verdict(
+            player, TUE, verdict_status="Amber", swap=offered, session_actions=actions
+        )
+        withheld = await service.summarize_for_verdict(
+            player, TUE, verdict_status="Amber", swap=None, session_actions=actions
         )
 
     assert mix.shortfall is not None
@@ -385,7 +402,14 @@ async def test_service_repatches_dropped_vo2_when_a_later_easy_day_exists(
     vo2 = mix.bucket(MIX_VO2)
     assert vo2 is not None and vo2.at_risk is True
     # Message flows through to the verdict's plan adjustments.
-    assert any("Saturday" in line for line in mix.plan_adjustments())
+    assert mix.plan_adjustments() == [
+        "Not moved yet: your VO2 session is still on Tuesday. Swap it with Saturday's easy "
+        "ride and you keep both this week."
+    ]
+    # The same week, with the same free Saturday, on a morning that offers no move.
+    assert withheld.shortfall is not None
+    assert withheld.shortfall.repatched is False
+    assert "Saturday" not in withheld.shortfall.message
 
 
 @pytest.mark.asyncio

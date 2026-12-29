@@ -39,6 +39,8 @@ from src.services.daily_metric_coverage import (
     DayAggregates,
     complete_body_battery_charged,
     complete_body_battery_drained,
+    complete_body_battery_end,
+    complete_stress_avg,
 )
 from src.services.daily_metric_phase import (
     index_day_aggregates_by_date,
@@ -161,6 +163,12 @@ def sample_values(
         "body_battery_drain": (
             complete_body_battery_drained(day_aggregates) if day_aggregates is not None else None
         ),
+        # Batch 415: and the day's other two whole-day figures, from the same settled row.
+        # Read against in the brief's line on what yesterday cost, not in the metrics table.
+        "body_battery_end": (
+            complete_body_battery_end(day_aggregates) if day_aggregates is not None else None
+        ),
+        "stress_avg": complete_stress_avg(day_aggregates) if day_aggregates is not None else None,
         "average_spo2_pct": sleep.average_spo2_pct if sleep else None,
         "average_respiration": sleep.average_respiration if sleep else None,
         "hrv_7_day_avg_ms": metric.hrv_weekly_avg_ms if metric else None,

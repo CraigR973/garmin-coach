@@ -52,7 +52,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { TodaysCallHero } from '@/components/TodaysCallHero';
-import { NO_SESSION_PLANNED_STATE, greetsCall } from '@/lib/todaysCall';
+import { NO_SESSION_PLANNED_STATE, greetsCall, recommendsMove } from '@/lib/todaysCall';
 import { COMPLETED_RIDE_LINE } from '@/lib/homeCheckInWords';
 import { BriefPendingCta } from '@/components/BriefPendingCta';
 import { BriefStatusCard } from '@/components/BriefStatusCard';
@@ -105,7 +105,7 @@ import { hasReviewedBrief } from '@/lib/briefReview';
 import { hasSeenWalkRead, markWalkReadSeen } from '@/lib/walkRead';
 import { subjectiveFeelLabel } from '@/lib/subjectiveFeel';
 import { SWAP_OR_EASE_LINE } from '@/lib/liveRide';
-import { visibleTodayActions } from '@/lib/todayActions';
+import { RIDE_CHOICE_KINDS, hasOpenRideChoice, visibleTodayActions } from '@/lib/todayActions';
 import {
   adjustmentSentToast,
   reachesZwift,
@@ -653,15 +653,13 @@ export function DashboardPage() {
   const completedRideLine = plannedRides.length > 0 && plannedRides.every((workout) => workout.status === 'completed')
     ? COMPLETED_RIDE_LINE.replace('{sessions}', plannedRides.map((workout) => workout.title).join(' · '))
     : undefined;
+  const visibleActions = analysis ? visibleTodayActions(analysis.todayActions, todaysWorkouts) : [];
   const openRidePickIds = new Set(
-    analysis ? visibleTodayActions(analysis.todayActions, todaysWorkouts)
-      .filter((item) => item.kind === 'pick_ride')
-      .map((item) => item.plannedWorkoutId) : [],
+    visibleActions.filter((item) => item.kind === 'pick_ride').map((item) => item.plannedWorkoutId),
   );
+  const rideChoiceOpen = hasOpenRideChoice(visibleActions);
   const hasUnreadBriefCta = !unavailable.has('briefGeneration') && brief === 'written' && !hasReviewedBrief(daily.subjectDate);
-  const hasVisibleTodayActions = Boolean(
-    analysis && visibleTodayActions(analysis.todayActions, todaysWorkouts).length > 0,
-  );
+  const hasVisibleTodayActions = visibleActions.length > 0;
   const stripTargetSection: HomeSectionKey | null =
     action.sectionKey ??
     (action.key === 'review-sleep'
@@ -711,7 +709,11 @@ export function DashboardPage() {
             <div className="rounded-xl border border-dashed border-border bg-bg/60 px-4 py-3">
               <FeedbackControl
                 analysisId={analysis.id}
-                kind={(analysis.planAdjustments?.length ?? 0) > 0 ? 'suggestion' : 'summary'}
+                kind={
+                  (analysis.planAdjustments?.length ?? 0) > 0 || analysis.swapSuggestion
+                    ? 'suggestion'
+                    : 'summary'
+                }
               />
             </div>
           ) : null}
@@ -878,6 +880,11 @@ export function DashboardPage() {
           back={analysis.verdictReturn}
           // Batch 408: today's hard session repeats his last one, after a break.
           repeats={analysis.verdictRepeats}
+          // Batch 415: the action card below holds the button for a later day's move.
+          moveBelow={
+            !unavailable.has('plannedWorkouts') &&
+            visibleActions.some((item) => item.kind === 'apply_swap')
+          }
           recap={morningFeelRecap(daily.manualEntry ?? null)}
         />
       ) : (
@@ -920,9 +927,19 @@ export function DashboardPage() {
       {/* Batch 370.3: once a quarter, "Any new medicines?". */}
       <MedicinesAskCard due={daily.medicinesQuestion} subjectDate={daily.subjectDate} />
 
-      {/* The ride pick leads other non-medical cards, even before Read it. */}
-      {analysis && openRidePickIds.size > 0 && !unavailable.has('plannedWorkouts') ? (
-        <TodayActions actions={hasUnreadBriefCta ? analysis.todayActions.filter((item) => item.kind === 'pick_ride') : analysis.todayActions} workouts={todaysWorkouts} />
+      {/* The ride pick leads other non-medical cards, even before Read it. Batch 415: so
+          does a move on offer, which the call above now recommends, with the easier ride
+          it names as the second choice. */}
+      {analysis && rideChoiceOpen && !unavailable.has('plannedWorkouts') ? (
+        <TodayActions
+          actions={
+            hasUnreadBriefCta
+              ? analysis.todayActions.filter((item) => RIDE_CHOICE_KINDS.has(item.kind))
+              : analysis.todayActions
+          }
+          workouts={todaysWorkouts}
+          recommendsMove={recommendsMove(analysis.todaysCall)}
+        />
       ) : null}
 
       {/* Batch 336: his ramp test's result, for 7 days or until he decides. */}
@@ -936,7 +953,7 @@ export function DashboardPage() {
       {/* Batch 346: what the coach proposed overnight, one tap each. */}
       <CoachMemoryAskCard />
 
-      {/* The unread brief remains prominent; an open ride pick is also available now. */}
+      {/* The unread brief remains prominent; an open ride choice is also available now. */}
       {hasUnreadBriefCta ? <UnviewedBriefCta /> : null}
 
       {/* Batch 302: the morning is stored and shown above; this says where its written
@@ -957,7 +974,7 @@ export function DashboardPage() {
           tappable-to-approve, plus swap/sleep/thermal — above the reasoning the
           Today/Sleep cards still carry below. Renders nothing until a brief exists
           or when nothing is actionable. */}
-      {analysis && openRidePickIds.size === 0 && !hasUnreadBriefCta && !unavailable.has('plannedWorkouts') ? (
+      {analysis && !rideChoiceOpen && !hasUnreadBriefCta && !unavailable.has('plannedWorkouts') ? (
         <TodayActions actions={analysis.todayActions} workouts={todaysWorkouts} />
       ) : null}
       {/* Batch 368.5 (UX362-08): on a dumbbell day the watch button sits on Home too. */}

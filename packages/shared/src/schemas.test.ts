@@ -63,10 +63,9 @@ describe('v1 shared schemas', () => {
     expect(drain.unavailableReason).toContain('part-day');
   });
 
-  it('carries REM\u2019s age frame and the stage denominator, and still parses a pre-230 read', () => {
-    // Batch 230: REM is the one metric with a personal frame whose age row does
-    // not come through `ageComparison.rows`, so the band travels on the baseline
-    // row itself. Without it the brief showed "\u2713 in range" and no band at all.
+  it('carries the stage denominator, and parses a stored REM row with or without an age band', () => {
+    // Batch 230 sent REM's age band on its own row; Batch 415 took it off the table, and
+    // mornings stored in between still carry it.
     const rem = metricBaselineRowSchema.parse({
       metricKey: 'rem_sleep_pct',
       label: 'REM sleep',
@@ -81,8 +80,7 @@ describe('v1 shared schemas', () => {
         descriptor: 'Below the healthy range for your age',
       },
     });
-    expect(rem.ageFrame?.bandLow).toBe(15);
-    expect(rem.ageFrame?.descriptor).toContain('Below the healthy range');
+    expect(rem).not.toHaveProperty('ageFrame');
     expect(rem.basis).toContain('measured sleep');
 
     const comparison = ageComparisonSchema.parse({
@@ -101,7 +99,7 @@ describe('v1 shared schemas', () => {
       label: 'REM sleep',
       currentValue: 9.84,
     });
-    expect(older.ageFrame).toBeUndefined();
+    expect(older.currentValue).toBe(9.84);
     expect(ageComparisonSchema.parse({ rows: [], sleepRows: [] }).sleepStagePctBasis).toBeUndefined();
   });
 

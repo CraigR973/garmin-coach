@@ -113,7 +113,9 @@ Sunday 19:00 London ← safe findings and actions, coverage and job checks
 The API validates event references. Only words.loop accepts new review prose.
 A daily report can fail, or be absent. Matching counts cannot demonstrate the quality
 of the review. The Sunday digest includes backup and restore checks, database limits
-and the intervals.icu countdown. After the database session closes it checks failed
+and the intervals.icu countdown. Since Batch 415 it also lists every open point nobody is
+on that the week's own findings do not (new, triaged, proposed, escalated or approved), by
+its kind and how long it has waited, never its words. After the database session closes it checks failed
 main CI attempts against Railway and Vercel deployment histories on GitHub using
 the existing backup proof access. Incomplete evidence suppresses an all-clear.
 The reviewer measures first feed to report using server timestamps. The scheduled
@@ -605,7 +607,8 @@ Assembles a context packet (KB + DB data + rolling trend + plan) and calls Claud
       │   the acute rail (the floors) + the context fields the packet carries
       → verdict_grading.grade: floors → domains → combine → guards → session actions
       → morning_verdict.graded_verdict_packet (an allow-list: CONTEXT_FIELDS)
-      → todays_call: the call, stored as todaysCall (Batch 313)
+      → todays_call: the call, stored as todaysCall (Batch 313); it leads with
+      │   the move when the morning has one on offer for today (Batch 415)
       → morning row stored, prose empty           ← commit 1 (Batch 302)
       │   Analysis.verdict = the colour → Home (gradedMorning)
       → delivery rail MorningContext(status, engine, actions)
@@ -650,7 +653,7 @@ Assembles a context packet (KB + DB data + rolling trend + plan) and calls Claud
     | **3. Combine** | **Red:** two marked domains, or a Rough check-in (3 or under). **Amber:** one marked, or two mild. **Green with the targets held** (`held`): one mild. **Green:** otherwise. |
     | **4. Guards** (DECISIONS #282, #367) | Age credit may lift Garmin's sleep score but is never the only thing between Amber and Green: graded on the raw score the day would be Amber, so it stays Amber. A whole missing Garmin or sleep row never makes the day better or Red (at least Amber). A missing HRV reading or sleep score inside a row rates as normal (Batch 321.2 decides whether that stays). |
     | **5. Session actions** (`verdict.graded.actions`, for each live session, applied through `verdict_scaling`'s one rule; DECISIONS #367, #372, #373, #375, #380, #447, #528) | No-training floor → `no_training` (every session) · off-the-bike floor → `off_the_bike` (rides) · not a ride → `as_planned` · Red → `recovery` (a hard session; never VO₂) or `shortened_zone2` · what follows a symptom → `recovery` (a hard session) · a ramp test on an Amber or held morning, or one of his first three mornings home → `move_test` · a light week (consolidation, taper, recovery or rest) with **nothing marked**, on an Amber or held morning or one of his first three mornings home → `hold_targets` · a tired Amber (sleep or feel marked) → `pick_zone2_or_tempo` (a hard session) or `offer_shorter` (a long ride) · Amber → `ease_hard` (a hard session: only work above 75% FTP eases a zone, at full length) or `as_planned` (Zone 2) · one of his first three mornings home after a holiday of five or more nights (`references.holidayReturnDay`, Batch 406) → `ease_hard` (a hard session, whatever the colour) · held → `move_or_hold` (a hard session) · otherwise `as_planned`. A rest day has no actions. |
-    | **6. Today's call** (`todays_call`, one per morning; DECISIONS #383) | No training → off the bike (a health warning, on any day) → holiday → rest day → no session planned → on Red: recovery day, short and easy, or as planned → easy day (an easy spin below Red) → test day → easy or tempo → take the edge off → long ride shorter → hold the targets (move or hold) → light week → hold the targets (held) → as planned (Amber) → green light. The reading under it is the colour in words: recovered, some fatigue, still recovering. A morning stored before 30 Sep has no actions, so its live sessions are read by the ladder's own rule. |
+    | **6. Today's call** (`todays_call`, one per morning; DECISIONS #383) | No training → off the bike (a health warning, on any day) → holiday → rest day → no session planned → on Red: recovery day, short and easy, or as planned → easy day (an easy spin below Red) → test day → easy or tempo → take the edge off → long ride shorter → hold the targets (move or hold) → light week → hold the targets (held) → as planned (Amber) → green light. The reading under it is the colour in words: recovered, some fatigue, still recovering. With a move on offer for today, recovery day, easy day, easy or tempo and take the edge off give way to "Swap recommended", with what each of them says as the second choice; every other call keeps its own words, and a move for a later day adds one sentence (Batch 415, DECISIONS #545). A morning stored before 30 Sep has no actions, so its live sessions are read by the ladder's own rule. |
 
     The replay (`tools/verdict_replay.py` since Batch 341, `scripts/replay_verdicts.py`) grades every stored morning from the inputs it saw and compares the graded verdict with what Mark was shown: on a graded morning a difference is drift; on one stored before 30 Sep it is what the switch changed. `--compare-without` and `--rule-effect` grade every morning with a rule off, or forced on and off (`FORCEABLE_RULES`), and list what it changes and whether a floor weakened (DECISIONS #449).
   - **Also in the morning packet** (each its own DECISIONS entry): the pre-publication cross-surface agreement gate (Batch 272, #363); the notes reading, which can only add caution (Batch 297, #368); a reported symptom's notice before the brief (Batch 301, #370); the morning stored before its brief is written (Batch 302, #374); the notes reader's eval pinned to its prompt (Batch 307, #376); admin alerts through Sentry (Batch 291, #381); a recorded disruption given first (Batch 347, #432); every figure in plain words (Batches 352–354, #440–#442); the reason line under Home's call (`verdictSummary`) and one usual HRV (Batch 317, #450); the readiness line in plain figures under the call, statistics words in the check with one fix-up call, and REM against his own usual range on every surface (Batch 369, #472); the readiness line placed by the app, and "domain", "autonomic" and a call without its "Because" or "This would change it:" in the check (Batch 377, #473); the metrics list, the call on a day with no session and the call's first line written by the app, and a stage's age band kept from the model and found by the check (Batch 396, #516); a recorded holiday or trip named by the app as the likely cause of an HRV, resting heart rate or sleep dip that began after he went away, with the date it should be back, on Home and in the brief (Batch 404, #526); the day's Dumbbells A or B session named by the app in one line after the call's first line: that it stands, whether it is on his watch (or an older version is), and that it goes after the day's ride, or for Dumbbells A after a hard ride or on another day (`dumbbellsOnWatch`, kept from the model; Batch 405, #527); on his first three mornings home after a holiday of five or more nights, a hard ride eased a zone at full length whatever the colour (Red and every floor outrank it, a test is moved, a light week holds), offered on Home as on Amber, with the app's own line saying which morning home it is, on Home (`verdictReturn`) and in the brief (Batch 406, #528); a heart-rate jump on yesterday's or today's ride asks once on Home's symptom card and eases a hard session until he answers, and a check-in blood pressure of 180/110 or above asks for his GP or 111 and eases one too (160/100 a watch notice) (Batch 370, #474); once a break has ended, a hard session capped at the plan's own session one step up from what he last rode of its kind (the newest pushed delivery, an Amber easing taken back off), until a session since the break reaches the plan's dose for its week; a cap only takes away, hand-edited sessions and recovery weeks are left alone, and the app's own line says so on Home, the Today card and in the brief (Batch 409, #537); while a break is still open, Batch 408's repeat of his last session of a kind, which likewise only takes away: it is sent only where it fits inside today's session in both work power and time at work (Batch 412, #539); and the chronic structural action (Batches 171, 182, 194, #252, #263, #276), which never changes the colour.
@@ -967,6 +970,33 @@ planned sessions ───┘        │
    model → word check → one repair (the named sentences only)
          → plain dates → his own name → stored
 ```
+
+**A move on offer comes first, on every screen (Batch 415, Decision #545).**
+`services/move_offer.py` says whether a morning's move can still be taken, for a session
+today or later in the week, and Home, the brief page and the Week page ask it each time
+they are read. `todays_call` leads with a move for today in place of the four calls that
+ease a hard session, and adds one sentence (`weekMove`) for a later day's. The call and the
+plan lines are stored that way before the brief is written, so the brief is told the move
+first. Once the move can no longer be taken, the reader gets the call and the lines the
+morning would have had without one; an earlier day keeps the words it was given.
+`weekly_mix` no longer looks for a move of its own. It names the morning's, as one not made
+yet, with what its button needs (`weeklyMix.move`), and says a session is lost only when no
+other of its kind is done or to come.
+
+```text
+morning graded ─→ a move for a hard session? ─→ call · plan lines ─→ stored ─→ brief
+                                                                       │
+              a screen is opened ─→ move_offer: still on its day? not done,
+                                    skipped or eased? its partner there? no holiday?
+                    ├ yes → Home's card · the later day's sentence · the week's button
+                    └ no  → the call, the lines and the week as if there were none
+```
+
+The same batch gave the nightly ranges the other two figures of a finished day
+(`body_battery_end`, `stress_avg`): they are read in the brief's line on what the day cost,
+not in the metrics table. `brief_check` also looks for the words the app decides by
+("floor", "signal", what "the app treats") and for the brief speaking about him by name;
+the one repair call puts them right.
 
 **Batch 380 — claims checked before they are made (chat v32, Decisions #486–#487;
 live 8 Nov, PR #441, `f45e3dd`; acceptance on Mark's natural answers pending).**

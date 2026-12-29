@@ -102,28 +102,22 @@ def _knowledge_base() -> dict[str, object]:
     return {"profile": {"age": 57, "sex": "male"}}
 
 
-# --- 230.1 / 230.3: the REM row says which total, and against which band ------
+# --- 230.3: the REM row says which total; 415: and gives no verdict for his age ---
 
 
-def test_the_rem_row_carries_both_frames_and_its_basis() -> None:
-    """The defect Mark saw: "✓ in range" and nothing else, on the one metric he
-    has raised in three separate feedback waves. Personal *and* population, plus
-    the denominator, on the row itself — so the read cannot be kinder than the
-    evidence by omitting half of it."""
+def test_the_rem_row_reads_against_his_usual_with_its_basis_and_no_age_verdict() -> None:
+    """The row says his own usual range and what the percentage is a share of.
+
+    Batch 230 put his age band on it too. Batch 415 (Craig, 28 Dec 2026) took that off the
+    table on Home and in the brief: no wrist reading of REM can bear a verdict for his age
+    every morning. The Sleep page's stage table still gives it, once."""
     user_id = uuid.uuid4()
     subject_date = date(2026, 8, 26)
     sleep = _sleep(user_id, subject_date)
-    age_comparison = _age_comparison(None, sleep, _knowledge_base())
 
     rows = {
         row["metricKey"]: row
-        for row in _metrics_vs_baselines(
-            None,
-            sleep,
-            [_rem_baseline(user_id)],
-            None,
-            age_comparison=age_comparison,
-        )
+        for row in _metrics_vs_baselines(None, sleep, [_rem_baseline(user_id)], None)
     }
     rem = rows["rem_sleep_pct"]
 
@@ -132,15 +126,16 @@ def test_the_rem_row_carries_both_frames_and_its_basis() -> None:
     assert round(rem["currentValue"], 2) == 11.59
     assert rem["deltaVsBaseline"] == -0.12
 
-    # The population frame, from the same computed row the Sleep page renders.
-    assert rem["ageFrame"] == {
-        "ageBand": "50–59",
-        "bandLow": 15,
-        "bandHigh": 23,
-        "unit": "%",
-        "tone": "warn",
-        "descriptor": "Below the healthy range for your age",
-    }
+    # No age frame on this table; the Sleep page's row, computed as before, has it.
+    assert "ageFrame" not in rem
+    by_age = _age_comparison(None, sleep, _knowledge_base())
+    assert by_age is not None
+    on_sleep_page = next(r for r in by_age["sleepRows"] if r["metricKey"] == "rem_sleep_pct")
+    assert (on_sleep_page["ageBand"], on_sleep_page["bandLow"], on_sleep_page["bandHigh"]) == (
+        "50–59",
+        15,
+        23,
+    )
 
     # And the denominator, in words, beside the number it divides by.
     assert rem["basis"] == SLEEP_STAGE_PCT_BASIS
@@ -157,13 +152,7 @@ def test_the_denominator_is_named_in_a_packet_not_only_in_a_constant() -> None:
     user_id = uuid.uuid4()
     sleep = _sleep(user_id, date(2026, 8, 26))
 
-    rows = _metrics_vs_baselines(
-        None,
-        sleep,
-        [_rem_baseline(user_id)],
-        None,
-        age_comparison=_age_comparison(None, sleep, _knowledge_base()),
-    )
+    rows = _metrics_vs_baselines(None, sleep, [_rem_baseline(user_id)], None)
     rem = next(row for row in rows if row["metricKey"] == "rem_sleep_pct")
 
     # The percentage never travels without the total it is a percentage of.
