@@ -6,6 +6,16 @@
 
 ## Now
 
+**30 Dec — Batch 420 is live: the next plan starts from what he has been riding ([PR #535](https://github.com/CraigR973/garmin-coach/pull/535), `86686d2c`, Decision #550).** A new plan's long rides start at most 15 minutes above the longest ride of the last four weeks and rise by at most 15. The same limit runs each morning, on what he has ridden and not on what is ticked off. Week 12 has a medium VO₂. After a gap the VO₂ repeat is now found across the change from 30/30s to 30/15s. No prompt change, no migration, nothing regenerated.
+- *The running plan (read-only):* its remaining sessions come out the same, and the rides set by hand are kept.
+- *Not seen live:* no long ride has been shortened on a real morning yet.
+- *What it does not reach:* Zwift keeps the plan's ride until he taps the shorter one; an outdoor ride, and a later day on the Week page, show the plan's length; a Red morning shows its own words, not the long ride's line.
+- *Tolerance:* a difference under 10 minutes is left alone, so one step can be a little over 15.
+- *Gate:* pytest 5,555 passed, 0 skipped on a throwaway PostgreSQL; ruff, format and mypy clean; `pnpm -r test`, web build and lint clean.
+- *Merge:* 14:53 GMT, every check green on both waves, no loop PR open.
+- *Production:* both hosts serve `86686d2c`, readiness `db: ok`, daily-loop and coach messages 401, web `/` and `/login` 200, `/health/jobs` ok.
+- *Next:* make the next plan's draft on Mon 11 Jan (Craig's yes of 30 Dec: one production write, and nothing starts until Mark accepts it). Check first that no draft exists; if one does, tell Craig before touching it.
+
 **30 Dec — Batch 419 is live: the morning brief gets five facts right ([PR #533](https://github.com/CraigR973/garmin-coach/pull/533), `788cd063`, Decision #549).** A drink or a night away is dated by what his note says, or not at all. The app's correction of his usual HRV no longer breaks a range. The finished brief is checked in code: the day of the ride a swap brings forward, and claims about the bedroom its figures rule out. "Deterministic" and "engine" are caught by the word check. No prompt change, no migration, nothing regenerated: a brief already stored keeps its words.
 - *Replay (read-only), 210 stored briefs:* the new checks changed 8 sentences in 6 briefs, all of them wrong. The two words would have asked for one repair since 23 Oct, in a brief that had one anyway.
 - *What it cannot see:* a fault worded in a way the check does not know. The day, the band and the target are now said in words in the packet too.
