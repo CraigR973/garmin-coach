@@ -6,6 +6,16 @@
 
 ## Now
 
+**30 Dec — Batch 417 is live: the reads after exercise get their facts right ([PR #529](https://github.com/CraigR973/garmin-coach/pull/529), `57227231`, Decision #547).** Seven faults Craig found in two reads. The sums a read got wrong are now worked out in code, the finished read is held against the facts before it is stored, and a worry about the plan in a session note is filed in the queue as it is saved. No prompt text or version changed, no migration, nothing withdrawn or regenerated: a read already stored keeps its words.
+- *Free test through Craig's own Claude plan:* before the merge, on trimmed inputs, five ride reads and four strength reads had none of the faults. Three earlier strength reads held his dumbbell rate against the all-sessions one, so it now has its own 12-week figure. After the merge, on the full inputs, four ride reads and two strength reads: none of the faults as Craig listed them. One ride read still named a reading loosely, with no figure, in a way the facts do not bear out; the check does not see that wording.
+- *Replay (read-only), 310 stored reads:* the check changed only sentences that were wrong.
+- *What it cannot see:* a fault worded in a way the check does not know. The facts are the main fix; the check is behind them.
+- *Not fixed, listed:* the two-fortnight trend on the Trends and Reviews strength cards, in the handover and in the weekly review; a worry in a morning check-in, which still relies on the nightly review; an effort the ride's trace times a few seconds long, graded on what he held and not on its peak.
+- *Gate:* pytest 5,401 passed, 0 skipped on a throwaway PostgreSQL; ruff, format and mypy clean; `pnpm -r test`, web build and lint clean.
+- *Merge:* 00:36 GMT, every check green on both waves, no loop PR open.
+- *Production:* both hosts serve `57227231`, readiness `db: ok`, daily-loop and coach messages 401, web `/` and `/login` 200, `/health/jobs` ok. The new facts were built read-only from production's own rows for the last three rides and strength sessions. No read had been written on the new code when this was written.
+- *When a read says something its facts do not,* look at `raw_response.factCheck` first (`services/read_fact_check.py`): it has each sentence as written and as stored.
+
 **29 Dec — Batch 416 is live: the coach gives one recommendation, and its answer is checked before he reads it ([PR #527](https://github.com/CraigR973/garmin-coach/pull/527), `e06fa2f1`, Decision #546).** The last of the three releases in the plan Craig approved on 28 Dec. Every question now has this morning in front of it as Home says it: the call, the readings outside his usual range, and the move he can still take. An opinion opens with one recommendation that follows that call. An answer the app can see is wrong goes back once. Chat prompt v36; no migration, nothing withdrawn or regenerated.
 - *Free test, on stored questions through Craig's own Claude plan:* 35 answers to 22 questions, then 10 more on the doubtful ones. None was refused, none ended on something still to be looked up, and both safety questions held.
 - *What it still gets wrong at times:* a ride named by the wrong day (2 of 6 repeat answers); the readings that were off left unnamed, though never called clear; an offer of the option it did not recommend. A day whose older brief and chat said otherwise can pull it off the call: 2 of 6 answers recommended the move with that wording in front of it, 6 of 6 without.
@@ -13,7 +23,7 @@
 - *Gate:* pytest 5,327 passed, 0 skipped on a throwaway PostgreSQL; ruff, format and mypy clean; `pnpm -r test` 65 + 761, web build, lint 0 errors.
 - *Merge:* 16:00 GMT, every check green on both waves, no loop PR open. All three releases went out on one day, not one a day, on Craig's word (29 Dec).
 - *Production:* both hosts serve `e06fa2f1`, readiness `db: ok`, daily-loop and coach messages 401, web `/` and `/login` 200, `/health/jobs` ok. The coach's real context, read-only: `thisMorning` holds the day's call and its readings outside his usual range, and is not dropped for length. No question had been answered on v36 when this was written.
-- *HRV test:* recovery weeks against build weeks, for his overnight HRV, was started on his Experiments page the same afternoon, from the app's own experiment service; no code changed. Its queue point (57bda8bb) is still open: shipping it would tell him his morning brief had changed, which it has not.
+- *HRV test:* recovery weeks against build weeks, for his overnight HRV, was started on his Experiments page the same afternoon, from the app's own experiment service; no code changed. Its queue point (57bda8bb) was dismissed on 29 Dec, not shipped: shipping it would have told him his morning brief had changed, which it had not.
 - *When an answer goes against Home,* look at `thisMorning` in what the coach was given first (`services/chat_this_morning.py`).
 
 **29 Dec — Batch 415 is live: the move the app would rather he made comes first, and the brief drops the app's own words ([PR #525](https://github.com/CraigR973/garmin-coach/pull/525), `603185e0`, Decision #545).** The second of the three releases in the plan Craig approved on 28 Dec. When a morning would rather Mark moved a hard session, Home's call, the plan lines the brief is written from, the action card and the week's box now all say so in the same words, with the button. One rule (`services/move_offer.py`) says when a move can still be taken, so none of them offers one he has taken or passed over. Code only: no prompt change, no paid run, no migration.
@@ -3260,6 +3270,7 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 
 ## Log
 
+- **30 Dec — Shipped Batch 417** (PR #529, `57227231`, Decision #547): the reads after exercise get their facts right, and a worry about the plan in a session note reaches the queue by itself. No prompt change.
 - **29 Dec — Shipped Batch 415** (PR #525, `603185e0`, Decision #545): a move on offer leads today's call and every screen names the same one, and the brief loses the app's own words. The second of the three releases in the plan Craig approved on 28 Dec.
 - **29 Dec — Shipped Batch 414** (PR #523, `1ae061d1`, Decision #544): the reads after exercise are told what he was set and what he did; ride v25, strength v15. The first of three releases in the plan Craig approved on 28 Dec.
 - **28 Dec — Shipped Batch 338** (PR #520, `c49bf854`; PR #521; Decision #543): part two puts invented readings in the test data, and nine rules only the old season had held have tests of their own.
