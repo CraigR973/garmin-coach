@@ -6,6 +6,15 @@
 
 ## Now
 
+**30 Dec — Batch 419 is live: the morning brief gets five facts right ([PR #533](https://github.com/CraigR973/garmin-coach/pull/533), `788cd063`, Decision #549).** A drink or a night away is dated by what his note says, or not at all. The app's correction of his usual HRV no longer breaks a range. The finished brief is checked in code: the day of the ride a swap brings forward, and claims about the bedroom its figures rule out. "Deterministic" and "engine" are caught by the word check. No prompt change, no migration, nothing regenerated: a brief already stored keeps its words.
+- *Replay (read-only), 210 stored briefs:* the new checks changed 8 sentences in 6 briefs, all of them wrong. The two words would have asked for one repair since 23 Oct, in a brief that had one anyway.
+- *What it cannot see:* a fault worded in a way the check does not know. The day, the band and the target are now said in words in the packet too.
+- *Not fixed, listed:* a room below the band said to be already cool beside "short of your target" (the prompt says so of that flag: a version bump and a paid run); the check calls a figure from the app's own trial sentence unknown; a usual resting heart rate given as a range; no check on a swap's day or the bedroom in the chat.
+- *Gate:* pytest 5,487 passed, 0 skipped on a throwaway PostgreSQL; ruff, format and mypy clean; `pnpm -r test`, web build and lint clean.
+- *Merge:* 12:53 GMT, every check green on both waves, no loop PR open.
+- *Production:* both hosts serve `788cd063`, readiness `db: ok`, daily-loop and coach messages 401, web `/` and `/login` 200, `/health/jobs` ok. No brief had been written on this code when this was written.
+- *Next:* read the first brief written on it (31 Dec). When a brief says something its facts do not, look at `raw_response.plainWordsRepair.factCheck` first.
+
 **30 Dec — Batch 418 is live: a read says when his note about the plan has gone to Craig ([PR #531](https://github.com/CraigR973/garmin-coach/pull/531), `1a3dc0ad`, Decision #548).** One sentence, signed off by Craig as worded: "Your note about the plan has gone to Craig." The app adds it after every other step, at the end of the part about his check-in, and only when the queue holds the very note the read was written from. No prompt change, no migration, nothing regenerated: a read already stored keeps its words.
 - *Placement (read-only):* tried on the stored reads whose notes would have been filed; it landed in the check-in part of each.
 - *A false alarm now shows:* a note filed for a stray word is said to have gone too. If that happens, tighten `worries_about_plan` (`services/plan_worry.py`).
@@ -3278,6 +3287,7 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 
 ## Log
 
+- **30 Dec — Shipped Batch 419** (PR #533, `788cd063`, Decision #549): the morning brief gets five facts right. No prompt change.
 - **30 Dec — Shipped Batch 418** (PR #531, `1a3dc0ad`, Decision #548): a read says when his note about the plan has gone to Craig. No prompt change.
 - **30 Dec — Shipped Batch 417** (PR #529, `57227231`, Decision #547): the reads after exercise get their facts right, and a worry about the plan in a session note reaches the queue by itself. No prompt change.
 - **29 Dec — Shipped Batch 415** (PR #525, `603185e0`, Decision #545): a move on offer leads today's call and every screen names the same one, and the brief loses the app's own words. The second of the three releases in the plan Craig approved on 28 Dec.
