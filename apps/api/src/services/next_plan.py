@@ -14,6 +14,9 @@ plan instead, deterministically and without a model call:
   the code): an FTP ramp test in week 1, build weeks that each ask a little more than the
   last, recovery weeks, consolidation and a taper, and two loaded, progressing dumbbell
   sessions a week;
+* **his long rides** (:func:`long_ride_minutes`, Batch 420): the first is at most 15 minutes
+  above the longest ride he has actually ridden in the last four weeks, and each goes up by at
+  most 15 after that, never above the table;
 * **his limits**: no week longer than his last plan's longest (:func:`fit_week` trims the
   Wednesday ride, then the long ride, if a cap is ever lower than the table), every target a
   percentage of FTP, every session a whole number of minutes the delivery rail can trace.
@@ -35,6 +38,11 @@ from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from typing import Any, Final
 
+from src.services.long_rides import (
+    LONG_RIDE_START_MIN,
+    LONG_RIDE_STEP_MIN,
+    duration_words,
+)
 from src.services.plan_periodisation import BLOCK_SEQUENCE
 from src.services.vo2_progression import (
     VO2_PROTOCOL_30_30,
@@ -49,6 +57,7 @@ DEFAULT_LONGEST_WEEK_MIN: Final = 453
 
 #: A long ride is any Zone 2 ride this long or longer; shorter ones are his mid-week ride.
 LONG_RIDE_MIN_MINUTES: Final = 90
+LONG_RIDE_TITLE: Final = "Long Z2"
 
 #: The shortest the trim in :func:`fit_week` takes the Wednesday ride and the long ride.
 ZONE2_FLOOR_MIN: Final = 30
@@ -590,7 +599,7 @@ def long_zone2(minutes: int) -> Session:
     main = minutes - 20
     return Session(
         kind="long",
-        title="Long Z2",
+        title=LONG_RIDE_TITLE,
         workout_type="bike_endurance",
         minutes=minutes,
         intensity_target="Zone 2 ~65–72% FTP",
@@ -753,7 +762,8 @@ class WeekPlan:
 #: pair of 10 kg dumbbells and no barbell, so it progresses
 #: within that: one step to 10 kg, then harder versions of the moves and slower lowering,
 #: never "one weight up" past 10 kg nor "an easier weight" below 5. Drafts for Craig's
-#: sign-off (docs/drafts/2026-11-02-batch-368-wording.md).
+#: sign-off (docs/drafts/2026-11-02-batch-368-wording.md). Batch 420: week 4's step no longer
+#: names the weights, because which pair he used in week 2 is his.
 DUMBBELLS_KG: Final = (5, 10)
 #: Batch 402: A has no lunge now, so its line keeps only the deadlift.
 HARDER_VERSIONS: Final = "the harder version of each move you can (one leg on the deadlift)"
@@ -814,7 +824,7 @@ def _build_weeks() -> tuple[WeekPlan, ...]:
         recovery,
         WeekPlan(
             "BUILD",
-            _dose("3 × 10", "the 10 kg dumbbells if 5 kg felt easy in week 2; 2 reps in reserve"),
+            _dose("3 × 10", "go up a weight if week 2 felt easy; 2 reps in reserve"),
             micro_vo2(4, sets=2, reps=12, pct=130),
             75,
             sweet_spot(3, 20, 90),
@@ -875,7 +885,8 @@ def _build_weeks() -> tuple[WeekPlan, ...]:
         WeekPlan(
             "CONSOLIDATION",
             _dose("3 × 8", "the same weights; 2 reps in reserve"),
-            vo2_light(4),
+            # Batch 420: a medium VO₂ (week 2's), so he never goes four weeks without one.
+            micro_vo2(2, sets=2, reps=10, pct=130),
             60,
             sweet_spot_single(30, 90, title="Sweet Spot (1 × 30 min @ 90%)", recover=True),
             easy_zone2(45),
@@ -897,6 +908,8 @@ def _build_weeks() -> tuple[WeekPlan, ...]:
 WEEKS: Final[tuple[WeekPlan, ...]] = _build_weeks()
 
 assert len(WEEKS) == len(BLOCK_SEQUENCE)
+
+_CONSOLIDATION_WEEK: Final = BLOCK_SEQUENCE.index("consolidation") + 1
 
 
 # -- one week, within his longest ------------------------------------------------------------
@@ -936,10 +949,47 @@ def fit_week(week: WeekPlan, cap_min: int) -> WeekPlan:
     zone2_cut = min(excess, max(0, week.zone2_min - ZONE2_FLOOR_MIN))
     week = _replace_zone2(week, week.zone2_min - zone2_cut)
     excess -= zone2_cut
-    if excess > 0 and week.long_ride.kind == "long" and week.long_ride.title == "Long Z2":
+    if excess > 0 and week.long_ride.kind == "long" and week.long_ride.title == LONG_RIDE_TITLE:
         long_cut = min(excess, max(0, week.long_ride.minutes - LONG_RIDE_FLOOR_MIN))
         week = _replace_long(week, long_ride=long_zone2(week.long_ride.minutes - long_cut))
     return week
+
+
+class _LongRides:
+    """The long rides, sized week by week from what he has been riding (Batch 420).
+
+    The first is at most :data:`LONG_RIDE_STEP_MIN` above his longest recent ride, to the
+    quarter hour below, and never under :data:`LONG_RIDE_START_MIN`. Each pair of build weeks
+    then goes up once, in its second week, by at most the same step; the week after a recovery
+    week holds. The table is the ceiling throughout, and a recovery week's ride is never
+    longer than the build ride before it. With no recent ride to read, the table stands.
+    """
+
+    def __init__(self, recent_min: int | None) -> None:
+        self._last = recent_min
+        self._build_weeks = 0
+
+    def fit(self, week: WeekPlan, block_type: str, cap_min: int) -> WeekPlan:
+        """``week`` with its long ride sized, then trimmed to ``cap_min``."""
+
+        if self._last is None:
+            return fit_week(week, cap_min)
+        planned = week.long_ride.minutes
+        if block_type != "build":
+            if planned > self._last:
+                week = _replace_long(week, long_ride=easy_zone2(self._last, kind="long"))
+            return fit_week(week, cap_min)
+        self._build_weeks += 1
+        if self._build_weeks == 1:
+            room = LONG_RIDE_STEP_MIN * ((self._last + LONG_RIDE_STEP_MIN) // LONG_RIDE_STEP_MIN)
+            allowed = max(LONG_RIDE_START_MIN, room)
+        else:
+            allowed = self._last + (LONG_RIDE_STEP_MIN if self._build_weeks % 2 == 0 else 0)
+        if planned > allowed:
+            week = _replace_long(week, long_ride=long_zone2(allowed))
+        week = fit_week(week, cap_min)
+        self._last = week.long_ride.minutes
+        return week
 
 
 def _week_minutes(week: WeekPlan) -> int:
@@ -1004,13 +1054,43 @@ def _hours(minutes: int) -> str:
     return f"{hours} h {rest:02d}" if rest else f"{hours} h"
 
 
-def _long_ride_words(minutes: int) -> str:
-    hours, rest = divmod(minutes, 60)
-    if rest == 0:
-        return f"{hours} hours"
-    if rest == 30:
-        return f"{hours}½ hours"
-    return f"{hours} hours {rest}"
+#: Batch 420: signed off by Craig on 30 Dec 2026
+#: (docs/drafts/2026-12-30-batch-420-wording.md).
+HARD_SESSIONS_LINE: Final = (
+    "Your hard sessions build through the plan: sweet spot from 2 × 25 minutes to 2 × 40, and "
+    "VO₂ from 30/30s to 30/15s."
+)
+WEEK_12_LINE: Final = (
+    "Week 12 keeps a medium VO₂, two sets of 10 × 30 seconds, so you don't go four weeks "
+    "without one. Week 13 stays light, so you're fresh for your next fitness test."
+)
+MISSED_WEEKS_LINE: Final = (
+    "If you miss a week or two, your first hard sessions and long rides back start from what "
+    "you last rode, not from the plan's dates."
+)
+
+
+def long_rides_line(long_rides: Sequence[tuple[int, int]], recent_min: int | None) -> str:
+    """Where the long rides start, why, and where they go: ``(week, minutes)`` of each build
+    week's. The reason is given only where his recent riding set the start."""
+
+    first, top = long_rides[0][1], max(minutes for _week, minutes in long_rides)
+    line = f"Your long rides start at {duration_words(first)}"
+    if recent_min == 0:
+        line += ", because you haven't ridden in the last four weeks"
+    elif recent_min is not None and recent_min < first:
+        line += (
+            ", because the longest you've ridden in the last four weeks is "
+            f"{duration_words(recent_min)}"
+        )
+    if top == first:
+        return f"{line}."
+    at_top = [week for week, minutes in long_rides if minutes == top]
+    when = "from" if len(at_top) > 1 else "in"
+    return (
+        f"{line}. They go up by no more than {LONG_RIDE_STEP_MIN} minutes at a time, to "
+        f"{duration_words(top)} {when} week {at_top[0]}."
+    )
 
 
 def why_this_plan(
@@ -1021,6 +1101,8 @@ def why_this_plan(
     longest_week_min: int,
     start_date: date,
     days_kept: bool = True,
+    longest_recent_ride_min: int | None = None,
+    medium_week_12: bool = True,
 ) -> list[str]:
     """The draft's "why this plan" note, in plain words (signed off under delegation).
 
@@ -1055,17 +1137,16 @@ def why_this_plan(
         "and every session follows, because each target is a percentage of FTP."
     )
     long_rides = [
-        int(workout["plannedDurationMin"])
+        (int(week["weekNumber"]), int(workout["plannedDurationMin"]))
         for week in weeks
         if week["blockType"] == "build"
         for workout in week["workouts"]
         if workout["kind"] == "long"
     ]
-    lines.append(
-        "Each build week asks a little more than the one before: sweet spot from 2 × 25 "
-        "minutes to 2 × 40, VO₂ from 30/30s to 30/15s, and the long ride from "
-        f"{_long_ride_words(min(long_rides))} to {_long_ride_words(max(long_rides))}."
-    )
+    lines.append(HARD_SESSIONS_LINE)
+    lines.append(long_rides_line(long_rides, longest_recent_ride_min))
+    if medium_week_12:
+        lines.append(WEEK_12_LINE)
     lines.append(
         f"Two dumbbell sessions a week, on {days[rhythm.strength_a]} and "
         f"{days[rhythm.strength_b]}, legs as well as arms now, getting heavier through the "
@@ -1097,6 +1178,7 @@ def why_this_plan(
         for name, day in holidays:
             if day.weekday() != rhythm.rest:
                 lines.append(f"{name} is a {days[day.weekday()]}: change that day if you need to.")
+    lines.append(MISSED_WEEKS_LINE)
     lines.append("Nothing changes until you accept it, and you can change any day first.")
     return lines
 
@@ -1112,6 +1194,8 @@ def next_plan_draft(
     plan_number: int | None = None,
     previous_name: str | None = None,
     proposed_rhythm: WeeklyRhythm | None = None,
+    longest_recent_ride_min: int | None = None,
+    medium_week_12: bool = True,
 ) -> dict[str, Any]:
     """The next plan's draft content: the shape the builder, refine, change and lock read.
 
@@ -1119,6 +1203,11 @@ def next_plan_draft(
     each change raises, his days as weekday numbers, the change log, and the proposal it was
     first built from (``proposed_rhythm``, his last plan's week, defaults to ``rhythm``), so
     "back to the plan as proposed" can rebuild it exactly.
+
+    Batch 420: ``longest_recent_ride_min`` is the longest ride of the four weeks before the
+    plan was made (``None`` when it could not be read: the long rides are the table's), kept
+    in ``basis`` so a rebuild gives the same sizes. ``medium_week_12`` is false only when a
+    plan made before then is rebuilt to be compared with itself.
     """
 
     if start_date.weekday() != 0:
@@ -1126,8 +1215,11 @@ def next_plan_draft(
     proposed = proposed_rhythm or rhythm
     weeks: list[dict[str, Any]] = []
     session_number = 0
+    long_rides = _LongRides(longest_recent_ride_min)
     for index, (block_type, planned) in enumerate(zip(BLOCK_SEQUENCE, WEEKS, strict=True), 1):
-        week = fit_week(planned, longest_week_min)
+        if index == _CONSOLIDATION_WEEK and not medium_week_12:
+            planned = replace(planned, vo2=vo2_light(4))
+        week = long_rides.fit(planned, block_type, longest_week_min)
         week_start = start_date + timedelta(days=(index - 1) * 7)
         workouts = []
         for day, slot, session in week_sessions(week, rhythm):
@@ -1171,6 +1263,7 @@ def next_plan_draft(
             "previousPlan": previous_name,
             "rhythm": rhythm.to_packet(),
             "longestWeekMin": longest_week_min,
+            "longestRecentRideMin": longest_recent_ride_min,
             "ftpSource": "profile",
             "vo2Protocols": [VO2_PROTOCOL_30_30, VO2_PROTOCOL_RONNESTAD_30_15],
         },
@@ -1181,6 +1274,8 @@ def next_plan_draft(
             longest_week_min=longest_week_min,
             start_date=start_date,
             days_kept=rhythm == proposed,
+            longest_recent_ride_min=longest_recent_ride_min,
+            medium_week_12=medium_week_12,
         ),
         "days": rhythm.to_days(),
         "revision": 0,

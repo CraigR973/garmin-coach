@@ -36,9 +36,12 @@ from src.services.daily_loop_envelope import _next_plan
 from src.services.next_plan import (
     BONE_LINE,
     DEFAULT_LONGEST_WEEK_MIN,
+    HARD_SESSIONS_LINE,
     LONG_RIDE_FLOOR_MIN,
+    MISSED_WEEKS_LINE,
     OWN_ROUTINES_LINE,
     PLAN_NO_2_RHYTHM,
+    WEEK_12_LINE,
     WEEKS,
     ZONE2_FLOOR_MIN,
     PastSession,
@@ -64,6 +67,9 @@ DRAFT = REPO / "docs" / "drafts" / "2026-10-07-batch-323-wording.md"
 PLAN_NO_2 = REPO / "apps" / "api" / "data" / "plans" / "plan_no2.json"
 
 START = date(2026, 10, 19)  # Mon 19 Oct 2026, the day after Plan No. 2's last block
+
+
+BATCH_420 = (HARD_SESSIONS_LINE, WEEK_12_LINE, MISSED_WEEKS_LINE)
 
 
 def _draft_text() -> str:
@@ -222,7 +228,7 @@ LEDGER = (
     (41, 48, 60, 90, 324),
     (66, 111, 30, 135, 450),
     (66, 111, 30, 135, 450),
-    (46, 58, 60, 90, 349),
+    (51, 58, 60, 90, 354),  # Batch 420: a medium VO₂ in place of the light one
     (30, 35, 45, 45, 235),
 )
 
@@ -421,8 +427,11 @@ def test_the_why_this_plan_note_is_the_signed_off_words() -> None:
         "Week 1 opens with an FTP ramp test on Tuesday 20 October. Ride it in ERG until you "
         "can't hold the step. Your new FTP is three-quarters of the best minute you held: set "
         "it in Zwift, and every session follows, because each target is a percentage of FTP.",
-        "Each build week asks a little more than the one before: sweet spot from 2 × 25 minutes "
-        "to 2 × 40, VO₂ from 30/30s to 30/15s, and the long ride from 2 hours to 2 hours 15.",
+        # Batch 420's lines, signed off by Craig on 30 Dec 2026 (its own draft holds them).
+        HARD_SESSIONS_LINE,
+        "Your long rides start at 2 hours. They go up by no more than 15 minutes at a time, to "
+        "2 hours 15 from week 7.",
+        WEEK_12_LINE,
         "Two dumbbell sessions a week, on Monday and Saturday, legs as well as arms now, "
         "getting heavier through the plan. Recovery weeks go lighter.",
         # Batch 340's two lines, drafted for Craig's sign-off (its own draft holds them).
@@ -430,12 +439,15 @@ def test_the_why_this_plan_note_is_the_signed_off_words() -> None:
         OWN_ROUTINES_LINE,
         "No week is longer than the longest week of Plan No. 2 (7 h 33).",
         "Christmas Day and New Year's Day fall on your Friday rest days.",
+        MISSED_WEEKS_LINE,
         "Nothing changes until you accept it, and you can change any day first.",
     ]
     draft = _draft_text()
     assert "signed off on Mark's behalf under Craig's delegation of 6 Oct 2026" in draft
     for line in why:
-        if line in (BONE_LINE, OWN_ROUTINES_LINE):
+        if line in (BONE_LINE, OWN_ROUTINES_LINE, *BATCH_420):
+            continue
+        if line.startswith("Your long rides start at "):
             continue
         assert line in draft, line
 

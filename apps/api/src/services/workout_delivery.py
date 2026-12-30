@@ -216,8 +216,14 @@ def _is_deliberate_walk(activity: Activity) -> bool:
 
 
 def _is_ride_activity(activity: Activity) -> bool:
-    activity_type = (activity.activity_type or "").lower()
-    activity_name = (activity.activity_name or "").lower()
+    return is_ride(activity.activity_type, activity.activity_name)
+
+
+def is_ride(activity_type: str | None, activity_name: str | None) -> bool:
+    """Is a recorded activity a bike ride, by Garmin's type and its name?"""
+
+    activity_type = (activity_type or "").lower()
+    activity_name = (activity_name or "").lower()
     if activity_type == "virtual_ride" or activity_type.endswith("_ride"):
         return True
     return any(

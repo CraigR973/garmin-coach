@@ -3518,3 +3518,16 @@ already warns against or that the figures alone settle.
 The cost of a check in code is what it cannot see: a fault worded in a way it does not know
 stays. The day, the band and the target are now also said in words in the packet, so there is
 less left for the model to work out.
+
+550. **A new plan's long rides start from what he has been riding, and after a gap a long ride comes back in steps as the hard sessions do (Batch 420; no prompt change).**
+
+- **What was wrong.** The builder took every size from one table. That suits a rider who finished the last plan; after a broken one it opened with a long ride well above anything he had ridden lately, and nothing on the morning would have stopped it. The return rule (Decisions #535, #537 and #539) covered hard sessions only, and had a hole: the block goes from 30/30s at 130% to 30/15s at 125% as it gets harder, and the rule compared power first, so the harder session read as the easier one.
+- **The first long ride is at most 15 minutes above his longest in the last four weeks,** to the quarter hour below, and never under an hour. After that the long ride goes up once in each pair of build weeks, by at most 15. The table is the ceiling.
+- **The same rule runs on the morning,** against what he has actually ridden, not what is ticked off. It only shortens. A morning that already shortens the ride keeps whichever is shorter. A ride he or Craig set by hand is kept, as the step cap keeps one.
+- **When the recordings are missing, the plan stands.** A session ticked off with no ride on file is a fault in the data, not four weeks off the bike.
+- **The brief is given the shorter ride, not an instruction about it.** The day's session reaches the model at the length he is sent, so no prompt changes; the line that says why is the app's.
+- **VO₂ from 120% to 130% counts as one level** and minutes of hard work decide within it. Outside the band power still comes first.
+- **Week 12 has a medium VO₂,** so the plan does not end with four weeks without one. The taper stays light.
+- **Sweet spot is left alone:** its progression already repeats and steps correctly after a gap.
+- **Rejected:** scaling every session by how much of the last plan was done (one number for three different kinds of tiredness, and he could not check it); shortening the plan's rows in advance (the plan would drift from what he accepted, and a ride done in between would not count); a percentage step (15 minutes is what he can see on the clock).
+- **What it does not reach.** Zwift keeps the plan's ride until he taps the shorter one, as with a repeated hard session. An outdoor ride, and a later day on the Week page, show the plan's length.

@@ -127,7 +127,9 @@ def test_the_plan_never_asks_for_a_weight_he_does_not_have() -> None:
     doses = " ".join(f"{week.strength}" for week in WEEKS).lower()
     assert "one weight up" not in doses
     assert "easier weight" not in doses
-    assert "10 kg" in doses and "lower each rep over 3 seconds" in doses
+    # Batch 420: one step up, in week 4 only; he has one heavier pair to go up to.
+    assert doses.count("go up a weight") == 1
+    assert "lower each rep over 3 seconds" in doses
     assert "harder version" in doses
 
 
@@ -311,7 +313,6 @@ def test_every_new_line_is_in_the_draft() -> None:
         BIKE_REST_MOBILITY_LINE,
         FEVER_MOBILITY_LINE,
         "light: stop each set with 3–4 reps in reserve",
-        "the 10 kg dumbbells if 5 kg felt easy in week 2; 2 reps in reserve",
         "the same weight; lower each rep over 3 seconds",
         f"{HARDER_VERSIONS}; 2 reps in reserve",
         "the harder versions, lowering over 3 seconds; 1–2 reps in reserve",

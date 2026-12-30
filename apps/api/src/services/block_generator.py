@@ -69,6 +69,7 @@ from src.services.plan_changes import (
 )
 from src.services.plan_protections import dose_refusal, plan_comparison, protection_cautions
 from src.services.profile_clock import profile_today
+from src.services.return_restructure import load_longest_ride
 from src.services.workout_categories import normalise_workout_type
 from src.services.workout_delivery import IntervalsEventClient
 
@@ -319,6 +320,10 @@ class BlockGeneratorService:
             ),
             plan_number=number + 1 if number is not None else None,
             previous_name=f"Plan No. {number}" if number is not None else None,
+            # Batch 420: the long rides start from what he has actually been riding.
+            longest_recent_ride_min=await load_longest_ride(
+                self.session, user.id, profile_today(user)
+            ),
         )
         await self._save_draft(user, plan, existing)
         await self.session.commit()
