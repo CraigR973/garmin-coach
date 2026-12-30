@@ -401,7 +401,11 @@ class RecordedTrainingContext:
         if self.source == "morning_check_in":
             packet["matchedText"] = self.matched_text
             # Batch 297: the notes reader's quote of his note, not a pattern match.
-            packet["basis"] = "his words in the check-in note, as the notes reader quoted them"
+            # Batch 419: the row's date is the morning he wrote, not the day he wrote about.
+            packet["basis"] = (
+                "his words in the check-in note, as the notes reader quoted them; startDate is "
+                "the morning he wrote it, not the day it happened"
+            )
         elif self.source == "symptom_answer":
             # Batch 294: a tap, not a phrase, so there is nothing to mis-read.
             packet["matchedText"] = self.matched_text

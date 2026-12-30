@@ -217,6 +217,9 @@ class SwapSuggestion:
             "moveToWeekday": self.move_to_date.strftime("%A"),
             "bringForwardWorkoutId": str(self.bring_forward_workout_id),
             "bringForwardTitle": self.bring_forward_title,
+            # Batch 419: the day the easier ride is planned for now. A brief that had only the
+            # two days of the hard session gave the ride the hard session's.
+            "bringForwardFromWeekday": self.move_to_date.strftime("%A"),
             "bringForwardIsEasy": self.bring_forward_is_easy,
         }
 

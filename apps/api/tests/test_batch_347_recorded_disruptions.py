@@ -210,14 +210,16 @@ def test_a_night_away_he_reports_for_last_night_is_recorded_with_his_words() -> 
     check_in = CheckInRecord(
         entry_date=date(2032, 5, 24),
         reading=_reading(travel=_flag(when="last_night", words="stayed away overnight")),
+        note="Poor sleep, stayed away overnight.",
     )
     [item] = _build(check_ins=[check_in], as_of=date(2032, 5, 26))
     assert item == {
         "reason": "travel",
-        "startDate": "2032-05-24",
-        "endDate": "2032-05-24",
-        "startDay": "Monday 24 May",  # Batch 407
-        "endDay": "Monday 24 May",
+        # Batch 419: the night he was away, not the morning he said so.
+        "startDate": "2032-05-23",
+        "endDate": "2032-05-23",
+        "startDay": "Sunday 23 May",  # Batch 407
+        "endDay": "Sunday 23 May",
         "firstMorning": "2032-05-24",
         "lastMorning": "2032-05-24",
         "settleBy": "2032-05-31",

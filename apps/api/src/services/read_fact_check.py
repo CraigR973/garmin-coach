@@ -63,7 +63,7 @@ def _check(markdown: str, packet: Mapping[str, Any]) -> tuple[str, list[dict[str
     record: list[dict[str, str | None]] = []
     text = markdown
     for name, rule in _rules(packet):
-        text = _apply(name, rule, text, record)
+        text = apply_rule(name, rule, text, record)
     return text, record
 
 
@@ -80,10 +80,10 @@ def _rules(packet: Mapping[str, Any]) -> list[tuple[str, _Rule]]:
         rules.append(("insideRangeReason", lambda said: _reasons_only(said, inside, outside)))
     since = minutes_since_end(packet)
     if since is not None and since > REFUEL_WINDOW_MIN:
-        rules.append(("refuelWindow", lambda said: _without_claim(said, _REFUEL_OPEN)))
+        rules.append(("refuelWindow", lambda said: without_claim(said, _REFUEL_OPEN)))
     if _nights_before(packet) > 1:
         nearer = _another_day(packet["nextHardRide"])
-        rules.append(("onlyNight", lambda said: _without_claim(said, _ONLY_NIGHT, nearer)))
+        rules.append(("onlyNight", lambda said: without_claim(said, _ONLY_NIGHT, nearer)))
     groups = work_groups(packet.get("intervals"))
     if groups:
         rules.append(("peakRange", lambda said: _right_peaks(said, groups)))
@@ -96,7 +96,7 @@ def _rules(packet: Mapping[str, Any]) -> list[tuple[str, _Rule]]:
 _LEAD: Final = re.compile(r"\A(?:(?:[-*+]|\d+\.)\s+)?(?:\*\*[^*\n]+?\*\*\s*:?\s*(?=\S))?")
 
 
-def _apply(name: str, rule: _Rule, markdown: str, record: list[dict[str, str | None]]) -> str:
+def apply_rule(name: str, rule: _Rule, markdown: str, record: list[dict[str, str | None]]) -> str:
     """The read with ``rule`` put to each sentence, its line breaks and headings kept."""
 
     parts = [[match["said"], match["gap"]] for match in SENTENCE.finditer(markdown)]
@@ -323,7 +323,7 @@ _HANGS: Final = re.compile(
 )
 
 
-def _without_claim(
+def without_claim(
     said: str, claim: re.Pattern[str], unless: re.Pattern[str] | None = None
 ) -> str | None:
     """The sentence less the clause that makes ``claim``; ``None`` when nothing is left."""

@@ -555,4 +555,12 @@ async def finish_brief(
     placed = place_return_line(packet, place_cause_line(packet, place_readiness_line(packet, text)))
     # Batch 408: the line on a hard session that repeats his last one, after the return line.
     placed = place_floor_line(packet, placed)
-    return place_thermal_lines(packet, place_dumbbell_line(packet, placed)), repaired
+    placed = place_thermal_lines(packet, place_dumbbell_line(packet, placed))
+    # Batch 419: last, since the repair can bring a wrong day or a warm room in too. Imported
+    # here because the check splits sentences with this module's ``SENTENCE``.
+    from src.services.brief_fact_check import check_brief_facts
+
+    placed, put_right = check_brief_facts(placed, packet)
+    if put_right:
+        repaired = {**repaired, "factCheck": put_right}
+    return placed, repaired

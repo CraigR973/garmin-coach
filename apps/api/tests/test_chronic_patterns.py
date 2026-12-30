@@ -929,8 +929,9 @@ def test_check_in_context_packet_carries_its_basis() -> None:
         matched_text="streaming cold",
     ).to_packet()
     assert from_check_in["matchedText"] == "streaming cold"
-    assert (
-        from_check_in["basis"] == "his words in the check-in note, as the notes reader quoted them"
+    assert from_check_in["basis"] == (
+        "his words in the check-in note, as the notes reader quoted them; startDate is "
+        "the morning he wrote it, not the day it happened"
     )
 
     from_plan = RecordedTrainingContext(
