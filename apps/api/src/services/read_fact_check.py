@@ -12,7 +12,9 @@ its own. It only
 * gives the week's HRV the name the app already has for it;
 * takes out of a list of reasons a reading that sits inside his usual range, or a claim about
   the refuel window or the nights left that the facts say is not so;
-* puts the lowest peak at the low end of a range of peaks.
+* puts the lowest peak at the low end of a range of peaks;
+* takes out a claim that he took an offer of the morning's he left, and one that puts a dip in
+  his HRV down to something that came after it began (Batch 421).
 
 A wrong correction is worse than a missed one, so every rule needs the fact itself, matches
 the figure, and leaves alone whatever it is not sure of. A claim it could not take out
@@ -34,6 +36,8 @@ from src.services.ride_read_facts import (
     INSIDE,
     OUTSIDE,
     WorkGroup,
+    came_after,
+    iso_day,
     work_groups,
 )
 from src.services.session_clock import minutes_since_end
@@ -87,6 +91,11 @@ def _rules(packet: Mapping[str, Any]) -> list[tuple[str, _Rule]]:
     groups = work_groups(packet.get("intervals"))
     if groups:
         rules.append(("peakRange", lambda said: _right_peaks(said, groups)))
+    plan = packet.get("ridePlan")
+    if isinstance(plan, Mapping) and plan.get("morningOffer"):
+        rules.append(("offerNotTaken", _offer_not_taken))
+    if (cause := _later_cause(morning, packet)) is not None:
+        rules.append(("laterCause", cause))
     return rules
 
 
@@ -385,6 +394,135 @@ def _another_day(ride: Mapping[str, Any]) -> re.Pattern[str]:
     day = str(ride.get("day") or "")
     others = [name for name in _WEEKDAYS if name not in day]
     return re.compile(rf"\b(?:tomorrow|{'|'.join(others)})\b", re.IGNORECASE)
+
+
+# -- an offer of the morning's that he left --------------------------------------------------------
+
+_SHORTER: Final = r"(?:short(?:er|ened)?|eased|easier|lighter|trimmed|reduced|cut[- ](?:down|back))"
+_A_RIDE: Final = r"(?:\w+\s+){0,2}?(?:ride|session|version|spin|Z2|zone 2)"
+_THE_MORNING: Final = r"(?:(?:the|this|your)\s+)?(?:morning|brief|app|coach)(?:['’]s)?"
+_SUGGESTED: Final = r"(?:suggested|advised|recommended|offered|asked for|called for|asked|wanted)"
+_ADVICE: Final = r"(?:call|advice|suggestion|recommendation|guidance|offer)"
+#: He is said to have ridden the easier version, or to have done as the morning said.
+_TOOK_IT: Final = re.compile(
+    rf"\b(?:rode|riding|did|doing|took|taking|chose|choosing|accept(?:ed|ing))\s+(?:the|that)\s+"
+    rf"{_SHORTER}\s+{_A_RIDE}\s+as\s+(?:{_THE_MORNING}\s+)?{_SUGGESTED}\b"
+    rf"|\b(?:rode|riding|took|taking|chose|choosing|accept(?:ed|ing))\s+(?:the|that)\s+"
+    rf"(?:shorter|shortened|eased|easier|lighter|trimmed|reduced)\s+{_A_RIDE}\b"
+    rf"|\b(?:follow(?:ed|ing)|took|taking|stuck (?:to|with)|sticking (?:to|with)|heed(?:ed|ing)|"
+    rf"listen(?:ed|ing) to)\s+{_THE_MORNING}\s+{_ADVICE}\b"
+    rf"|\b(?:just|exactly|precisely)\s+(?:what|as)\s+{_THE_MORNING}\s+(?:{_ADVICE}\s+)?"
+    rf"{_SUGGESTED}\b",
+    re.IGNORECASE,
+)
+_DENIED: Final = re.compile(
+    r"(?:\b(?:not|never|without|rather than|instead of|longer than)\b|n['’]t\b)[^.;–—]*\Z",
+    re.IGNORECASE,
+)
+#: It is about a ride still to come.
+_AHEAD: Final = re.compile(
+    rf"\b(?:tomorrow|next|will|{'|'.join(_WEEKDAYS)})\b|\A\W*(?:take|ride|choose)\b", re.IGNORECASE
+)
+
+
+def _offer_not_taken(said: str) -> str | None:
+    match = _TOOK_IT.search(said)
+    if match is None or _DENIED.search(said[: match.start()]):
+        return said
+    return without_claim(said, _TOOK_IT, _AHEAD)
+
+
+# -- a dip put down to what came after it ----------------------------------------------------------
+
+#: How a read names each thing on record.
+_CAUSE_NAMES: Final[Mapping[str, str]] = {
+    "alcohol": r"alcohol(?:-related)?|drink(?:s|ing)?|drank|hangover",
+    "holiday": r"holiday|trip|travel(?:ling)?|journey",
+    "travel": r"holiday|trip|travel(?:ling)?|journey",
+    "illness": r"illness|fever|virus|(?:head|your|that|the) cold",
+}
+_THE_DIP: Final = re.compile(
+    r"\bHRV\b|\brecovery\s+(?:metrics|numbers|markers|readings|figures|dip)\b", re.IGNORECASE
+)
+_PUT_DOWN_TO: Final = re.compile(
+    r"\b(?:caus(?:e|ed|es|ing)|because of|due to|down to|thanks to|explain(?:s|ed)?|reason|"
+    r"settl(?:e|es|ed|ing)|normali[sz]e[sd]?|fits?|related)\b",
+    re.IGNORECASE,
+)
+#: It says itself that this is not the whole of it.
+_NOT_ALL: Final = re.compile(
+    r"\b(?:before|already|earlier|cannot|"
+    r"not(?!\s+(?:picked|come|recovered|improved|lifted|risen|back|up)\b)|"
+    r"unexplained|part(?:ly)?|alone|may|might|could)\b"
+    r"|n['’]t (?:explain|account|start|cause)",
+    re.IGNORECASE,
+)
+_CLAUSE: Final = re.compile(
+    r"\s+[–—-]\s+|\s*—\s*|;\s+|,\s+(?=which\b)|,\s+(?:and|but|so)\s+"
+    r"|,?\s+(?=(?:given|since|because|as)\s+(?:that\s+)?(?:the|your)\b)"
+)
+_POINTS_BACK: Final = re.compile(r"\A(?:that|this|it|which|these)\b", re.IGNORECASE)
+
+
+class _LaterCause:
+    """Takes out a clause that puts his HRV down to ``later``. One sentence can lean on the
+    last ("That fits the low readings"), so it remembers whether the last one named it."""
+
+    def __init__(self, later: Sequence[str], first: Sequence[str]) -> None:
+        self.later = re.compile(rf"\b(?:{'|'.join(later)})\b", re.IGNORECASE)
+        self.first = re.compile(rf"\b(?:{'|'.join(first)})\b", re.IGNORECASE) if first else None
+        self.named = False
+
+    def __call__(self, said: str) -> str | None:
+        lead = _LEAD.match(said)
+        opening = lead.group() if lead is not None else ""
+        body = said[len(opening) :]
+        names_it = self.later.search(said) is not None
+        about_it = names_it or (self.named and _POINTS_BACK.match(body) is not None)
+        self.named = names_it
+        if (
+            not about_it
+            or _THE_DIP.search(body) is None
+            or _NOT_ALL.search(body)
+            or (self.first is not None and self.first.search(body))
+        ):
+            return said
+        kept: list[tuple[str, str]] = []
+        start, join, dropped = 0, "", False
+        for gap in [*_CLAUSE.finditer(body), None]:
+            clause = body[start : gap.start() if gap is not None else None]
+            if _PUT_DOWN_TO.search(clause) and not _EASING.search(clause):
+                dropped = True
+            elif not (dropped and _LEANS_BACK.match(clause)):
+                kept.append((join, clause))
+            if gap is not None:
+                start, join = gap.end(), gap.group()
+        if not dropped:
+            return said
+        if not kept:
+            return None
+        rest = kept[0][1] + "".join(mark + clause for mark, clause in kept[1:])
+        if rest[-1] not in ".!?":
+            rest += body[len(body.rstrip(".!?")) :]
+        if rest.count("**") % 2 or rest.count("(") != rest.count(")"):
+            return said
+        return f"{opening}{rest[0].upper()}{rest[1:]}"
+
+
+def _later_cause(morning: Mapping[str, Any], packet: Mapping[str, Any]) -> _LaterCause | None:
+    since = iso_day(morning.get("hrvLowSince"))
+    record = packet.get("recordedDisruptions")
+    items = record.get("items") if isinstance(record, Mapping) else None
+    if since is None or not isinstance(items, list):
+        return None
+    later: list[str] = []
+    first: list[str] = []
+    for item in items:
+        names = _CAUSE_NAMES.get(str(item.get("reason"))) if isinstance(item, Mapping) else None
+        if names is not None:
+            (later if came_after(item, since) else first).append(names)
+    later = [names for names in later if names not in first]
+    return _LaterCause(later, first) if later else None
 
 
 # -- the range of the peaks ------------------------------------------------------------------------

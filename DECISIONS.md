@@ -3531,3 +3531,11 @@ less left for the model to work out.
 - **Sweet spot is left alone:** its progression already repeats and steps correctly after a gap.
 - **Rejected:** scaling every session by how much of the last plan was done (one number for three different kinds of tiredness, and he could not check it); shortening the plan's rows in advance (the plan would drift from what he accepted, and a ride done in between would not count); a percentage step (15 minutes is what he can see on the clock).
 - **What it does not reach.** Zwift keeps the plan's ride until he taps the shorter one, as with a repeated hard session. An outdoor ride, and a later day on the Week page, show the plan's length.
+
+551. **A ride read is told what he did with an offer the morning made, and a dip is never put down to something that came after it began (Batch 421; no prompt change).**
+
+- **The fact comes first, the check behind it,** as in Decision #547. The app had both facts and did not send them. Rejected: sending the app's own mark, which Decision #544 keeps from the model because it repeats the words.
+- **The offer is said only when he plainly left it.** Not when he took it, changed the ride himself, rode something else, or stopped nearer the length he was offered. It is a fact, not a fault: the read does not open by judging it, as it does a ride he chose in place of the plan.
+- **When a dip began is the run the call itself counted.** With no run counted, no day is given and nothing is checked.
+- **Something that came after may still have made a dip worse.** So a sentence that says "part of it", or that also names an earlier cause, is left alone.
+- **Taking the claim out adds caution:** a dip with no cause on record is no longer said to be nothing new.

@@ -998,6 +998,12 @@ rate has its own 12-week figure; the shared rollup and its cards are as they wer
 removes a claim the facts contradict, or uses the app's own label or figure, and records what
 it did in `raw_response.factCheck`; a check that breaks leaves the read as written.
 
+A ride read is also told two things the app already knew (Batch 421, Decision #551):
+`ridePlan.morningOffer`, the easier version the morning offered when he rode the planned
+session, and `thisMorning.hrvLowSince`, the morning a dip in his 7-day HRV began, with a line
+beside each disruption on record that came after it. The same check takes out a claim against
+either.
+
 A session note that worries about the plan (`services/plan_worry.py`) is filed in
 `improvement_items` as it is saved, by the route a written correction takes. The two saves of
 one note fold into one item. The read of that session then tells him so in one sentence
