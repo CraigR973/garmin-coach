@@ -6,6 +6,15 @@
 
 ## Now
 
+**30 Dec — Batch 421 is live: a ride read says what he did with the morning's call, and when a dip began ([PR #537](https://github.com/CraigR973/garmin-coach/pull/537), `7f7a53dc`, Decision #551).** The read is told the easier version the morning offered when he rode the planned session, and the first morning of a dip in his 7-day HRV, with a line beside anything on record that came after it. The finished read loses a claim that goes against either. No prompt change, no migration, nothing regenerated: a read already stored keeps its words.
+- *Replay (read-only), 186 stored ride reads:* the check changed only sentences that were wrong.
+- *Free test through Craig's own Claude plan:* five reads on the full input had neither fault. One worded the offer oddly.
+- *What it cannot see:* a fault worded in a way the check does not know; a dip whose run the call did not count, which gives no day.
+- *Not fixed, listed:* the strength, walk and stretching reads and the chat are not given the day a dip began.
+- *Gate:* pytest 5,602 passed, 0 skipped on a throwaway PostgreSQL; ruff, format and mypy clean; `pnpm -r test`, web build and lint clean.
+- *Merge:* 15:03 GMT, every check green on both waves, no loop PR open.
+- *Production:* both hosts serve `7f7a53dc`, readiness `db: ok`, daily-loop and coach messages 401, web `/` and `/login` 200, `/health/jobs` ok. The new facts were built read-only from production's own rows for the last three rides. No read had been written on this code when this was written.
+
 **30 Dec — Batch 420 is live: the next plan starts from what he has been riding ([PR #535](https://github.com/CraigR973/garmin-coach/pull/535), `86686d2c`, Decision #550).** A new plan's long rides start at most 15 minutes above the longest ride of the last four weeks and rise by at most 15. The same limit runs each morning, on what he has ridden and not on what is ticked off. Week 12 has a medium VO₂. After a gap the VO₂ repeat is now found across the change from 30/30s to 30/15s. No prompt change, no migration, nothing regenerated.
 - *The running plan (read-only):* its remaining sessions come out the same, and the rides set by hand are kept.
 - *Not seen live:* no long ride has been shortened on a real morning yet.
@@ -3297,6 +3306,7 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 
 ## Log
 
+- **30 Dec — Shipped Batch 421** (PR #537, `7f7a53dc`, Decision #551): a ride read says what he did with the morning's call, and when a dip began. No prompt change.
 - **30 Dec — Shipped Batch 419** (PR #533, `788cd063`, Decision #549): the morning brief gets five facts right. No prompt change.
 - **30 Dec — Shipped Batch 418** (PR #531, `1a3dc0ad`, Decision #548): a read says when his note about the plan has gone to Craig. No prompt change.
 - **30 Dec — Shipped Batch 417** (PR #529, `57227231`, Decision #547): the reads after exercise get their facts right, and a worry about the plan in a session note reaches the queue by itself. No prompt change.
