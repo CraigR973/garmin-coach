@@ -459,15 +459,16 @@ def test_a_figure_the_readings_give_is_not_given_again_another_way() -> None:
 def test_each_reading_says_what_it_covers_and_where_it_sits() -> None:
     morning = this_morning(_morning())
     assert morning is not None
-    assert morning["readings"] == [
+    assert morning["outsideHisUsualRange"] == [
         "Last night. Age-adjusted sleep score: 71, against your usual 82 and below your usual "
         "range of 78–88.",
         "The last 7 nights. 7-day average HRV: 50 ms, against your usual 55 ms and just below "
         "your usual range of 51–59 ms.",
         "This morning. Resting heart rate: 49 bpm, against your usual 47 bpm and just above your "
         "usual range of 46–48 bpm.",
-        "Yesterday. Body Battery drain: 60, against your usual 55.",
     ]
+    assert morning["notCompared"] == ["Yesterday. Body Battery drain: 60, against your usual 55."]
+    assert "insideHisUsualRange" not in morning
 
 
 @pytest.mark.parametrize(
@@ -494,7 +495,7 @@ def test_a_body_battery_drain_says_which_way_it_points(drain: int, said: str) ->
     ]
     morning = this_morning(packet)
     assert morning is not None
-    [reading] = morning["readings"]
+    [reading] = [line for key in morning if key.endswith("UsualRange") for line in morning[key]]
     assert reading == f"Yesterday. Body Battery drain: {drain}, against your usual 55 and {said}"
 
 

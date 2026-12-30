@@ -500,7 +500,7 @@ async def test_the_app_s_marking_never_reaches_the_model(db_conn: AsyncConnectio
     assert view["thisMorning"]["call"] == (
         "Short and easy. Still recovering. Keep today's ride, just shorter."
     )
-    assert view["thisMorning"]["readings"] == [
+    assert view["thisMorning"]["outsideHisUsualRange"] == [
         "Last night. Age-adjusted sleep score: 71, against your usual 82 and below your usual "
         "range of 78–88."
     ]

@@ -186,7 +186,7 @@ only the markdown."""
 
 #: A sentence, a heading or a list item ("2." is not a sentence), with the space or line
 #: breaks after it.
-_SENTENCE: Final = re.compile(r"(?P<said>\S.*?)(?P<gap>(?<=[.!?])(?<!\d\.)[ \t]+|\s*\n\s*|\s*\Z)")
+SENTENCE: Final = re.compile(r"(?P<said>\S.*?)(?P<gap>(?<=[.!?])(?<!\d\.)[ \t]+|\s*\n\s*|\s*\Z)")
 
 
 def _named_sentences_only(markdown: str, repaired: str, words: Iterable[str]) -> str:
@@ -203,9 +203,9 @@ def _named_sentences_only(markdown: str, repaired: str, words: Iterable[str]) ->
         plain = said.lower().replace(" ", "")
         return any(word in plain for word in named)
 
-    before = [(match["said"], match["gap"]) for match in _SENTENCE.finditer(markdown)]
+    before = [(match["said"], match["gap"]) for match in SENTENCE.finditer(markdown)]
     old = [said for said, _ in before]
-    new = [match["said"] for match in _SENTENCE.finditer(repaired)]
+    new = [match["said"] for match in SENTENCE.finditer(repaired)]
     kept: list[tuple[str, str]] = []
     for _tag, i1, i2, j1, j2 in SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
         instead = _in_place_of(old[i1:i2], new[j1:j2])

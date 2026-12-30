@@ -40,6 +40,7 @@ from src.services.day_context_loaders import (
 from src.services.feedback import FeedbackService
 from src.services.holiday_pause import HolidayPauseService, HolidayWindow
 from src.services.live_ride import LiveRide, LiveRideReader
+from src.services.plan_worry import file_plan_worry
 from src.services.standing_habits import SECTION as STANDING_HABITS_SECTION
 from src.services.strength_brief import StrengthBriefResult, StrengthBriefService
 from src.services.symptom_check import (
@@ -425,6 +426,7 @@ class DailyLoopService:
         entry.notes = notes
         await self.session.commit()
         await self.session.refresh(entry)
+        await file_plan_worry(player.id, subject_date=subject_date, note=notes)
         return entry
 
     async def upsert_adherence(
@@ -465,6 +467,7 @@ class DailyLoopService:
         entry.actual_workout_json = actual_workout_json
         await self.session.commit()
         await self.session.refresh(entry)
+        await file_plan_worry(player.id, subject_date=subject_date, note=notes)
         return entry
 
     async def _latest_morning_analysis(
