@@ -990,6 +990,15 @@ one note fold into one item. The read of that session then tells him so in one s
 Craig signed off (Batch 418, Decision #548). The app adds it after every other step, at the
 end of the part about his check-in, and only when the queue holds that very note.
 
+**The finished brief is held against its facts too (Batch 419, Decision #549).**
+`services/brief_fact_check.py` is the last step of `finish_brief`, after the repair and the
+app's own lines, on the same terms: it puts the right weekday on the ride a swap brings
+forward, takes out a claim about the bedroom its figures rule out, and records both wordings
+in `raw_response.plainWordsRepair.factCheck`. In `recordedDisruptions`, `startDay` and
+`endDay` are the days a drink or a trip happened, read from his note
+(`services/note_days.py`) and left out when it does not say; `firstMorning` to `lastMorning`
+are the mornings it can show in his numbers.
+
 **A move on offer comes first, on every screen (Batch 415, Decision #545).**
 `services/move_offer.py` says whether a morning's move can still be taken, for a session
 today or later in the week, and Home, the brief page and the Week page ask it each time
