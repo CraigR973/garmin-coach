@@ -6,6 +6,14 @@
 
 ## Now
 
+**30 Dec — Batch 418 is live: a read says when his note about the plan has gone to Craig ([PR #531](https://github.com/CraigR973/garmin-coach/pull/531), `1a3dc0ad`, Decision #548).** One sentence, signed off by Craig as worded: "Your note about the plan has gone to Craig." The app adds it after every other step, at the end of the part about his check-in, and only when the queue holds the very note the read was written from. No prompt change, no migration, nothing regenerated: a read already stored keeps its words.
+- *Placement (read-only):* tried on the stored reads whose notes would have been filed; it landed in the check-in part of each.
+- *A false alarm now shows:* a note filed for a stray word is said to have gone too. If that happens, tighten `worries_about_plan` (`services/plan_worry.py`).
+- *Gate:* pytest 5,417 passed, 0 skipped on a throwaway PostgreSQL; ruff, format and mypy clean; `pnpm -r test`, web build and lint clean.
+- *Merge:* 11:16 GMT, every check green on both waves, no loop PR open.
+- *Production:* both hosts serve `1a3dc0ad`, readiness `db: ok`, daily-loop and coach messages 401, web `/` and `/login` 200, `/health/jobs` ok. No read had carried the sentence when this was written.
+- *Next:* read the first read written on this code and on Batch 417's.
+
 **30 Dec — Batch 417 is live: the reads after exercise get their facts right ([PR #529](https://github.com/CraigR973/garmin-coach/pull/529), `57227231`, Decision #547).** Seven faults Craig found in two reads. The sums a read got wrong are now worked out in code, the finished read is held against the facts before it is stored, and a worry about the plan in a session note is filed in the queue as it is saved. No prompt text or version changed, no migration, nothing withdrawn or regenerated: a read already stored keeps its words.
 - *Free test through Craig's own Claude plan:* before the merge, on trimmed inputs, five ride reads and four strength reads had none of the faults. Three earlier strength reads held his dumbbell rate against the all-sessions one, so it now has its own 12-week figure. After the merge, on the full inputs, four ride reads and two strength reads: none of the faults as Craig listed them. One ride read still named a reading loosely, with no figure, in a way the facts do not bear out; the check does not see that wording.
 - *Replay (read-only), 310 stored reads:* the check changed only sentences that were wrong.
@@ -3270,6 +3278,7 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 
 ## Log
 
+- **30 Dec — Shipped Batch 418** (PR #531, `1a3dc0ad`, Decision #548): a read says when his note about the plan has gone to Craig. No prompt change.
 - **30 Dec — Shipped Batch 417** (PR #529, `57227231`, Decision #547): the reads after exercise get their facts right, and a worry about the plan in a session note reaches the queue by itself. No prompt change.
 - **29 Dec — Shipped Batch 415** (PR #525, `603185e0`, Decision #545): a move on offer leads today's call and every screen names the same one, and the brief loses the app's own words. The second of the three releases in the plan Craig approved on 28 Dec.
 - **29 Dec — Shipped Batch 414** (PR #523, `1ae061d1`, Decision #544): the reads after exercise are told what he was set and what he did; ride v25, strength v15. The first of three releases in the plan Craig approved on 28 Dec.
