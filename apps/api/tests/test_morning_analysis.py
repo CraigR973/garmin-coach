@@ -730,7 +730,10 @@ async def test_morning_packet_real_0731_0801_reds_now_both_count(
     assert check_in_rows, "expected at least one check-in-derived context row"
     for item in check_in_rows:
         assert item["matchedText"], f"{item['reason']} row carries no matched phrase"
-        assert item["basis"] == "his words in the check-in note, as the notes reader quoted them"
+        assert item["basis"] == (
+            "his words in the check-in note, as the notes reader quoted them; startDate is "
+            "the morning he wrote it, not the day it happened"
+        )
 
 
 @pytest.mark.asyncio

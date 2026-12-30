@@ -32,6 +32,12 @@ explain away stays a concern instead, which is the cautious way to be wrong.
 A late meal is recorded nowhere structured: it exists only in his own words, which
 the morning brief sees for today and the review never sees.
 
+Batch 419: the mornings an item covers are not the day it happened. A drink one evening
+shows the next morning, and until 419 the item gave that morning as its day, so a brief
+would name the day after. ``startDay`` and ``endDay`` now come from what his note says
+(``note_days``), and are left out when it does not say. An illness he has as he writes is on
+record from that morning. The mornings covered and the settle date did not move.
+
 Each item says when his numbers should be back if it was the cause: about a week after
 its last morning (``SETTLE_DAYS``), which is also when a 7-day HRV average stops
 holding any of its nights. The rule that reads it is ``coach_policy.KNOWN_DISRUPTION_RULE``.
@@ -55,6 +61,7 @@ from src.models.profile import Profile
 from src.services.away_nights import holiday_wake_dates
 from src.services.chronic_patterns import reading_causes
 from src.services.holiday_pause import HolidayPauseService, HolidayWindow
+from src.services.note_days import day_it_happened
 from src.services.notes_reader import notes_hash
 from src.services.symptom_check import ILLNESS_SYMPTOM_ANSWERS, SYMPTOM_LABELS
 
@@ -95,10 +102,13 @@ MEANING: Final = (
     "holiday nights away from the dates he entered, and travel, alcohol or illness (a "
     "cold, fever or aches, never chest or heart symptoms) that his check-ins report for "
     "now or last night. firstMorning to lastMorning are the "
-    "mornings it covers; settleBy is a week after the last, when his numbers should be "
+    "mornings it covers, when it could show in his numbers, never the day he drank or "
+    "travelled; settleBy is a week after the last, when his numbers should be "
     "back in his usual range if it was the cause. A disruption not listed here is not "
-    "on record. startDay and endDay are its first and last dates with their weekday, as "
-    "he reads them: name those days in these words."
+    "on record. startDay and endDay are the first and last days it happened, with their "
+    "weekday, as he reads them: name those days in these words. For an illness he reported "
+    "in the morning they are the days he reported it. An item without them has no day on "
+    "record: give no day for it."
 )
 
 
@@ -113,19 +123,22 @@ class CheckInRecord:
     """One morning check-in as this module needs it.
 
     ``reading`` is the notes reader's reading of the note the check-in carries *now*,
-    or ``None`` when that version of the note has no reading.
+    or ``None`` when that version of the note has no reading. ``note`` is that note, for the
+    day it puts a drink or a trip on (Batch 419).
     """
 
     entry_date: date
     symptoms: str | None = None
     reading: Mapping[str, Any] | None = None
+    note: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class RecordedDisruption:
     reason: Reason
-    start_date: date
-    end_date: date
+    #: The days it happened; ``None``, both, when his note does not say (Batch 419).
+    start_date: date | None
+    end_date: date | None
     first_morning: date
     last_morning: date
     basis: str
@@ -143,12 +156,15 @@ class RecordedDisruption:
         return STAGE_PAST
 
     def to_packet(self, *, as_of: date) -> dict[str, Any]:
-        packet: dict[str, Any] = {
-            "reason": self.reason,
-            "startDate": self.start_date.isoformat(),
-            "endDate": self.end_date.isoformat(),
-            "startDay": day_words(self.start_date),
-            "endDay": day_words(self.end_date),
+        packet: dict[str, Any] = {"reason": self.reason}
+        if self.start_date is not None and self.end_date is not None:
+            packet |= {
+                "startDate": self.start_date.isoformat(),
+                "endDate": self.end_date.isoformat(),
+                "startDay": day_words(self.start_date),
+                "endDay": day_words(self.end_date),
+            }
+        packet |= {
             "firstMorning": self.first_morning.isoformat(),
             "lastMorning": self.last_morning.isoformat(),
             "settleBy": self.settle_by.isoformat(),
@@ -208,12 +224,16 @@ def check_in_disruptions(check_ins: Iterable[CheckInRecord]) -> list[RecordedDis
     """
 
     by_kind: dict[tuple[str, str], dict[date, list[str]]] = {}
+    happened: dict[tuple[str, str, date], set[date | None]] = {}
     for check_in in check_ins:
         if check_in.symptoms in ILLNESS_SYMPTOM_ANSWERS:
             words = SYMPTOM_LABELS[str(check_in.symptoms)]
             by_kind.setdefault(("illness", BASIS_SYMPTOM_ANSWER), {}).setdefault(
                 check_in.entry_date, []
             ).append(words)
+            happened.setdefault((BASIS_SYMPTOM_ANSWER, "illness", check_in.entry_date), set()).add(
+                check_in.entry_date
+            )
         if check_in.reading is None:
             continue
         reading = {
@@ -227,16 +247,21 @@ def check_in_disruptions(check_ins: Iterable[CheckInRecord]) -> list[RecordedDis
             by_kind.setdefault((cause, BASIS_NOTE), {}).setdefault(check_in.entry_date, []).append(
                 words
             )
+            happened.setdefault((BASIS_NOTE, cause, check_in.entry_date), set()).add(
+                _day_of(cause, words, check_in, reading)
+            )
 
     items: list[RecordedDisruption] = []
     for (reason, basis), days in by_kind.items():
         for run in _consecutive_runs(sorted(days)):
             quoted = _distinct(word for day in run for word in days[day])
+            on = set().union(*(happened[basis, reason, day] for day in run))
+            known = [day for day in on if day is not None] if None not in on else []
             items.append(
                 RecordedDisruption(
                     reason=_as_reason(reason),
-                    start_date=run[0],
-                    end_date=run[-1],
+                    start_date=min(known, default=None),
+                    end_date=max(known, default=None),
                     first_morning=run[0],
                     last_morning=run[-1],
                     basis=basis,
@@ -244,6 +269,29 @@ def check_in_disruptions(check_ins: Iterable[CheckInRecord]) -> list[RecordedDis
                 )
             )
     return items
+
+
+def _day_of(
+    cause: str, words: str, check_in: CheckInRecord, reading: Mapping[str, Any]
+) -> date | None:
+    """The day his note puts a cause on, or ``None`` when it does not say (Batch 419).
+
+    An illness he has as he writes is on record that morning, whenever it began.
+    """
+
+    names = ("fever_aches", "head_cold") if cause == "illness" else (cause,)
+    now = any(
+        isinstance(item := reading.get(name), Mapping)
+        and item.get("state") == "present"
+        and item.get("when") == "now"
+        and str(item.get("words") or "") == words
+        for name in names
+    )
+    if cause == "illness" and now:
+        return check_in.entry_date
+    return day_it_happened(
+        check_in.note, words, check_in.entry_date, still=now and cause == "travel"
+    )
 
 
 def build_recorded_disruptions(
@@ -329,8 +377,10 @@ async def load_recorded_disruptions(
             if note_versions.get(entry_id) == digest and isinstance(reading, Mapping):
                 readings[entry_id] = reading
     check_ins = [
-        CheckInRecord(entry_date=entry_date, symptoms=symptoms, reading=readings.get(entry_id))
-        for entry_id, entry_date, _, symptoms in entries
+        CheckInRecord(
+            entry_date=entry_date, symptoms=symptoms, reading=readings.get(entry_id), note=notes
+        )
+        for entry_id, entry_date, notes, symptoms in entries
     ]
     return build_recorded_disruptions(
         windows=windows, check_ins=check_ins, window_start=window_start, as_of=as_of

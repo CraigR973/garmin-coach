@@ -250,6 +250,7 @@ from src.services.symptom_check import (
     morning_easing,
     ride_jump_words,
 )
+from src.services.thermal_lines import bedroom_facts
 from src.services.todays_call import TODAYS_CALL_RULE, lines_with_move, todays_call
 from src.services.tonight_advice import tonight_advice
 from src.services.training_week import TrainingWeekService
@@ -1340,7 +1341,12 @@ class MorningAnalysisService:
         # bedroom isn't being slept in, so neither the packet/prompt review nor
         # the pre-cool action should surface. Outside a holiday window (including
         # an all-skipped rest day, which still happens at home) the review stands.
-        thermal_review_for_output = None if rest_day["insideHolidayWindow"] else thermal_review
+        # Batch 419: with the night set against the band and his target in words.
+        thermal_review_for_output = (
+            None
+            if rest_day["insideHolidayWindow"] or thermal_review is None
+            else {**thermal_review, **bedroom_facts(thermal_review)}
+        )
         daily_metric_packet = _daily_metric_packet(
             daily_metric, vo2max=effective_vo2max, vo2max_as_of_date=vo2max_as_of_date
         )
@@ -2049,7 +2055,12 @@ class MorningAnalysisService:
                 )
             raw_response = dict(generation.raw_response)
             # Batch 407: a corrected usual HRV is recorded even with no repair call.
-            if repaired["attempted"] or repaired.get("hrvUsualCorrected"):
+            # Batch 419: and so is a fact put right in the finished brief.
+            if (
+                repaired["attempted"]
+                or repaired.get("hrvUsualCorrected")
+                or repaired.get("factCheck")
+            ):
                 raw_response["plainWordsRepair"] = repaired
             if wrong_names:
                 raw_response["wrongNames"] = wrong_names

@@ -13,6 +13,10 @@ itself, as it writes dates (Batch 404.6):
 * said for a recovery week ("your usual for a recovery week", "your recovery-week usual"),
   it is the usual that week was judged against, when the morning has one.
 
+* "your usual 57-58", two roundings of the one usual, is the usual once (Batch 419: only the
+  first figure was corrected, so a range came out as the same number twice, and a true usual
+  range lost its low end). Any other range is not his usual and is left alone.
+
 A clause is about his HRV when the last measure named before the figure in its sentence is
 his HRV, or the figure is in milliseconds. Only the figure changes; each correction is
 recorded with the brief. The metrics list is the app's own and is left alone.
@@ -37,7 +41,7 @@ from src.services.brief_app_sections import (
 #: for a recovery week".
 _USUAL: Final = re.compile(
     r"\b(?:your|his)\s+(?P<week_before>recovery[- ]week\s+)?usual(?:\s+HRV)?(?:\s+of)?\s+"
-    r"(?P<figure>\d{2,3}(?:\.\d)?)(?P<unit>\s?ms)?\b"
+    r"(?P<figure>\d{2,3}(?:\.\d+)?)(?P<unit>\s?ms)?\b"
     r"(?P<week_after>,?\s+(?:(?:your|his)\s+usual\s+)?for\s+a\s+recovery\s+week)?",
     re.IGNORECASE,
 )
@@ -45,6 +49,13 @@ _USUAL: Final = re.compile(
 _AGAINST: Final = re.compile(
     r"\bagainst\s+(?P<figure>\d{2,3}(?:\.\d)?)(?P<unit>\s?ms)?,\s+(?:your|his)\s+usual"
     r"(?P<week_after>\s+for\s+a\s+recovery\s+week)?\b",
+    re.IGNORECASE,
+)
+#: The rest of a range that opens with the figure: "-58", "–58 ms", " to 62". "From your usual
+#: 57 to 51" is a fall, not a range, so " to " counts only when it goes up.
+_RANGE_END: Final = re.compile(
+    r"(?:\s?ms)?(?P<join>\s?[-–—]\s?|\s+to\s+)(?P<high>\d{2,3}(?:\.\d+)?)(?![\d.]*\d)(?P<unit>\s?ms)?"
+    r"(?P<range>\s+range\b)?",
     re.IGNORECASE,
 )
 #: The measures a brief names, so a figure is read against the last one named before it.
@@ -95,6 +106,13 @@ def _about_hrv(text: str, at: int, unit: str | None) -> bool:
     return bool(measures) and measures[-1].group(0).upper() == "HRV"
 
 
+def _range_from(markdown: str, at: int, low: float) -> re.Match[str] | None:
+    match = _RANGE_END.match(markdown, at)
+    if match is None or ("to" in match.group("join").lower() and float(match["high"]) <= low):
+        return None
+    return match
+
+
 def correct_usual_hrv(packet: Mapping[str, Any], markdown: str) -> tuple[str, list[dict[str, Any]]]:
     """``(markdown with each wrong usual HRV corrected, the corrections)`` (module docstring)."""
 
@@ -108,7 +126,9 @@ def correct_usual_hrv(packet: Mapping[str, Any], markdown: str) -> tuple[str, li
             start, end = match.span("figure")
             if span is not None and span[0] <= start < span[2]:
                 continue
-            if not _about_hrv(markdown, match.start(), match.group("unit")):
+            span_end = _range_from(markdown, end, float(match.group("figure")))
+            unit = match.group("unit") or (span_end["unit"] if span_end is not None else None)
+            if not _about_hrv(markdown, match.start(), unit):
                 continue
             groups = match.groupdict()
             for_week = bool(groups.get("week_before") or groups.get("week_after"))
@@ -116,6 +136,18 @@ def correct_usual_hrv(packet: Mapping[str, Any], markdown: str) -> tuple[str, li
             if expected is None:
                 continue
             said = match.group("figure")
+            if span_end is not None:
+                ends = (float(said), float(span_end["high"]))
+                if (
+                    span_end["range"]
+                    or "to" in span_end["join"].lower()
+                    or any(abs(value - expected) > 1 for value in ends)
+                ):
+                    continue
+                end = span_end.end("high")
+                kind = "recoveryWeek" if for_week else "usual"
+                found.append((start, end, markdown[start:end], expected, kind))
+                continue
             if float(said) != float(expected):
                 kind = "recoveryWeek" if for_week else "usual"
                 found.append((start, end, said, expected, kind))

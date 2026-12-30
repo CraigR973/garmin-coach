@@ -69,6 +69,11 @@ REACHED_TARGET: Final = "reaching your {target}°C pre-cool target"
 WIND: Final = "- **Overnight wind:** up to {wind} mph, with gusts to {gust} mph."
 GUSTS_ONLY: Final = "- **Overnight wind:** gusts to {gust} mph."
 
+#: What ``bedroom_facts`` says (Batch 419), for the model and ``brief_fact_check``.
+BELOW_ALL_NIGHT: Final = "below the band all night"
+REACHED: Final = "reached his pre-cool target"
+SHORT: Final = "short of his pre-cool target"
+
 #: The flag the wind line waits on (``coach_sections.thermal_review``).
 WIND_FLAG: Final = "wind_disruption_watch"
 
@@ -220,3 +225,32 @@ def place_thermal_lines(packet: Mapping[str, Any], markdown: str) -> str:
     return (
         f"{text[:heading_end]}\n{block}\n\n{rest}" if rest else f"{text[:heading_end]}\n{block}\n"
     )
+
+
+def bedroom_facts(review: Mapping[str, Any]) -> dict[str, str]:
+    """Where the night sat against the band and his target, in words (Batch 419).
+
+    Carried beside the figures so the model is not left to compare them: ``flags`` says a room
+    below the band was cool before bed, which is so on a night it stopped short of his target.
+    Judged on the figures as printed, so the words agree with the lines above.
+    """
+
+    facts: dict[str, str] = {}
+    band = _mapping(review.get("disruptionThresholdC"))
+    band_low, band_high = _number(band.get("low")), _number(band.get("high"))
+    peak = _number(review.get("indoorPeakC"))
+    if peak is not None and band_low is not None and band_high is not None:
+        facts["overnightAgainstBand"] = {
+            "below": BELOW_ALL_NIGHT,
+            "inside": "inside the band at its peak",
+            "above": "above the band at its peak",
+        }[_side(peak, band_low, band_high)]
+    low, target = _number(review.get("preCoolLowC")), _number(review.get("targetPreCoolC"))
+    if low is not None and target is not None:
+        if _tenth(low) <= _tenth(target):
+            facts["beforeBedAgainstTarget"] = REACHED
+        elif band_low is not None and _tenth(low) < band_low:
+            facts["beforeBedAgainstTarget"] = f"below the band, but still {SHORT}"
+        else:
+            facts["beforeBedAgainstTarget"] = SHORT
+    return facts

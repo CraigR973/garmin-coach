@@ -3501,3 +3501,20 @@ Merge and deploy follow the close-out gate; no paid call, nothing regenerated (C
 - **The app writes it, not the model,** after every other step, so no prompt changes and no check can reword it. It goes at the end of the part about his check-in.
 - **A false alarm now shows.** A note filed for a stray word is said to have gone to Craig too. That is true, and costs a line; the detector is unchanged.
 - **Rejected:** asking the model to say it (a prompt version, a paid trial, and it could say it when it was not so).
+
+549. **A disruption is dated by what his note says, or not at all; and the finished brief is held against its facts before it is stored (Batch 419, 30 Dec).**
+The app gave a drink or a night away the date of the morning he reported it. It now reads the
+day from his note, and gives no day where the note does not settle one. Taking one off the
+morning was rejected: a note can mean today, last night or an earlier day, and a wrong day
+said plainly is worse than none. The mornings a disruption covers and its settle date are a
+different fact and did not move: they decide when it can explain a dip.
+
+The brief gets the check the reads after exercise have had since Decision #547, on the same
+terms: it runs last, in code, only removes a claim or puts in the app's own weekday, leaves
+alone whatever it is not sure of, and keeps both wordings. It replaced changing the prompt,
+which would have withdrawn every stored brief and needed a paid run, for faults the prompt
+already warns against or that the figures alone settle.
+
+The cost of a check in code is what it cannot see: a fault worded in a way it does not know
+stays. The day, the band and the target are now also said in words in the packet, so there is
+less left for the model to work out.

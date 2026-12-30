@@ -158,6 +158,11 @@ _BRIEF_WORD_PATTERNS: Final = (
     r"\bfloors?\b(?!\s+(?:press|bridge|exercise|mat|work|stretch|slide))",
     r"(?<!\bmixed )(?<!\buseful )(?<!\bGPS )\bsignals?\b",
     r"\bhuman[- ](?:approv\w+|gated)\b",
+    # Batch 419: what the app is, not what it says. "Your aerobic engine" and "builds the
+    # engine" are a cyclist's own words.
+    r"\bdeterministic(?:ally)?\b",
+    r"(?<!\baerobic )(?<!\bdiesel )(?<!\bendurance )(?<!\byour )(?<!\bbig )(?<!\bbigger )"
+    r"(?<!\bbuild the )(?<!\bbuilds the )(?<!\bbuilding the )(?<!\bbuild an )\bengines?\b",
     r"\bthe app\s+(?:(?:also|has|is|now|still)\s+)?(?:treats?|flags?|flagged|watch(?:es|ing))\b",
 )
 _BRIEF_WORDS = re.compile("|".join(_BRIEF_WORD_PATTERNS), re.IGNORECASE)
