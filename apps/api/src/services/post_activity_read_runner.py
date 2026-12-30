@@ -55,6 +55,7 @@ from src.services.plain_words_repair import (
     plain_dates,
     repair_internal_words,
 )
+from src.services.plan_worry import told_it_has_gone
 from src.services.post_activity_state import (
     PostActivityKind,
     mark_post_activity_generation,
@@ -328,6 +329,12 @@ class PostActivityReadRunner[ResultT](ABC):
             )
             if wrong_names:
                 raw_response["wrongNames"] = wrong_names
+
+            # Batch 418: Craig's sentence, when the note this read answers was filed for him.
+            # After every check, so none of them reads or changes the app's own words.
+            output_markdown, gone = await told_it_has_gone(self.session, checkin, output_markdown)
+            if gone:
+                raw_response["noteGoneToCraig"] = True
 
             analysis = Analysis(
                 user_id=player.id,

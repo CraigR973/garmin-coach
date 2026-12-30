@@ -968,7 +968,8 @@ planned sessions ───┘        │
       · this morning · where the next hard ride can move
                              ↓
    model → word check → one repair (the named sentences only)
-         → plain dates → the facts (Batch 417) → his own name → stored
+         → plain dates → the facts (Batch 417) → his own name
+         → "gone to Craig", if his note was filed → stored
 ```
 
 **The sums are done for the read, and the finished read is held against them (Batch 417,
@@ -985,7 +986,9 @@ it did in `raw_response.factCheck`; a check that breaks leaves the read as writt
 
 A session note that worries about the plan (`services/plan_worry.py`) is filed in
 `improvement_items` as it is saved, by the route a written correction takes. The two saves of
-one note fold into one item. Nothing tells him it was passed on.
+one note fold into one item. The read of that session then tells him so in one sentence
+Craig signed off (Batch 418, Decision #548). The app adds it after every other step, at the
+end of the part about his check-in, and only when the queue holds that very note.
 
 **A move on offer comes first, on every screen (Batch 415, Decision #545).**
 `services/move_offer.py` says whether a morning's move can still be taken, for a session

@@ -3494,3 +3494,10 @@ Merge and deploy follow the close-out gate; no paid call, nothing regenerated (C
 - **A worry about the plan is filed as a correction,** for triage like any other, once for each note. The read does not say it was passed on: that would be new words for Mark.
 - **Rejected:** more rules in the prompt (it had them, and a new version would have needed a paid trial); a second model to check each read (paid on every one); a new source for the queue (it needs a migration).
 
+548. **A read after exercise tells Mark when his note about the plan has gone to Craig, in one sentence the app writes (Batch 418; changes one point of Decision #547).**
+
+- **Craig signed off the words** on 30 Dec: "Your note about the plan has gone to Craig." Changing them needs his sign-off again.
+- **The queue is the proof.** The sentence is added only when the queue holds the very note the read was written from. The note alone is not enough: filing can fail, and the read must not promise what the app did not do.
+- **The app writes it, not the model,** after every other step, so no prompt changes and no check can reword it. It goes at the end of the part about his check-in.
+- **A false alarm now shows.** A note filed for a stray word is said to have gone to Craig too. That is true, and costs a line; the detector is unchanged.
+- **Rejected:** asking the model to say it (a prompt version, a paid trial, and it could say it when it was not so).
