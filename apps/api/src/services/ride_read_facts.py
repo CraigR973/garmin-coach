@@ -19,6 +19,8 @@ and the marking stays in the stored facts for the app:
   hard session first and ease it only when the week has no room, and the nights before it.
 * :func:`efforts_by_target` and :func:`since_the_ride` (Batch 417): sums a read got wrong when
   it did them itself, the range of a set's peaks and how long ago the ride ended.
+* :func:`offer_not_taken` and :func:`came_after` (Batch 421): the version the morning offered
+  and he left, and what is on record only from after a dip in his HRV had begun.
 * :func:`ride_prompt_view`: the packet as the model reads it, without the marking, and
   without a planned session's parts when he rode something else.
 
@@ -133,6 +135,69 @@ def ride_plan(
     if choice is not None:
         plan["choice"] = choice
     return plan
+
+
+#: The morning's changes that are an offer of one easier ride. On the others he picks
+#: between two, or stays off the bike.
+_OFFERS: Final = frozenset({"ease_hard", "recovery", "shortened_zone2"})
+
+
+def offer_not_taken(
+    *,
+    morning: Mapping[str, Any] | None,
+    call: Mapping[str, Any] | None,
+    ir: Mapping[str, Any] | None,
+    workout_id: str | None,
+    ridden_min: float | None,
+) -> str | None:
+    """The easier version the morning offered, when he rode the planned session (Batch 421).
+
+    Told only that the morning said "just shorter" and that he rode all of the session, a read
+    praised him for riding the short one. ``call`` is ``call_against_ride``'s. ``None`` when he
+    took it, changed the ride himself, rode something else (``choice`` tells that), or stopped
+    nearer the length he was offered than the one he was set.
+    """
+
+    if (
+        not isinstance(morning, Mapping)
+        or call is None
+        or call.get("tookTheCall") is not False
+        or call.get("morningAction") not in _OFFERS
+        or call.get("rode") != "on_plan"
+        or ridden_min is None
+        or (ir is not None and ir.get("origin") in _HIS_OWN_CHANGES)
+    ):
+        return None
+    verdict = morning.get("verdict")
+    change = verdict.get("verdictAdjustment") if isinstance(verdict, Mapping) else None
+    if (
+        not isinstance(change, Mapping)
+        or change.get("changed") is not True
+        or workout_id is None
+        or str(change.get("plannedWorkoutId")) != workout_id
+    ):
+        return None
+    planned, offered = change.get("plannedDurationMin"), change.get("adjustedDurationMin")
+    effort, eased = change.get("plannedWorkPowerPct"), change.get("adjustedWorkPowerPct")
+    if (
+        isinstance(planned, int | float)
+        and isinstance(offered, int | float)
+        and planned - offered > 1
+    ):
+        if ridden_min <= (planned + offered) / 2:
+            return None
+        said = f"a shorter version, {_whole(offered)} min instead of {_whole(planned)}"
+    elif (
+        isinstance(effort, int | float)
+        and isinstance(eased, int | float)
+        and effort - eased >= _EFFORT_STEP_PCT
+    ):
+        said = (
+            f"an easier version, its work at {_whole(eased)}% of FTP instead of {_whole(effort)}%"
+        )
+    else:
+        return None
+    return f"This morning offered {said}. You did not ride that one: you rode the planned session."
 
 
 def _nothing_set(kind: str, other_rides: Sequence[str]) -> str:
@@ -433,7 +498,42 @@ def this_morning(packet: Mapping[str, Any] | None) -> dict[str, Any] | None:
         position = metric_position(packet, key)
         where = NOT_COMPARED if position is None else INSIDE if position == "inside" else OUTSIDE
         found.setdefault(where, []).append(line)
+    if (since := _hrv_low_since(packet, verdict)) is not None:
+        found["hrvLowSince"] = since.isoformat()
     return found or None
+
+
+def _hrv_low_since(packet: Mapping[str, Any], verdict: Mapping[str, Any]) -> date | None:
+    """The first morning of the run his 7-day HRV average has been below his usual (Batch 421).
+
+    Only from the run the call itself counted: without one, the day it began is not on file.
+    """
+
+    graded = verdict.get("graded")
+    domains = graded.get("domains") if isinstance(graded, Mapping) else None
+    for domain in domains if isinstance(domains, list) else []:
+        signals = domain.get("signals") if isinstance(domain, Mapping) else None
+        for signal in signals if isinstance(signals, list) else []:
+            if not isinstance(signal, Mapping) or signal.get("signal") != "hrv_7_day_persistent":
+                continue
+            streak, today = signal.get("streak"), iso_day(packet.get("subjectDate"))
+            if type(streak) is int and streak > 0 and today is not None:
+                return today - timedelta(days=streak - 1)
+    return None
+
+
+def iso_day(value: Any) -> date | None:
+    try:
+        return date.fromisoformat(value) if isinstance(value, str) else None
+    except ValueError:
+        return None
+
+
+def came_after(item: Any, since: date) -> bool:
+    """Whether a disruption on record first touched his mornings after the dip had begun."""
+
+    first = iso_day(item.get("firstMorning")) if isinstance(item, Mapping) else None
+    return first is not None and first > since
 
 
 def morning_readings(packet: Mapping[str, Any]) -> dict[str, str]:
@@ -715,6 +815,7 @@ def ride_prompt_view(packet: Mapping[str, Any]) -> dict[str, Any]:
     for key in ("thisMorning", "nextHardRide"):
         if view.get(key) is None:
             view.pop(key, None)
+    _tell_when_the_dip_began(view)
     if (since := since_the_ride(packet)) is not None:
         view["sinceTheRide"] = since
     intervals = view.get("intervals")
@@ -730,6 +831,34 @@ def ride_prompt_view(packet: Mapping[str, Any]) -> dict[str, Any]:
         else:
             view["workoutAdherence"] = kept
     return view
+
+
+def _tell_when_the_dip_began(view: dict[str, Any]) -> None:
+    """The dip's first day in words, and beside each disruption it came before (Batch 421).
+
+    Asked to put a dip down to what is on record, a read named something that came
+    after the dip had begun, and told him it was nothing new.
+    """
+
+    morning, record = view.get("thisMorning"), view.get("recordedDisruptions")
+    if not isinstance(morning, Mapping):
+        return
+    since = iso_day(morning.get("hrvLowSince"))
+    if since is None:
+        return
+    view["thisMorning"] = {**morning, "hrvLowSince": day_words(since)}
+    if not isinstance(record, Mapping) or not isinstance(items := record.get("items"), list):
+        return
+    said = (
+        f"Your 7-day average HRV was already below your usual from {day_words(since)}, before "
+        "this, so this did not start that dip."
+    )
+    view["recordedDisruptions"] = {
+        **record,
+        "items": [
+            {**item, "cameAfter": said} if came_after(item, since) else item for item in items
+        ],
+    }
 
 
 def _row_view(row: Any, subject_date: Any) -> Any:

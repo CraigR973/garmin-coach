@@ -71,6 +71,7 @@ from src.services.ride_intervals import (
 )
 from src.services.ride_read_facts import (
     next_hard_ride,
+    offer_not_taken,
     planned_rides_taken,
     ride_plan,
     ride_prompt_view,
@@ -600,6 +601,17 @@ class PostWorkoutAnalysisService(PostActivityReadRunner[PostWorkoutAnalysisResul
             original_ir=_planned_ride_ir([original], ftp_watts) if original is not None else None,
         )
 
+        call = call_against_ride(morning_verdict, grading_target, ride_deviation)
+        offer = offer_not_taken(
+            morning=morning_analysis.context_packet if morning_analysis is not None else None,
+            call=call,
+            ir=planned_ir,
+            workout_id=str(plan_row.id) if plan_row is not None else None,
+            ridden_min=activity.duration_sec / 60 if activity.duration_sec else None,
+        )
+        if offer is not None:
+            plan["morningOffer"] = offer
+
         return {
             "packetType": "post_workout_analysis",
             "packetVersion": 1,
@@ -635,7 +647,7 @@ class PostWorkoutAnalysisService(PostActivityReadRunner[PostWorkoutAnalysisResul
             "rideDeviation": ride_deviation,
             # Batch 322: the morning's call for this ride against what he rode, and the
             # ride's fixed-power check (his heart rate at a steady Zone 2 power).
-            "callAgainstRide": call_against_ride(morning_verdict, grading_target, ride_deviation),
+            "callAgainstRide": call,
             "fixedPowerCheck": fixed_power_check(intervals),
             "ridePlan": plan,
             "thisMorning": this_morning(
