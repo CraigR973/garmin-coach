@@ -26,6 +26,7 @@ from src.models.coaching import (
 )
 from src.models.profile import Profile
 from src.services.activity_dates import activity_local_date as _activity_local_date
+from src.services.activity_dates import timezone_or_utc
 from src.services.analysis_currentness import (
     analysis_matches_prompt_and_input,
     manual_entry_input_version,
@@ -985,7 +986,12 @@ class PostWorkoutAnalysisService(PostActivityReadRunner[PostWorkoutAnalysisResul
         swap = await WeeklyRestructureService(self.session).swap_suggestion_for_day(
             player, hard.workout_date, protected_weekdays=PROTECTED_WEEKDAYS
         )
-        return next_hard_ride(hard, subject_date=subject_date, swap=swap)
+        return next_hard_ride(
+            hard,
+            subject_date=subject_date,
+            swap=swap,
+            written=datetime.now(timezone_or_utc(player.timezone)).date(),
+        )
 
     async def _latest_delivered_proposal_for_workout(
         self,

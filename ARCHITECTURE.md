@@ -968,8 +968,24 @@ planned sessions ───┘        │
       · this morning · where the next hard ride can move
                              ↓
    model → word check → one repair (the named sentences only)
-         → plain dates → his own name → stored
+         → plain dates → the facts (Batch 417) → his own name → stored
 ```
+
+**The sums are done for the read, and the finished read is held against them (Batch 417,
+Decision #547).** Sums a read got wrong when left to it are worked out in code:
+`thisMorning`'s readings come in the chat's two lists, outside and inside his usual range;
+`sinceTheRide` says how long ago the ride ended and whether its first hour has passed;
+`nextHardRide.nightsBefore` names the nights left; `execution.effortsByTarget` gives each set
+of efforts with the range of its peaks and of the power held. In the strength read only, a
+two-fortnight rise or fall that the 12-week rate contradicts is "mixed", and his dumbbell
+rate has its own 12-week figure; the shared rollup and its cards are as they were.
+`services/read_fact_check.py` then runs on the finished read of all four kinds. It only
+removes a claim the facts contradict, or uses the app's own label or figure, and records what
+it did in `raw_response.factCheck`; a check that breaks leaves the read as written.
+
+A session note that worries about the plan (`services/plan_worry.py`) is filed in
+`improvement_items` as it is saved, by the route a written correction takes. The two saves of
+one note fold into one item. Nothing tells him it was passed on.
 
 **A move on offer comes first, on every screen (Batch 415, Decision #545).**
 `services/move_offer.py` says whether a morning's move can still be taken, for a session

@@ -956,15 +956,15 @@ def step_length(interval: Mapping[str, Any]) -> str:
     """How long a step was: ``20 min``, or ``12 of 20 min`` when it was cut short."""
     ridden = step_ridden(interval)
     if ridden == "whole":
-        return _length(interval["durationSec"])
+        return length_words(interval["durationSec"])
     planned, recorded = _seconds(interval, "plannedSec") or 0, _seconds(interval, "recordedSec")
     if ridden == "none" or recorded is None:
-        return _length(planned)
-    done = f"{round(recorded / 60)}" if recorded >= 60 else _length(recorded)
-    return f"{done} of {_length(planned)}"
+        return length_words(planned)
+    done = f"{round(recorded / 60)}" if recorded >= 60 else length_words(recorded)
+    return f"{done} of {length_words(planned)}"
 
 
-def _length(seconds: float) -> str:
+def length_words(seconds: float) -> str:
     return f"{int(seconds)} s" if seconds < 60 else f"{round(seconds / 60)} min"
 
 

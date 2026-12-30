@@ -340,9 +340,43 @@ class AnthropicStrengthAnalysisClient:
         )
 
 
+#: Two weekly rates closer than this are the same rate.
+_LEVEL_RATES: Final = 0.05
+
+
+def _trend(rollup: StrengthBriefResult) -> tuple[str, str]:
+    """The rollup's trend, held against his 12-week rate (Batch 417).
+
+    The rollup compares the last fortnight with the one before. After a quiet fortnight two
+    ordinary weeks read as "increasing", whatever the twelve weeks say. The rollup itself is
+    shared with the Trends and Reviews cards and is left as it is.
+    """
+
+    if rollup.trend == "insufficient_data":
+        return rollup.trend, rollup.trend_reason
+    four, twelve = rollup.window_4w.sessions_per_week, rollup.window_12w.sessions_per_week
+    side = (
+        "level with"
+        if abs(four - twelve) <= twelve * _LEVEL_RATES
+        else "above"
+        if four > twelve
+        else "below"
+    )
+    against = {"increasing": "below", "decreasing": "above"}.get(rollup.trend) == side
+    compared = (
+        f"Circuits included, the 4-week rate ({four:.1f}/wk) is "
+        f"{'still ' if against else ''}{side} the 12-week rate ({twelve:.1f}/wk)"
+    )
+    if not against:
+        return rollup.trend, f"{rollup.trend_reason} {compared}."
+    direction = "rise" if rollup.trend == "increasing" else "fall"
+    return "mixed", f"{rollup.trend_reason} {compared}, so this is not a {direction} overall."
+
+
 def _consistency_packet(rollup: StrengthBriefResult) -> dict[str, Any]:
     """Serialize the reused Batch 19 rollup into the lean packet's consistency block."""
 
+    trend, trend_reason = _trend(rollup)
     return {
         "sessions4w": rollup.window_4w.session_count,
         # Batch 368.3: a circuit is not strength building; the two are counted apart.
@@ -350,12 +384,14 @@ def _consistency_packet(rollup: StrengthBriefResult) -> dict[str, Any]:
         "circuitSessions4w": rollup.window_4w.circuit_sessions,
         # Batch 407.12: the loaded sessions' own weekly rate, over the same four weeks.
         "loadedSessionsPerWeek4w": round(rollup.window_4w.loaded_sessions / 4, 2),
+        # Batch 417: and over twelve, so that rate is never held against the all-sessions one.
+        "loadedSessionsPerWeek12w": round(rollup.window_12w.loaded_sessions / 12, 2),
         "sessionsPerWeek4w": rollup.window_4w.sessions_per_week,
         "totalDurationMin4w": rollup.window_4w.total_duration_min,
         "sessions12w": rollup.window_12w.session_count,
         "sessionsPerWeek12w": rollup.window_12w.sessions_per_week,
-        "trend": rollup.trend,
-        "trendReason": rollup.trend_reason,
+        "trend": trend,
+        "trendReason": trend_reason,
     }
 
 

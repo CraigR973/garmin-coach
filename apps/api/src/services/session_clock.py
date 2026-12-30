@@ -53,6 +53,18 @@ def local_minute(value: Any, timezone_name: str | None) -> str | None:
     return moment.strftime("%Y-%m-%d %H:%M") if moment is not None else None
 
 
+def minutes_since_end(packet: Mapping[str, Any]) -> int | None:
+    """Whole minutes from the session's end to the read being written, or ``None`` without
+    both times or when the end is the later one (Batch 417)."""
+
+    activity = packet.get("activity")
+    ended = _parsed(activity.get("endUtc")) if isinstance(activity, Mapping) else None
+    written = _parsed(packet.get("generatedAtUtc"))
+    if ended is None or written is None or written < ended:
+        return None
+    return int((written - ended).total_seconds() // 60)
+
+
 def with_local_times(activity: Mapping[str, Any], timezone_name: str | None) -> dict[str, Any]:
     """An activity block with its local start and end beside the UTC ones."""
 

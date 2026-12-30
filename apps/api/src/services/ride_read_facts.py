@@ -16,7 +16,9 @@ and the marking stays in the stored facts for the app:
 * :func:`this_morning`: the call as he read it, with no colour, and the readings in the
   brief's own lines, each with what it covers.
 * :func:`next_hard_ride`: the day it can trade places with, because his rule is to move a
-  hard session first and ease it only when the week has no room.
+  hard session first and ease it only when the week has no room, and the nights before it.
+* :func:`efforts_by_target` and :func:`since_the_ride` (Batch 417): sums a read got wrong when
+  it did them itself, the range of a set's peaks and how long ago the ride ended.
 * :func:`ride_prompt_view`: the packet as the model reads it, without the marking, and
   without a planned session's parts when he rode something else.
 
@@ -28,11 +30,12 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from datetime import date
+from dataclasses import dataclass, field
+from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any, Final
 
 from src.models.coaching import Activity, PlannedWorkout
-from src.services.brief_app_sections import metric_lines_by_key
+from src.services.brief_app_sections import metric_lines_by_key, metric_position
 from src.services.day_sessions import (
     DaySessions,
     activity_times,
@@ -40,8 +43,8 @@ from src.services.day_sessions import (
     version_minutes,
 )
 from src.services.recorded_disruptions import day_words
-from src.services.ride_intervals import step_length, step_ridden
-from src.services.session_clock import session_prompt_view
+from src.services.ride_intervals import length_words, step_length, step_ridden
+from src.services.session_clock import local_minute, minutes_since_end, session_prompt_view
 from src.services.verdict_scaling import ir_sustained_work_pct
 from src.services.workout_categories import DAY_CATEGORY_CYCLE, category_for_workout_type
 
@@ -395,6 +398,10 @@ _LINE: Final = re.compile(r"^- \*\*(?P<label>.+?):\*\* (?P<said>.+)$", re.DOTALL
 #: A reading the reasons give in brackets, which the readings give too, sometimes rounded
 #: another way: ``(51 ms against 55)``. The training-load ratio is only here, so it stays.
 _READING_IN_BRACKETS: Final = re.compile(r"\s*\((?=[^()]*\d)(?=[^()]*(?:\bms\b|\bbpm\b))[^()]*\)")
+#: The lists the readings come in, by where each sits against his usual range.
+OUTSIDE: Final = "outsideHisUsualRange"
+INSIDE: Final = "insideHisUsualRange"
+NOT_COMPARED: Final = "notCompared"
 _SLEEP_FIGURE: Final = re.compile(r"\s*Age-adjusted sleep is \d+(?:\.\d+)?\.")
 
 
@@ -420,8 +427,12 @@ def this_morning(packet: Mapping[str, Any] | None) -> dict[str, Any] | None:
     ]
     if suggested := [text for text in suggested if text]:
         found["suggested"] = suggested
-    if readings := list(morning_readings(packet).values()):
-        found["readings"] = readings
+    # Batch 417: in the chat's two lists (``chat_this_morning``), because one inside his usual
+    # range was given as a reason for easing a ride.
+    for key, line in morning_readings(packet).items():
+        position = metric_position(packet, key)
+        where = NOT_COMPARED if position is None else INSIDE if position == "inside" else OUTSIDE
+        found.setdefault(where, []).append(line)
     return found or None
 
 
@@ -465,13 +476,24 @@ def _without_readings(text: str) -> str:
 
 
 def next_hard_ride(
-    workout: PlannedWorkout, *, subject_date: date, swap: SwapSuggestion | None
+    workout: PlannedWorkout,
+    *,
+    subject_date: date,
+    swap: SwapSuggestion | None,
+    written: date | None = None,
 ) -> dict[str, str]:
-    """The next hard ride, and what to do about it if he is not up to it."""
+    """The next hard ride, and what to do about it if he is not up to it.
 
+    ``written`` is his own date when the read is written. The nights left before the ride are
+    counted from it (Batch 417: a read called tonight the only one when it was not), and only
+    on the day of the ride being read, which is the day the rest of the read speaks from.
+    """
+
+    nights = _nights(written, workout.workout_date) if written == subject_date else None
     return {
         "session": workout.title,
         "day": _near_day(workout.workout_date, subject_date),
+        **({"nightsBefore": nights} if nights else {}),
         "ifTired": (
             f"Move it before easing it: it can trade days with {swap.bring_forward_title} on "
             f"{day_words(swap.move_to_date)}, and both stay in the week."
@@ -481,11 +503,137 @@ def next_hard_ride(
     }
 
 
+def _nights(written: date, day: date) -> str | None:
+    """``2: tonight and Wednesday night``."""
+
+    count = (day - written).days
+    if count < 1:
+        return None
+    named = [
+        "tonight",
+        *(f"{(written + timedelta(days=after)).strftime('%A')} night" for after in range(1, count)),
+    ]
+    said = named[0] if count == 1 else f"{', '.join(named[:-1])} and {named[-1]}"
+    return f"{count}: {said}"
+
+
 def _near_day(day: date, subject_date: date) -> str:
     """``tomorrow, Friday 11 Jun``."""
 
     near = {0: "today, ", 1: "tomorrow, "}.get((day - subject_date).days, "")
     return f"{near}{day_words(day)}"
+
+
+# -- the efforts, and the time since -----------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class WorkGroup:
+    """The efforts he rode at one target and length, with what each reached and held."""
+
+    low: int
+    high: int
+    planned_sec: float
+    efforts: list[Mapping[str, Any]] = field(default_factory=list)
+
+    @property
+    def peaks(self) -> list[float]:
+        return _numbers(self.efforts, "maxPowerWatts")
+
+
+def work_groups(intervals: Any) -> list[WorkGroup]:
+    """His efforts by the target and the length they were set, in the order he rode them.
+
+    By the planned length: placed by where his power changed, a short effort can measure a few
+    seconds more or less. One not ridden, or with no power recorded, is left out.
+    """
+
+    groups: dict[tuple[int, int, float], WorkGroup] = {}
+    for item in intervals if isinstance(intervals, list) else []:
+        if (
+            not isinstance(item, Mapping)
+            or item.get("role") != "work"
+            or step_ridden(item) == "none"
+            or not _numbers([item], "maxPowerWatts")
+        ):
+            continue
+        low, high = item.get("targetPctFtpLow"), item.get("targetPctFtpHigh")
+        length = item.get("plannedSec") or item.get("durationSec")
+        if not (isinstance(low, int) and isinstance(high, int) and isinstance(length, int | float)):
+            continue
+        group = groups.setdefault((low, high, length), WorkGroup(low, high, length))
+        group.efforts.append(item)
+    return list(groups.values())
+
+
+def efforts_by_target(intervals: Any) -> list[dict[str, Any]]:
+    """Each set of efforts with the range of its peaks and of what he held (Batch 417).
+
+    Left to read them off the list of efforts, a read gave the lowest power he held as the low end
+    of his peaks, and the warm-up's two efforts the main set's target.
+    """
+
+    return [
+        {
+            "target": f"{group.low}% of FTP"
+            if group.low == group.high
+            else f"{group.low} to {group.high}% of FTP",
+            "length": length_words(group.planned_sec),
+            "efforts": len(group.efforts),
+            "peak": _range(group.efforts, "maxPowerWatts", "peakPctFtp"),
+            "heldAverage": _range(group.efforts, "avgPowerWatts", "pctFtp"),
+        }
+        for group in work_groups(intervals)
+    ]
+
+
+def _numbers(items: Iterable[Mapping[str, Any]], key: str) -> list[float]:
+    return [
+        float(value)
+        for item in items
+        if isinstance(value := item.get(key), int | float) and not isinstance(value, bool)
+    ]
+
+
+def _range(items: Sequence[Mapping[str, Any]], watts: str, share: str) -> str | None:
+    """``184 to 193 W (92% to 96.5% of FTP)``."""
+
+    power, of_ftp = _numbers(items, watts), _numbers(items, share)
+    if not power:
+        return None
+    low, high = _whole(min(power)), _whole(max(power))
+    said = f"{low} W" if low == high else f"{low} to {high} W"
+    if not of_ftp:
+        return said
+    least, most = f"{min(of_ftp):g}%", f"{max(of_ftp):g}%"
+    return f"{said} ({least if least == most else f'{least} to {most}'} of FTP)"
+
+
+def since_the_ride(packet: Mapping[str, Any]) -> dict[str, str] | None:
+    """When the ride ended, when the read is written, and the time between (Batch 417).
+
+    Given both times and left to take one from the other, a read got it wrong.
+    """
+
+    minutes = minutes_since_end(packet)
+    activity, profile = packet.get("activity"), packet.get("profile")
+    if minutes is None or not isinstance(activity, Mapping):
+        return None
+    zone = profile.get("timezone") if isinstance(profile, Mapping) else None
+    ended = local_minute(activity.get("endUtc"), zone)
+    written = local_minute(packet.get("generatedAtUtc"), zone)
+    if ended is None or written is None:
+        return None
+    hours, left = divmod(minutes, 60)
+    return {
+        "rideEnded": ended[-5:],
+        "readWritten": written[-5:],
+        "time": " ".join(
+            part for part in (f"{hours} h" if hours else "", f"{left} min" if left else "") if part
+        )
+        or "0 min",
+        "firstHourAfterTheRide": "passed" if minutes > 60 else "not over yet",
+    }
 
 
 # -- what the model is sent --------------------------------------------------------------------
@@ -567,6 +715,8 @@ def ride_prompt_view(packet: Mapping[str, Any]) -> dict[str, Any]:
     for key in ("thisMorning", "nextHardRide"):
         if view.get(key) is None:
             view.pop(key, None)
+    if (since := since_the_ride(packet)) is not None:
+        view["sinceTheRide"] = since
     intervals = view.get("intervals")
     if isinstance(intervals, list):
         view["intervals"] = [_interval_view(item) for item in intervals]
@@ -628,6 +778,8 @@ def _execution_view(execution: Mapping[str, Any], intervals: Any) -> dict[str, A
     ):
         kept = _less(kept, _COUNTS)
         kept["noPower"] = _NO_POWER
+    if efforts := efforts_by_target(intervals):
+        kept["effortsByTarget"] = efforts
     return kept
 
 

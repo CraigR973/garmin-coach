@@ -1,0 +1,427 @@
+"""A finished read after exercise, held against the facts it was written from (Batch 417).
+
+The model was given the right fact and wrote another: the week's HRV as the morning's, a
+reading inside his usual range as a reason to ease, the power he held as the low end of his
+peaks. Or it was left to work something out, and got it wrong: whether a refuel window had
+passed, how many nights were left before the next hard ride. Batch 417 gives it the sums
+already done; this is what stands behind that.
+
+:func:`check_read_facts` runs on the read just before it is stored. It writes no sentence of
+its own. It only
+
+* gives the week's HRV the name the app already has for it;
+* takes out of a list of reasons a reading that sits inside his usual range, or a claim about
+  the refuel window or the nights left that the facts say is not so;
+* puts the lowest peak at the low end of a range of peaks.
+
+A wrong correction is worse than a missed one, so every rule needs the fact itself, matches
+the figure, and leaves alone whatever it is not sure of. A claim it could not take out
+cleanly stays, and is recorded with ``now`` as ``None``.
+
+Pure: no database, no model call.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Mapping, Sequence
+from typing import Any, Final
+
+import structlog
+
+from src.services.plain_words_repair import SENTENCE
+from src.services.ride_read_facts import (
+    INSIDE,
+    OUTSIDE,
+    WorkGroup,
+    work_groups,
+)
+from src.services.session_clock import minutes_since_end
+
+log = structlog.get_logger(__name__)
+
+#: From this long after the ride a refuel window counted from its end has passed.
+REFUEL_WINDOW_MIN: Final = 60
+
+#: What a rule makes of a sentence: as it was, changed, or ``None`` to take it out.
+_Rule = Callable[[str], "str | None"]
+
+
+def check_read_facts(
+    markdown: str, packet: Mapping[str, Any]
+) -> tuple[str, list[dict[str, str | None]]]:
+    """``(the read to store, what was changed)``. Never raises: the read as written stands."""
+
+    try:
+        return _check(markdown, packet)
+    except Exception:  # noqa: BLE001 - a check never costs him the read
+        log.warning("read_fact_check_failed", exc_info=True)
+        return markdown, []
+
+
+def _check(markdown: str, packet: Mapping[str, Any]) -> tuple[str, list[dict[str, str | None]]]:
+    record: list[dict[str, str | None]] = []
+    text = markdown
+    for name, rule in _rules(packet):
+        text = _apply(name, rule, text, record)
+    return text, record
+
+
+def _rules(packet: Mapping[str, Any]) -> list[tuple[str, _Rule]]:
+    morning = packet.get("thisMorning")
+    morning = morning if isinstance(morning, Mapping) else {}
+    rules: list[tuple[str, _Rule]] = []
+    if (figure := _week_hrv(morning)) is not None:
+        rules.append(("weekHrv", lambda said: _named_week_hrv(said, figure)))
+    inside, outside = _measures(morning, INSIDE), _measures(morning, OUTSIDE)
+    rests_on = " ".join([str(morning.get("call") or ""), *_lines(morning, "why")])
+    inside = [item for item in inside if not item.named.search(rests_on)]
+    if inside and outside:
+        rules.append(("insideRangeReason", lambda said: _reasons_only(said, inside, outside)))
+    since = minutes_since_end(packet)
+    if since is not None and since > REFUEL_WINDOW_MIN:
+        rules.append(("refuelWindow", lambda said: _without_claim(said, _REFUEL_OPEN)))
+    if _nights_before(packet) > 1:
+        nearer = _another_day(packet["nextHardRide"])
+        rules.append(("onlyNight", lambda said: _without_claim(said, _ONLY_NIGHT, nearer)))
+    groups = work_groups(packet.get("intervals"))
+    if groups:
+        rules.append(("peakRange", lambda said: _right_peaks(said, groups)))
+    return rules
+
+
+# -- the read, a sentence at a time ------------------------------------------------------------
+
+#: What opens a list item: its bullet or number, and a bold label.
+_LEAD: Final = re.compile(r"\A(?:(?:[-*+]|\d+\.)\s+)?(?:\*\*[^*\n]+?\*\*\s*:?\s*(?=\S))?")
+
+
+def _apply(name: str, rule: _Rule, markdown: str, record: list[dict[str, str | None]]) -> str:
+    """The read with ``rule`` put to each sentence, its line breaks and headings kept."""
+
+    parts = [[match["said"], match["gap"]] for match in SENTENCE.finditer(markdown)]
+    changed = False
+    kept: list[list[str]] = []
+    for index, (said, gap) in enumerate(parts):
+        lead = _LEAD.match(said)
+        opening = lead.group() if lead is not None else ""
+        now = said if said.startswith("#") else rule(said)
+        if now == said:
+            kept.append([said, gap])
+            continue
+        if now is None:
+            follows = parts[index + 1][0] if index + 1 < len(parts) else "#"
+            if "\n" not in gap and opening and not follows.startswith("#"):
+                # The rest of its list item still needs the bullet and its label.
+                kept.append([opening.rstrip(), " "])
+            elif (not kept or kept[-1][0].startswith("#")) and (
+                follows.startswith("#") or not follows
+            ):
+                # All its section says: an empty section is worse, so it stays and is noted.
+                record.append({"check": name, "was": said, "now": None})
+                kept.append([said, gap])
+                continue
+            elif kept and "\n" in gap and "\n" not in kept[-1][1]:
+                kept[-1][1] = gap
+        else:
+            kept.append([now, gap])
+        changed = True
+        record.append({"check": name, "was": said, "now": now or ""})
+    if not changed:
+        return markdown
+    return (markdown[: len(markdown) - len(markdown.lstrip())]) + "".join(
+        said + gap for said, gap in kept
+    )
+
+
+# -- the week's HRV ----------------------------------------------------------------------------
+
+_WEEK_HRV_LINE: Final = re.compile(r"\b7-day average HRV: (?P<figure>\d+(?:\.\d+)?) ms")
+#: Said to be the week's already, or another night's or his own watch's figure.
+_HRV_PLACED: Final = re.compile(
+    r"\b(?:7|seven)[- ](?:day|night)|\bweek|\baverag|\bnights\b|\bovernight\b|\blast night\b",
+    re.IGNORECASE,
+)
+#: Before the figure: it is his own watch's or his own words.
+_HIS_OWN: Final = re.compile(r"\byour (?:note|watch)\b|\byou (?:wrote|noted|said)\b", re.IGNORECASE)
+
+
+def _week_hrv(morning: Mapping[str, Any]) -> str | None:
+    for key in (OUTSIDE, INSIDE):
+        for line in _lines(morning, key):
+            if (match := _WEEK_HRV_LINE.search(line)) is not None:
+                return match["figure"]
+    return None
+
+
+def _named_week_hrv(said: str, figure: str) -> str:
+    if _HRV_PLACED.search(said):
+        return said
+    value = rf"{re.escape(figure)}(?:\s?ms\b|(?=\s+(?:vs|against)\b))"
+    match = re.search(
+        rf"(?<![\w-])HRV\b(?=[^\d.;:\n]{{0,30}}:?[^\d.;:\n]{{0,6}}(?<![\d.]){value})", said
+    )
+    if match is None:
+        return said
+    before = said[: match.start()]
+    if _HIS_OWN.search(before) or len(re.findall(r"[\"“”]", before)) % 2:
+        return said
+    return f"{before}7-day average HRV{said[match.end() :]}"
+
+
+# -- a reading inside his usual range ------------------------------------------------------------
+
+
+class _Measure:
+    """One of the morning's readings: how a read names it, and its figure."""
+
+    def __init__(self, named: re.Pattern[str], figure: str) -> None:
+        self.named = named
+        self.figure = re.compile(rf"(?<![\d.]){re.escape(figure)}(?![\d]|\.\d)")
+
+    def is_in(self, item: str) -> bool:
+        return self.named.search(item) is not None and self.figure.search(item) is not None
+
+
+#: Each reading by a word of its line, first match first, and how a read names it.
+_NAMES: Final[tuple[tuple[re.Pattern[str], re.Pattern[str]], ...]] = tuple(
+    (re.compile(label, re.IGNORECASE), re.compile(named, re.IGNORECASE))
+    for label, named in (
+        (r"\bREM\b", r"\bREM\b"),
+        (r"\bHRV\b", r"\bHRV\b"),
+        (r"\bresting heart rate\b", r"\bresting (?:heart rate|HR|pulse)\b|\bRHR\b"),
+        (r"\breadiness\b", r"\breadiness\b"),
+        (r"\brespiration\b", r"\brespiration\b|\bbreathing\b"),
+        (r"\bPulse Ox\b", r"\bPulse Ox\b|\bSpO2\b|\bblood oxygen\b"),
+        (r"\bBody Battery\b", r"\bBody Battery\b"),
+        (r"\bsleep\b", r"\bsleep\b|\bslept\b"),
+    )
+)
+#: ``This morning. Training readiness: 71, against your usual 74 and…``
+_READING_LINE: Final = re.compile(
+    r"\A[^.]+\. (?P<label>[^:]+?)(?: \([^)]*\))?: (?P<figure>\d+(?:\.\d+)?)"
+)
+#: The sentence is about taking it easier.
+_EASING: Final = re.compile(
+    r"\beas(?:e|ed|es|ing|ier)\b|\bcut(?:ting)? back\b|\bshort(?:er|en(?:ed|ing)?)\b"
+    r"|\bfatigued?\b|\btired\b|\bcaution\b|\bcautious\b|\bhold(?:ing)? back\b"
+    r"|\bstill recovering\b",
+    re.IGNORECASE,
+)
+_BRACKET: Final = re.compile(r"\((?P<items>[^()]+)\)")
+_BETWEEN: Final = re.compile(r"[,;]\s+(?:and\s+)?|\s+and\s+")
+#: A part that says where the reading before it sits, and is not a reason of its own.
+_WHERE_IT_SITS: Final = re.compile(
+    r"\A(?:(?:just|well|a (?:little|bit|touch)|slightly|still|also|which is|far)\s+)*"
+    r"(?:below|above|under|over|inside|within|outside|against|versus|vs|compared|up|down)\b",
+    re.IGNORECASE,
+)
+_SAID_INSIDE: Final = re.compile(
+    r"\b(?:inside|within|in range|normal|usual range|fine|steady)\b", re.IGNORECASE
+)
+
+
+def _measures(morning: Mapping[str, Any], key: str) -> list[_Measure]:
+    found: list[_Measure] = []
+    for line in _lines(morning, key):
+        match = _READING_LINE.match(line)
+        if match is None:
+            continue
+        named = next((names for label, names in _NAMES if label.search(match["label"])), None)
+        if named is not None:
+            found.append(_Measure(named, match["figure"]))
+    return found
+
+
+def _reasons_only(said: str, inside: Sequence[_Measure], outside: Sequence[_Measure]) -> str:
+    """A list of reasons in brackets, less a reading that sits inside his usual range."""
+
+    if not _EASING.search(_BRACKET.sub("", said)):
+        return said
+
+    def without(match: re.Match[str]) -> str:
+        items: list[str] = []
+        joins: list[str] = []
+        start = 0
+        for gap in [*_BETWEEN.finditer(match["items"]), None]:
+            part = match["items"][start : gap.start() if gap is not None else None]
+            if items and _WHERE_IT_SITS.match(part):
+                items[-1] += joins.pop() + part
+            else:
+                items.append(part)
+            if gap is not None:
+                joins.append(gap.group())
+                start = gap.end()
+        kept = [
+            item
+            for item in items
+            if not any(reading.is_in(item) for reading in inside)
+            or any(reading.is_in(item) for reading in outside)
+            or _SAID_INSIDE.search(item)
+        ]
+        if len(kept) == len(items) or not any(
+            reading.is_in(item) for item in kept for reading in outside
+        ):
+            return match.group()
+        last = " and " if len(kept) == 2 and "," not in kept[0] else ", and "
+        joined = any("and" in join for join in joins)
+        if joined and len(kept) > 1:
+            return f"({', '.join(kept[:-1])}{last}{kept[-1]})"
+        return f"({', '.join(kept)})"
+
+    return _BRACKET.sub(without, said)
+
+
+# -- a claim the facts say is not so --------------------------------------------------------------
+
+_REFUEL: Final = r"(?:(?:post-ride|usual|normal|first|main)\s+)*re-?fuel(?:l?ing)?\s+window"
+#: Said to be open, or not to have passed.
+_REFUEL_OPEN: Final = re.compile(
+    rf"\bno\s+{_REFUEL}\s+(?:has|had)\s+(?:\w+\s+)?(?:passed|closed|gone|been missed)\b"
+    rf"|\b(?:the|your)\s+{_REFUEL}\s+(?:has|is|had)(?:n['’]t|\s+not)\s+(?:\w+\s+)?"
+    r"(?:passed|closed|gone|over|shut)\b"
+    rf"|\b(?:the|your)\s+{_REFUEL}(?:\s+is|['’]s)\s+(?:still\s+)?open\b"
+    rf"|(?:\byou(?:['’]re| are)\s+)?\b(?:still|well)\s+(?:inside|within|in)\s+(?:the|your)\s+"
+    rf"{_REFUEL}\b",
+    re.IGNORECASE,
+)
+_NIGHT: Final = r"(?:recovery\s+(?:nights?|windows?|chances?|sleeps?)|nights?|sleeps?)\b(?!\s+of\b)"
+#: What the night is said to be before, or for.
+_BEFORE_IT: Final = r"(?=[^.;–—\n]*\b(?:before|between|until|till|ahead of|to recover|left)\b)"
+#: Tonight as the only night left before it.
+_ONLY_NIGHT: Final = re.compile(
+    r"\b(?:tonight(?:['’]s\s+sleep)?(?:\s+is|\s+being|['’]s)?)\s+(?:the|your)\s+(?:only|one|last)\s+"
+    rf"(?:\w+\s+)?{_NIGHT}{_BEFORE_IT}"
+    rf"|\b(?:(?:you\s+have|you['’]ve\s+got|there(?:['’]s|\s+is))\s+)?(?:only|just)\s+(?:the\s+)?one\s+"
+    rf"(?:\w+\s+)?{_NIGHT}{_BEFORE_IT}",
+    re.IGNORECASE,
+)
+_WEEKDAYS: Final = (
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday",
+)
+#: Said only on a condition, so nothing is claimed.
+_IF: Final = re.compile(r"\b(?:if|whether|unless|once|when)\b[^.;–—]*\Z", re.IGNORECASE)
+
+#: Where the claim's own words can start, and where they stop.
+_CLAUSE_START: Final = re.compile(
+    r"\s+[–—-]\s+|\s*—\s*|;\s+|,\s+(?:and|but|so|since|as|because|with|given)\s+(?:that\s+)?"
+)
+_CLAUSE_END: Final = re.compile(r"\s+[–—-]\s+|\s*—\s*|;\s+|,\s+(?:and|but|so)\s+")
+#: A left-over that leans on what was taken out.
+_LEANS_BACK: Final = re.compile(
+    r"\A(?:\W*\w+){0,4}?\W*\b(?:it|that|this|which|them|then|there)\b", re.IGNORECASE
+)
+_HANGS: Final = re.compile(
+    r"\A(?:since|because|given|although|though|while|as|if|when|with|after|before)\b",
+    re.IGNORECASE,
+)
+
+
+def _without_claim(
+    said: str, claim: re.Pattern[str], unless: re.Pattern[str] | None = None
+) -> str | None:
+    """The sentence less the clause that makes ``claim``; ``None`` when nothing is left."""
+
+    match = claim.search(said)
+    if match is None or _IF.search(said[: match.start()]):
+        return said
+    lead = _LEAD.match(said)
+    opening = lead.group() if lead is not None else ""
+    body, at, end = said[len(opening) :], match.start() - len(opening), match.end() - len(opening)
+    if at < 0:
+        return said
+    stop = _CLAUSE_END.search(body, end)
+    ends = stop.start() if stop is not None else len(body.rstrip(".!?"))
+    if unless is not None and unless.search(body[:ends]):
+        return said
+    full_stop = body[len(body.rstrip(".!?")) :] or ""
+    # In brackets, only what is in them goes.
+    if (
+        (left := body.rfind("(", 0, at)) >= 0
+        and (right := body.find(")", end)) >= 0
+        and ")" not in body[left:at]
+    ):
+        rest = f"{body[:left].rstrip()}{body[right + 1 :]}"
+        return f"{opening}{rest}" if rest.strip(" .!?") else None
+    starts = [mark for mark in _CLAUSE_START.finditer(body, 0, at)]
+    before = body[: starts[-1].start()] if starts else ""
+    # "Since legs read high" hangs with its other half gone; "After a ride, eat well" does not.
+    if (_HANGS.match(before) and "," not in before) or (
+        before and not opening and len(before.split()) < 3
+    ):
+        before = ""
+    after = body[stop.end() :] if stop is not None else ""
+    if _LEANS_BACK.match(after):
+        after = ""
+    if before and after:
+        assert stop is not None
+        rest = f"{before}{stop.group()}{after}"
+    elif before:
+        rest = f"{before}{full_stop}"
+    elif after:
+        rest = after[0].upper() + after[1:]
+    else:
+        return None
+    # A bold or italic mark cut in half is worse than the claim.
+    return said if rest.count("**") % 2 else f"{opening}{rest}"
+
+
+def _nights_before(packet: Mapping[str, Any]) -> int:
+    ride = packet.get("nextHardRide")
+    said = str(ride.get("nightsBefore") or "") if isinstance(ride, Mapping) else ""
+    count = re.match(r"\d+", said)
+    return int(count.group()) if count is not None else 0
+
+
+def _another_day(ride: Mapping[str, Any]) -> re.Pattern[str]:
+    """Any day but the next hard ride's: tonight can be the only night before one of those."""
+
+    day = str(ride.get("day") or "")
+    others = [name for name in _WEEKDAYS if name not in day]
+    return re.compile(rf"\b(?:tomorrow|{'|'.join(others)})\b", re.IGNORECASE)
+
+
+# -- the range of the peaks ------------------------------------------------------------------------
+
+_WATTS_RANGE: Final = re.compile(
+    r"(?<![\d.])(?P<low>\d{2,4})(?P<dash>\s?[-–—]\s?| to )(?P<high>\d{2,4})(?=\s?(?:W|watts)\b)"
+)
+#: What a range of watts is of: the last of these before it, or a peak straight after it.
+_OF_WHAT: Final = re.compile(
+    r"\b(?:(?P<peak>peak(?:s|ed|ing)?)|h[eo]ld(?:ing)?|averag(?:e|es|ed|ing)|NP|normali[sz]ed)\b",
+    re.IGNORECASE,
+)
+_PEAKS_AFTER: Final = re.compile(r"\A\s?(?:W|watts)\s+(?:at\s+)?peaks?\b", re.IGNORECASE)
+
+
+def _right_peaks(said: str, groups: Sequence[WorkGroup]) -> str:
+    """A range of peaks with its low end put right, when its high end is a set's highest peak
+    and its low end is a power none of his efforts peaked at."""
+
+    peaks = [peak for group in groups for peak in group.peaks]
+
+    def right(match: re.Match[str]) -> str:
+        said_of = [mark["peak"] for mark in _OF_WHAT.finditer(said, 0, match.start())]
+        if not (said_of and said_of[-1]) and not _PEAKS_AFTER.match(said[match.end() :]):
+            return match.group()
+        low, high = int(match["low"]), int(match["high"])
+        sets = [group for group in groups if group.peaks and abs(max(group.peaks) - high) <= 1]
+        if len(sets) != 1 or any(abs(peak - low) <= 1 for peak in peaks):
+            return match.group()
+        lowest = min(sets[0].peaks)
+        if low >= lowest:
+            return match.group()
+        return f"{round(lowest)}{match['dash']}{match['high']}"
+
+    return _WATTS_RANGE.sub(right, said)
+
+
+def _lines(morning: Mapping[str, Any], key: str) -> list[str]:
+    value = morning.get(key)
+    return [line for line in value if isinstance(line, str)] if isinstance(value, list) else []

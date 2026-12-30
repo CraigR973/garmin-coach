@@ -60,6 +60,7 @@ from src.services.post_activity_state import (
     mark_post_activity_generation,
     prepare_post_activity_generation,
 )
+from src.services.read_fact_check import check_read_facts
 from src.services.read_names import put_right_names
 from src.services.recorded_disruptions import load_for_session
 from src.services.session_clock import session_prompt_view
@@ -312,6 +313,11 @@ class PostActivityReadRunner[ResultT](ABC):
             output_markdown, dates = plain_dates(output_markdown)
             if dates:
                 raw_response["plainDates"] = dates
+
+            # Batch 417: a good fact written down wrong, put right or taken out in code.
+            output_markdown, facts = check_read_facts(output_markdown, context_packet)
+            if facts:
+                raw_response["factCheck"] = facts
 
             # Decision #540: a first name that is not his, and that nothing it was sent holds,
             # becomes his own. Last, so it covers the text that is stored, repaired or not.
