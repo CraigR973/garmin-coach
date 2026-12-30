@@ -150,6 +150,13 @@ from src.services.insights import InsightsService
 from src.services.learned_context import (
     LEARNED_CONTEXT_PROMPT_GUARDRAIL,
 )
+from src.services.long_ride_return import (
+    LongRideCap,
+    long_ride_cap,
+    settle_caps,
+    week_with_caps,
+    with_caps,
+)
 from src.services.metric_statements import METRIC_STATEMENT_RULE, metric_statements_packet
 from src.services.morning_inputs import (
     MorningInputPresence,
@@ -216,9 +223,14 @@ from src.services.read_names import put_right_names
 from src.services.readiness_factors import readiness_factors
 from src.services.recorded_disruptions import MORNING_LOOKBACK_DAYS, load_recorded_disruptions
 from src.services.return_floor_line import DUE_ACTIONS as RETURN_FLOOR_DUE_ACTIONS
+from src.services.return_floor_line import LONG_PACKET_KEY as RETURN_LONG_PACKET_KEY
 from src.services.return_floor_line import PACKET_KEY as RETURN_FLOOR_PACKET_KEY
 from src.services.return_floor_line import STEP_PACKET_KEY as RETURN_STEP_PACKET_KEY
-from src.services.return_restructure import load_floor_repeats, load_step_caps
+from src.services.return_restructure import (
+    load_floor_repeats,
+    load_longest_ride,
+    load_step_caps,
+)
 from src.services.sleep_scoring import (
     age_adjusted_sleep_score as compute_age_adjusted_sleep_score,
 )
@@ -1392,6 +1404,14 @@ class MorningAnalysisService:
             notes_effects=notes_effects,
             holiday_windows=holiday_windows,
         )
+        # Batch 420: a long ride well above the longest he has ridden lately is shortened
+        # (``long_ride_return``). From here on the morning reads today's sessions at the
+        # lengths he is sent; the plan's own rows are untouched.
+        long_caps, graded = await self._long_ride_caps(
+            player.id, subject_date, planned_workouts, graded, rest_day=rest_day
+        )
+        planned_workouts = with_caps(planned_workouts, long_caps)
+        training_week = week_with_caps(training_week, long_caps)
         verdict = graded_verdict_packet(
             context,
             graded,
@@ -1723,6 +1743,7 @@ class MorningAnalysisService:
             "recordedDisruptions": recorded_disruptions.to_packet(),
             RETURN_FLOOR_PACKET_KEY: return_floor,
             RETURN_STEP_PACKET_KEY: return_step,
+            RETURN_LONG_PACKET_KEY: [cap.to_packet() for cap in long_caps],
             DUMBBELL_PACKET_KEY: [
                 {
                     "plannedWorkoutId": str(row.id),
@@ -2975,6 +2996,54 @@ class MorningAnalysisService:
                 ),
             )
         )
+
+    async def _long_ride_caps(
+        self,
+        user_id: uuid.UUID,
+        subject_date: date,
+        planned_workouts: Sequence[PlannedWorkout],
+        graded: GradedVerdict,
+        *,
+        rest_day: Mapping[str, Any],
+    ) -> tuple[list[LongRideCap], GradedVerdict]:
+        """Today's long rides shortened towards his longest recent one (Batch 420), and the
+        graded verdict with the one action that can change (``settle_caps``)."""
+
+        # No ride in the last four weeks gives the shortest cap there is, so a day with
+        # nothing to shorten even then costs no read of his rides.
+        if rest_day.get("isRestDay") or not any(
+            long_ride_cap(workout, 0) for workout in planned_workouts
+        ):
+            return [], graded
+        longest = await load_longest_ride(self.session, user_id, subject_date)
+        found = [
+            cap
+            for workout in planned_workouts
+            if (cap := long_ride_cap(workout, longest)) is not None
+        ]
+        caps, changed = settle_caps(
+            found,
+            {
+                action.session_id: action.action
+                for action in graded.actions
+                if action.session_id is not None
+            },
+        )
+        if changed:
+            graded = replace(
+                graded,
+                actions=tuple(
+                    replace(
+                        action,
+                        action=changed[action.session_id],
+                        detail="A tired morning: already shorter than the offer would be.",
+                    )
+                    if action.session_id in changed
+                    else action
+                    for action in graded.actions
+                ),
+            )
+        return caps, graded
 
     async def _weather(self, user_id: uuid.UUID, subject_date: date) -> WeatherDaily | None:
         return cast(

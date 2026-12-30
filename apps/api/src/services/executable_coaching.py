@@ -55,6 +55,7 @@ from src.services.live_ride import (
     LiveRideReader,
     plan_ride_ir,
 )
+from src.services.long_ride_return import capped_workout, stored_long_rides
 from src.services.move_provenance import (
     OPERATOR_MOVE_SOURCE,
     OWNER_MOVE,
@@ -82,6 +83,7 @@ from src.services.verdict_scaling import (
     MIN_POWER_PCT,
     MORNING_TRANSFORM_ORIGINS,
     RETURN_FLOOR_ORIGIN,
+    RETURN_LONG_ORIGIN,
     RETURN_STEP_ORIGIN,
     TIRED_TRANSFORMS,
     TRANSFORM_TIRED_TEMPO,
@@ -190,6 +192,7 @@ def _proposal_content_matches_workout(
         "red_substitution",
         "red_endurance_hold",
         RETURN_FLOOR_ORIGIN,
+        RETURN_LONG_ORIGIN,
         RETURN_STEP_ORIGIN,
     }
     if str(ir.get("origin") or "") not in automatic_origins:
@@ -264,6 +267,14 @@ class MorningContext:
     #: break, by planned workout id (``return_floor_line.due_repeats``); Batch 409: and the
     #: rides capped one step up from it (``due_steps``, whose items carry ``stepOfId``).
     repeats: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
+    #: Batch 420: today's long rides shortened towards his longest recent one, by planned
+    #: workout id (``long_ride_return.stored_long_rides``).
+    long_rides: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
+
+    def long_for(self, workout: PlannedWorkout) -> Mapping[str, Any] | None:
+        if self.rest_day or workout.status in {WORKOUT_STATUS_SKIPPED, WORKOUT_STATUS_COMPLETED}:
+            return None
+        return self.long_rides.get(str(workout.id))
 
     def repeat_for(self, workout: PlannedWorkout) -> Mapping[str, Any] | None:
         if self.rest_day or workout.status in {WORKOUT_STATUS_SKIPPED, WORKOUT_STATUS_COMPLETED}:
@@ -423,7 +434,15 @@ def morning_ir(
     Batch 408: a ride the morning repeats from his last completed one (``repeat_source_ir``,
     the steps of that session) carries those steps; an Amber morning's easing then applies
     to the repeat, and the repeat's note stays on the eased ride.
+
+    Batch 420: a long ride the morning shortens towards his longest recent one is sent at
+    that length, and a Red morning's shortening is taken from it.
     """
+    long_ride = context.long_for(workout)
+    if long_ride is not None:
+        return _long_ride_ir(
+            base_ir, context, workout, long_ride, companion_session=companion_session
+        )
     repeat = context.repeat_for(workout)
     if repeat is not None and repeat_source_ir is not None:
         repeated = repeat_ir(base_ir, repeat_source_ir, repeat, verdict=context.status)
@@ -455,6 +474,36 @@ def morning_ir(
     return adjust_ir_for_verdict(
         base_ir, transform, companion_session=companion_session, graded=context.graded
     )
+
+
+def _long_ride_ir(
+    base_ir: Mapping[str, Any],
+    context: MorningContext,
+    workout: PlannedWorkout,
+    long_ride: Mapping[str, Any],
+    *,
+    companion_session: bool,
+) -> dict[str, Any]:
+    """Today's long ride at its shorter length (Batch 420), with today's identity."""
+
+    shorter = build_structured_workout_ir(
+        capped_workout(workout, int(long_ride["minutes"])), ftp_watts=int(base_ir["ftpWatts"])
+    )
+    transform = context.transform_for(workout)
+    if transform is not None:
+        return adjust_ir_for_verdict(
+            shorter, transform, companion_session=companion_session, graded=context.graded
+        )
+    shorter["origin"] = RETURN_LONG_ORIGIN
+    shorter["adjustment"] = {
+        "verdict": context.status or "Unknown",
+        "changed": True,
+        "graded": True,
+        # The Today card shows ``repeatLine``, whichever of the return's lines it is.
+        "repeatLine": long_ride.get("line"),
+        "plannedMin": long_ride.get("plannedMin"),
+    }
+    return shorter
 
 
 class ExecutableCoachingService:
@@ -507,10 +556,14 @@ class ExecutableCoachingService:
             and ACTION_EASE_HARD in stored_actions(analysis.context_packet).values()
         )
         # Batch 408: and a Green morning offers a hard session that repeats his last one.
+        # Batch 420: and a long ride shortened towards his longest recent one.
         green_repeat = (
             verdict == "Green"
             and stored_engine(analysis.context_packet) == ENGINE_GRADED
-            and bool(stored_repeats(analysis.context_packet))
+            and bool(
+                stored_repeats(analysis.context_packet)
+                or stored_long_rides(analysis.context_packet)
+            )
         )
         if verdict not in {"Amber", "Red"} and not green_ease and not green_repeat:
             return []
@@ -537,6 +590,7 @@ class ExecutableCoachingService:
             seen=stored_seen_workouts(analysis.context_packet),
             rest_day=stored_rest_day(analysis.context_packet),
             repeats=stored_repeats(analysis.context_packet),
+            long_rides=stored_long_rides(analysis.context_packet),
         )
         # Batch 299: a rest-day morning offers no ride, whatever its colour.
         if context.rest_day:
@@ -551,12 +605,19 @@ class ExecutableCoachingService:
         for workout in await self._deliverable_bike_workouts(player.id, subject_date):
             transform = context.proposal_for(workout)
             repeats = context.repeat_for(workout) is not None
-            if transform is None and not repeats:
+            shorter = context.long_for(workout) is not None
+            if transform is None and not repeats and not shorter:
                 continue
             carried = context.repeat_for(workout)
-            origin = RETURN_STEP_ORIGIN if carried and _is_step(carried) else RETURN_FLOOR_ORIGIN
+            origin = (
+                RETURN_LONG_ORIGIN
+                if shorter
+                else RETURN_STEP_ORIGIN
+                if carried and _is_step(carried)
+                else RETURN_FLOOR_ORIGIN
+            )
             tag = _regen_tag(workout, transform or origin)
-            if repeats:
+            if repeats or shorter:
                 tag = f"{origin}+{tag}"
             if await self._already_recorded(player.id, AUDIT_TYPE_PROPOSED, tag, subject_date):
                 continue
@@ -592,7 +653,9 @@ class ExecutableCoachingService:
                 summary=(
                     f"{transform or origin} regeneration proposed for {workout.title}."
                     + (
-                        " It is one step up from his last one."
+                        " It is shortened towards his longest recent ride."
+                        if shorter
+                        else " It is one step up from his last one."
                         if carried and _is_step(carried)
                         else " It repeats his last one."
                         if repeats
@@ -1054,7 +1117,11 @@ class ExecutableCoachingService:
         companion = await self._companion_session(player.id, workout)
         # Batch 408: a ride the morning repeats from his last one is delivered as the repeat.
         repeat_source = await self._repeat_source_ir(player.id, context, workout, ftp_watts)
-        if context.transform_for(workout) is not None or repeat_source is not None:
+        if (
+            context.transform_for(workout) is not None
+            or repeat_source is not None
+            or context.long_for(workout) is not None
+        ):
             delivery_ir = morning_ir(
                 base_ir,
                 context,
@@ -2292,6 +2359,7 @@ class ExecutableCoachingService:
             graded=stored_engine(analysis.context_packet) == ENGINE_GRADED,
             actions=stored_actions(analysis.context_packet),
             repeats=stored_repeats(analysis.context_packet),
+            long_rides=stored_long_rides(analysis.context_packet),
         )
 
     async def _repeat_source_ir(

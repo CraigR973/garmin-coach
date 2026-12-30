@@ -55,6 +55,7 @@ from src.services.interval_workout_editor import (
     format_interval_block,
     interval_workout_title,
 )
+from src.services.long_rides import steady_shape, with_length
 from src.services.next_plan import (
     DAY_KEYS,
     PLAN_NO_2_RHYTHM,
@@ -399,27 +400,6 @@ def start_options(today: date) -> list[date]:
 # -- what can be changed on a session --------------------------------------------------------
 
 
-def _steady_shape(structured: Any) -> tuple[int, int] | None:
-    """A steady ride's ramps, ``(in, out)`` minutes: a ramp, one steady block, a ramp."""
-
-    if not isinstance(structured, dict) or structured.get("format") != "bike":
-        return None
-    steps = structured.get("steps")
-    if not isinstance(steps, list) or len(steps) != 3:
-        return None
-    first, main, last = steps
-    if not (isinstance(first, dict) and isinstance(main, dict) and isinstance(last, dict)):
-        return None
-    if "ramp" not in first or "ramp" not in last:
-        return None
-    if any(key in main for key in ("ramp", "pattern", "block")):
-        return None
-    ramps = (first.get("minutes"), last.get("minutes"), main.get("minutes"))
-    if not all(isinstance(value, int) and not isinstance(value, bool) for value in ramps):
-        return None
-    return int(first["minutes"]), int(last["minutes"])
-
-
 def session_edits(workout: Mapping[str, Any]) -> dict[str, Any]:
     """What the builder offers on a session: its minutes, its five numbers, or neither."""
 
@@ -432,7 +412,7 @@ def session_edits(workout: Mapping[str, Any]) -> dict[str, Any]:
             "intervals": None,
             "fixed": None,
         }
-    steady = _steady_shape(structured)
+    steady = steady_shape(structured)
     if steady is not None:
         return {
             "minutes": {
@@ -561,6 +541,7 @@ def _rebuild(draft: Mapping[str, Any], *, start: date, days: Mapping[str, int]) 
     raw_basis = draft.get("basis")
     basis: dict[str, Any] = raw_basis if isinstance(raw_basis, dict) else {}
     proposal = draft["proposal"]
+    recent = basis.get("longestRecentRideMin")
     rebuilt = next_plan_draft(
         start_date=start,
         ftp_watts=int(draft["ftpWatts"]),
@@ -571,6 +552,9 @@ def _rebuild(draft: Mapping[str, Any], *, start: date, days: Mapping[str, int]) 
         plan_number=draft.get("planNumber"),
         previous_name=basis.get("previousPlan"),
         proposed_rhythm=WeeklyRhythm.from_days(proposal["days"]),
+        longest_recent_ride_min=recent if isinstance(recent, int) else None,
+        # A plan made before Batch 420 carries no recent ride: its week 12 was the light one.
+        medium_week_12="longestRecentRideMin" in basis,
     )
     # The plan keeps what it was proposed as, so "back to the plan as proposed" still can.
     rebuilt["proposal"] = copy.deepcopy(proposal)
@@ -703,10 +687,6 @@ def _change_intervals(
     )
 
 
-_MAIN_MINUTES = re.compile(r"→ (\d+) min @")
-_TITLE_MINUTES = re.compile(r"\((\d+) min @")
-
-
 def _change_minutes(
     draft: dict[str, Any], change: dict[str, Any], today: date
 ) -> tuple[dict[str, Any], str]:
@@ -733,24 +713,12 @@ def _change_minutes(
     if minutes == old:
         raise PlanChangeRefused(REFUSED_UNCHANGED, UNCHANGED_WORDS)
     structured = copy.deepcopy(workout["structuredWorkout"])
-    steps = structured["steps"]
     if _is_strength(workout):
-        for step in steps:
+        for step in structured["steps"]:
             if isinstance(step, dict) and "minutes" in step:
                 step["minutes"] = minutes
     else:
-        ramp_in, ramp_out = _steady_shape(structured) or (0, 0)
-        main = minutes - ramp_in - ramp_out
-        old_main = int(steps[1]["minutes"])
-        steps[1]["minutes"] = main
-        summary = structured.get("summary")
-        if isinstance(summary, str):
-            structured["summary"] = _MAIN_MINUTES.sub(
-                lambda match: f"→ {main} min @" if int(match.group(1)) == old_main else match[0],
-                summary,
-                count=1,
-            )
-        workout["title"] = _TITLE_MINUTES.sub(f"({minutes} min @", title, count=1)
+        structured, workout["title"] = with_length(structured, title, minutes)
     workout["structuredWorkout"] = structured
     workout["plannedDurationMin"] = minutes
     return draft, f"{day}, {title}: {old} min becomes {minutes} min."

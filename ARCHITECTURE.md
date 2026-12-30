@@ -437,6 +437,20 @@ plans were (PN3 W01 …). Home shows `DailyLoopData.nextPlan` from the 13th bloc
 day no plan covers, while a draft waits; accept is lock (push-on-plan-set), decline is
 discard and writes nothing.
 
+Since Batch 420 (DECISIONS #550) its **long rides are sized from what he has been riding**:
+the first is at most 15 minutes above his longest ride of the last four weeks
+(`return_restructure.load_longest_ride`), then at most 15 more at a time, with the table as
+the ceiling. The same limit runs on the morning (`services/long_ride_return.py`): a planned
+long ride above it is shortened in the morning's packet (`returnLongRide`), in the ride
+offered to Zwift (origin `return_long`) and in the live ride's check, and the plan's own row
+is left as it is.
+
+```
+longest ride, last 4 weeks ──┬─▶ new plan: first long ride ≤ longest + 15, then ≤ +15 a step
+                             └─▶ each morning: today's long ride ≤ longest + 15 (never < 60)
+                                   └─▶ packet → brief · offer to Zwift · live ride check
+```
+
 Since Batch 324 (DECISIONS #389) he can **change anything in the draft before he accepts
 it**, by hand or through the coach. `services/plan_changes.py` is the closed list, pure and
 deterministic: his days (rebuilt from the table), the start Monday, a ride's interval set

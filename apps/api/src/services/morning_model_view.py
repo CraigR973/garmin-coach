@@ -30,6 +30,7 @@ from typing import Any, Final
 from src.services.age_norms import SLEEP_STAGE_PCT_BASIS_NOTE
 from src.services.dumbbell_line import PACKET_KEY as DUMBBELL_PACKET_KEY
 from src.services.metric_statements import personal_statement
+from src.services.return_floor_line import LONG_PACKET_KEY
 
 #: ``ageComparison.sleepRows`` that are stages; sleep length and restless moments are not.
 STAGE_KEYS: Final = frozenset(
@@ -120,6 +121,9 @@ def morning_model_view(packet: Mapping[str, Any]) -> dict[str, Any]:
     view = dict(packet)
     # Batch 405: whether his dumbbells are on his watch is for the app's own line.
     view.pop(DUMBBELL_PACKET_KEY, None)
+    # Batch 420: the sessions already carry the long ride at the length he is sent; the line
+    # that says why is the app's.
+    view.pop(LONG_PACKET_KEY, None)
     rows = view.get("metricsVsBaselines")
     if isinstance(rows, list):
         view["metricsVsBaselines"] = [_metric_row(row) for row in rows]

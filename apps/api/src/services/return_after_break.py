@@ -28,7 +28,8 @@ a key session whose dose is above his last completed one of the same kind, and a
 week lies between that one and today, the session repeats that last completed one, whatever
 the colour; an Amber morning's easing then applies to the repeat. Once he completes one of
 that kind, the next steps up as planned. "Above" is a higher work power, or more work at the
-same power, read from the structured workouts (:func:`dose`), never their titles. A repeat
+same power, read from the structured workouts (:func:`dose`), never their titles; VO₂ from
+120% to 130% counts as one power (:data:`VO2_LEVEL_PCT`, Batch 420). A repeat
 only takes away (Batch 412): it is sent only where it fits inside today's session in both
 work power and time at work (:func:`fits_inside`), so a session sharper but shorter than his
 last one is never lengthened; there the plan's session stands.
@@ -66,6 +67,7 @@ from fastapi import HTTPException
 from src.services.verdict_scaling import (
     MORNING_TRANSFORM_ORIGINS,
     RETURN_FLOOR_ORIGIN,
+    RETURN_LONG_ORIGIN,
     RETURN_STEP_ORIGIN,
 )
 from src.services.workout_delivery import expand_structured_steps
@@ -80,9 +82,13 @@ KEPT_SOURCES: Final = frozenset({"interval_editor", "operator_edit"})
 RETURN_SOURCE: Final = "return_restructure"
 #: The plan's own rows, as the block was written or imported: the block's progression.
 PLAN_SOURCES: Final = frozenset({"block_generator_lock", "plan_import", "plan_no2_import"})
-#: A morning's easing of one day's ride. The return's own two origins carry the session he
-#: rode, so they are not easings.
-MORNING_EASINGS: Final = MORNING_TRANSFORM_ORIGINS - {RETURN_FLOOR_ORIGIN, RETURN_STEP_ORIGIN}
+#: A morning's easing of one day's ride. The return's own origins carry the session he rode,
+#: so they are not easings.
+MORNING_EASINGS: Final = MORNING_TRANSFORM_ORIGINS - {
+    RETURN_FLOOR_ORIGIN,
+    RETURN_STEP_ORIGIN,
+    RETURN_LONG_ORIGIN,
+}
 BUILD: Final = "build"
 RECOVERY: Final = "recovery"
 COMPLETED: Final = "completed"
@@ -93,6 +99,11 @@ PLANNED: Final = "planned"
 #: under 100%, which leaves out the 100% primer and the 72% warm-up.
 VO2_WORK_ABOVE_PCT: Final = 106.0
 SWEET_SPOT_WORK_PCT: Final = (80.0, 100.0)
+#: Batch 420: VO₂ from 120% to 130% is one level. The block goes from 30/30s at 130% to
+#: 30/15s at 125% as it gets harder, so comparing powers read the harder session as the easier
+#: one, and after a break it was neither repeated nor capped. Within the band, minutes of hard
+#: work decide; sweet spot never reaches it.
+VO2_LEVEL_PCT: Final = (120.0, 130.0)
 #: Powers and durations closer than this are the same.
 POWER_EPSILON_PCT: Final = 0.5
 WORK_EPSILON_SEC: Final = 1.0
@@ -240,14 +251,22 @@ def dose_of_steps(kind: str, steps: Iterable[Any]) -> Dose | None:
     return Dose(power_pct=power, work_seconds=seconds) if seconds > 0 else None
 
 
+def _level(value: Dose) -> float:
+    """The work power as the rules compare it: 120–130% is one level (Batch 420)."""
+
+    low, high = VO2_LEVEL_PCT
+    within = low - POWER_EPSILON_PCT <= value.power_pct <= high + POWER_EPSILON_PCT
+    return low if within else value.power_pct
+
+
 def above(candidate: Dose, reference: Dose) -> bool:
     """Is ``candidate`` more than ``reference``: a higher work power, or more work at the same
-    power (or higher)?"""
+    power (or higher)? VO₂ powers within :data:`VO2_LEVEL_PCT` are the same power."""
 
-    if candidate.power_pct > reference.power_pct + POWER_EPSILON_PCT:
+    if _level(candidate) > _level(reference) + POWER_EPSILON_PCT:
         return True
     return (
-        candidate.power_pct >= reference.power_pct - POWER_EPSILON_PCT
+        _level(candidate) >= _level(reference) - POWER_EPSILON_PCT
         and candidate.work_seconds > reference.work_seconds + WORK_EPSILON_SEC
     )
 
@@ -260,7 +279,7 @@ def fits_inside(sent: Dose, planned: Dose) -> bool:
     """
 
     return (
-        sent.power_pct <= planned.power_pct + POWER_EPSILON_PCT
+        _level(sent) <= _level(planned) + POWER_EPSILON_PCT
         and sent.work_seconds <= planned.work_seconds + WORK_EPSILON_SEC
     )
 
@@ -474,7 +493,7 @@ class StepCap:
 
 
 def _order(value: Dose) -> tuple[float, float]:
-    return (value.power_pct, value.work_seconds)
+    return (_level(value), value.work_seconds)
 
 
 def _rode(session: Session, ridden: Mapping[str, Dose | None]) -> Dose | None:

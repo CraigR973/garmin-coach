@@ -25,6 +25,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.coaching import Analysis, PlannedWorkout, WorkoutDeliveryProposal
+from src.services.long_ride_return import capped_workout, stored_long_rides
 from src.services.structured_workout_builder import is_indoor_bike_workout
 from src.services.verdict_grading import (
     ENGINE_GRADED,
@@ -269,6 +270,13 @@ class LiveRideReader:
             .scalars()
             .all()
         )
+        # Batch 420: a long ride the morning shortened, whether or not he has approved it.
+        shorter = stored_long_rides(morning.context_packet).get(str(workout.id))
+        if shorter is not None:
+            base_ir = build_structured_workout_ir(
+                capped_workout(workout, int(shorter["minutes"])), ftp_watts=base_ir["ftpWatts"]
+            )
+            changes.append(base_ir)
         changes.extend(
             morning_rides(
                 base_ir,

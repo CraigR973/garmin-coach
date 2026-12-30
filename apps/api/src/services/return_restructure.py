@@ -21,17 +21,24 @@ from __future__ import annotations
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Final
 
 from fastapi import HTTPException
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.models.coaching import Analysis, PlanBlock, PlannedWorkout, WorkoutDeliveryProposal
+from src.models.coaching import (
+    Activity,
+    Analysis,
+    PlanBlock,
+    PlannedWorkout,
+    WorkoutDeliveryProposal,
+)
 from src.models.profile import Profile
 from src.services.daily_loop import ANALYSIS_TYPE_MORNING
 from src.services.holiday_pause import HolidayPauseService
+from src.services.long_rides import RECENT_RIDE_DAYS, longest_ridden
 from src.services.return_after_break import (
     COMPLETED,
     KEY_KINDS,
@@ -49,7 +56,8 @@ from src.services.return_after_break import (
     ridden_dose,
     step_caps,
 )
-from src.services.workout_delivery import STATUS_PUSHED
+from src.services.workout_categories import is_bike_workout_type
+from src.services.workout_delivery import STATUS_PUSHED, is_ride
 
 AUDIT_TYPE_APPLIED: Final = "return_restructure"
 AUDIT_TYPE_DISMISSED: Final = "return_offer_dismissed"
@@ -218,6 +226,40 @@ async def load_step_caps(db: AsyncSession, user_id: uuid.UUID, today: date) -> l
     plan = await load_plan_own(db, user_id, weeks)
     ridden = await load_ridden(db, user_id, sessions)
     return step_caps(weeks, sessions, plan, today, ridden)
+
+
+async def load_longest_ride(db: AsyncSession, user_id: uuid.UUID, today: date) -> int | None:
+    """The longest ride he actually rode in the four weeks before ``today``, in minutes to the
+    nearest five (Batch 420); 0 when he rode nothing. ``None`` when no ride is recorded but
+    one is ticked off: the recording is missing, so nothing can be said."""
+
+    first = today - timedelta(days=RECENT_RIDE_DAYS)
+    rides = (
+        await db.execute(
+            select(Activity.activity_type, Activity.activity_name, Activity.duration_sec).where(
+                Activity.user_id == user_id,
+                Activity.start_utc >= datetime(first.year, first.month, first.day),
+                Activity.start_utc < datetime(today.year, today.month, today.day),
+            )
+        )
+    ).all()
+    longest = longest_ridden(
+        ride.duration_sec for ride in rides if is_ride(ride.activity_type, ride.activity_name)
+    )
+    if longest > 0:
+        return longest
+    ticked = (
+        await db.execute(
+            select(PlannedWorkout.workout_type).where(
+                PlannedWorkout.user_id == user_id,
+                PlannedWorkout.is_active.is_(True),
+                PlannedWorkout.status == COMPLETED,
+                PlannedWorkout.workout_date >= first,
+                PlannedWorkout.workout_date < today,
+            )
+        )
+    ).scalars()
+    return None if any(is_bike_workout_type(kind) for kind in ticked) else 0
 
 
 def _graded_floor(packet: Any) -> Any:

@@ -136,6 +136,9 @@ RETURN_FLOOR_ORIGIN = "return_floor"
 #: Batch 409: the origin of a ride capped one step up from his last one of its kind, while
 #: he is still working back after a break (``executable_coaching.repeat_ir``).
 RETURN_STEP_ORIGIN = "return_step"
+#: Batch 420: the origin of a long ride shortened towards his longest recent one
+#: (``long_ride_return``).
+RETURN_LONG_ORIGIN = "return_long"
 
 #: Batch 335: every origin :func:`adjust_ir_for_verdict` writes. Each is one morning's
 #: decision about one day's ride, so a swap or move never carries it to another day.
@@ -149,6 +152,8 @@ MORNING_TRANSFORM_ORIGINS: frozenset[str] = frozenset(
         RETURN_FLOOR_ORIGIN,
         # Batch 409: today's hard session one step up from his last one, after a break.
         RETURN_STEP_ORIGIN,
+        # Batch 420: today's long ride, shortened towards his longest recent one.
+        RETURN_LONG_ORIGIN,
         *(origin for _, _, origin, _ in TIRED_TRANSFORMS.values()),
     }
 )
