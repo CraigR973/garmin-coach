@@ -3482,3 +3482,15 @@ Merge and deploy follow the close-out gate; no paid call, nothing regenerated (C
 - **A promise to pass something to Craig is kept by the app.** If the answer says it will and nothing was sent, the app sends it, and his answer stands as written.
 - **Nothing is withdrawn or regenerated.** The conversation is not filtered by prompt version. The daily call, the floors, the brief and the rides are unchanged.
 - **Rejected:** a second model to judge each answer (paid on every one, and slower for him); a sentence written into his answer by the app (it would read as someone else's); more lookups for each answer (he waits for every one); always recommending the move when there is one (some calls keep the session on purpose); refusing an answer that fails the check (he asked, and an answer was written).
+
+547. **A read after exercise is given its sums already done, and the finished read is held against its facts in code (Batch 417; no prompt change).**
+
+- **What was wrong.** Seven faults in two reads. Three were good facts misread, three were sums left to the model, and one was a trend of the app's own that compared two fortnights and ignored the 12 weeks. A worry about the plan, written beside a session, reached the queue only when the nightly review picked it out.
+- **Facts first, no new instruction.** The prompt already told the model most of this. The morning's readings now come in two lists, outside and inside his usual range; the time since the ride ended, the nights before the next hard ride and the range of each set's peaks are worked out for it.
+- **Then a check on the finished read** (`services/read_fact_check.py`). It only removes a claim the facts contradict, or uses a label or figure the app already has, so it never writes him a sentence nobody signed off. It leaves whatever it is unsure of, because a wrong correction is worse than a missed one, and it never costs him the read.
+- **A reading the morning's own reasons rest on is never taken out,** even inside his usual range: a poor readiness can count against a morning there.
+- **A refuel window counted from the end of the ride has passed after an hour.** That hour is what the check and the fact both use.
+- **"Mixed" is for the strength read only.** The rollup is shared with cards Mark sees, where a new word needs Craig's sign-off.
+- **A worry about the plan is filed as a correction,** for triage like any other, once for each note. The read does not say it was passed on: that would be new words for Mark.
+- **Rejected:** more rules in the prompt (it had them, and a new version would have needed a paid trial); a second model to check each read (paid on every one); a new source for the queue (it needs a migration).
+
