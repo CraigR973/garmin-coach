@@ -6,6 +6,15 @@
 
 ## Now
 
+**31 Dec — Batch 423 is live: everything he types in a check-in is read, and no lever is named for his resting heart rate ([PR #541](https://github.com/CraigR973/garmin-coach/pull/541), `04a9d091`, Decision #553).** A check-in has a few words on how he feels and his notes; the notes reader was given the notes alone, so a symptom typed in the other box did nothing. It is now given both, in one call. No driver is measured against his resting heart rate, and its card named one that was measured against his sleep score; it now names none. No prompt change, no migration, nothing regenerated: a brief already stored keeps its words.
+- *Replay (read-only), his check-ins since 20 Sep:* the disruptions on record at 13 dates, and the nights away, are the same.
+- *Not tested:* the reader's model on the new, joined text. The free trials through Craig's Claude plan were at their limit (it named 3 Jan, 17:00). The reader can only add caution. Read the first few mornings on it.
+- *Cost:* one more small reader call on a morning when only the few words are filled in, about a third of them.
+- *Not reached:* the few words left on a session after exercise, which are mostly a rating.
+- *Gate:* pytest 5,654 passed, 0 skipped on a throwaway PostgreSQL; ruff, format and mypy clean; `pnpm -r test`, web build and lint clean.
+- *Merge:* 11:16 GMT, every check green on both waves, no loop PR open.
+- *Production:* both hosts serve `04a9d091`; the release checks passed. No brief had been written on this code when this was written.
+
 **31 Dec — Batch 422 is live: a read says nothing of a session the app cannot have seen ([PR #539](https://github.com/CraigR973/garmin-coach/pull/539), `c253ecfd`, Decision #552).** His watch's sessions come in once an hour. A planned session he had time to do since the last look is marked *not known* on the stored read, is not sent to the model, and a line that calls it still to do is taken out. The strength, walk and stretching reads are now told what on record came after a dip in his HRV began, as a ride's is. No prompt change, no migration, nothing regenerated: a read already stored keeps its words.
 - *Replay (read-only), 317 stored reads:* two sentences would go. One was wrong. The other was probably true and could not be known, which is the cost of the rule. The hourly looks are kept 30 days, so the first part could be tried on only the last 32 reads.
 - *Free test through Craig's own Claude plan:* trial reads told that the app could not know still called the session to do, or quoted the words, so the session is now left out of what the model is sent. The final version had no trial: the plan's limit was reached. That the session is not sent is held by tests.
@@ -3315,6 +3324,7 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 
 ## Log
 
+- **31 Dec — Shipped Batch 423** (PR #541, `04a9d091`, Decision #553): everything he types in a check-in is read, and no lever is named for his resting heart rate. No prompt change.
 - **31 Dec — Shipped Batch 422** (PR #539, `c253ecfd`, Decision #552): a read says nothing of a session the app cannot have seen. No prompt change.
 - **30 Dec — Shipped Batch 421** (PR #537, `7f7a53dc`, Decision #551): a ride read says what he did with the morning's call, and when a dip began. No prompt change.
 - **30 Dec — Shipped Batch 419** (PR #533, `788cd063`, Decision #549): the morning brief gets five facts right. No prompt change.
