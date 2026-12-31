@@ -498,18 +498,20 @@ def this_morning(packet: Mapping[str, Any] | None) -> dict[str, Any] | None:
         position = metric_position(packet, key)
         where = NOT_COMPARED if position is None else INSIDE if position == "inside" else OUTSIDE
         found.setdefault(where, []).append(line)
-    if (since := _hrv_low_since(packet, verdict)) is not None:
+    if (since := hrv_low_since(packet)) is not None:
         found["hrvLowSince"] = since.isoformat()
     return found or None
 
 
-def _hrv_low_since(packet: Mapping[str, Any], verdict: Mapping[str, Any]) -> date | None:
+def hrv_low_since(packet: Mapping[str, Any]) -> date | None:
     """The first morning of the run his 7-day HRV average has been below his usual (Batch 421).
+    ``packet`` is the morning's; only its ``verdict`` and ``subjectDate`` are read.
 
     Only from the run the call itself counted: without one, the day it began is not on file.
     """
 
-    graded = verdict.get("graded")
+    verdict = packet.get("verdict")
+    graded = verdict.get("graded") if isinstance(verdict, Mapping) else None
     domains = graded.get("domains") if isinstance(graded, Mapping) else None
     for domain in domains if isinstance(domains, list) else []:
         signals = domain.get("signals") if isinstance(domain, Mapping) else None
@@ -527,6 +529,25 @@ def iso_day(value: Any) -> date | None:
         return date.fromisoformat(value) if isinstance(value, str) else None
     except ValueError:
         return None
+
+
+def told_what_came_after(record: Mapping[str, Any], since: date | None) -> dict[str, Any]:
+    """The record of what disturbed his recovery, with a line beside each thing that came after
+    the dip had begun. ``record`` is never changed."""
+
+    items = record.get("items")
+    if since is None or not isinstance(items, list):
+        return dict(record)
+    said = (
+        f"Your 7-day average HRV was already below your usual from {day_words(since)}, before "
+        "this, so this did not start that dip."
+    )
+    return {
+        **record,
+        "items": [
+            {**item, "cameAfter": said} if came_after(item, since) else item for item in items
+        ],
+    }
 
 
 def came_after(item: Any, since: date) -> bool:
@@ -847,18 +868,8 @@ def _tell_when_the_dip_began(view: dict[str, Any]) -> None:
     if since is None:
         return
     view["thisMorning"] = {**morning, "hrvLowSince": day_words(since)}
-    if not isinstance(record, Mapping) or not isinstance(items := record.get("items"), list):
-        return
-    said = (
-        f"Your 7-day average HRV was already below your usual from {day_words(since)}, before "
-        "this, so this did not start that dip."
-    )
-    view["recordedDisruptions"] = {
-        **record,
-        "items": [
-            {**item, "cameAfter": said} if came_after(item, since) else item for item in items
-        ],
-    }
+    if isinstance(record, Mapping):
+        view["recordedDisruptions"] = told_what_came_after(record, since)
 
 
 def _row_view(row: Any, subject_date: Any) -> Any:

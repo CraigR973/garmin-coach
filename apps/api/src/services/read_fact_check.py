@@ -14,7 +14,8 @@ its own. It only
   the refuel window or the nights left that the facts say is not so;
 * puts the lowest peak at the low end of a range of peaks;
 * takes out a claim that he took an offer of the morning's he left, and one that puts a dip in
-  his HRV down to something that came after it began (Batch 421).
+  his HRV down to something that came after it began (Batch 421);
+* takes out a claim that a session is still to do when the app cannot know (Batch 422).
 
 A wrong correction is worse than a missed one, so every rule needs the fact itself, matches
 the figure, and leaves alone whatever it is not sure of. A claim it could not take out
@@ -40,7 +41,8 @@ from src.services.ride_read_facts import (
     iso_day,
     work_groups,
 )
-from src.services.session_clock import minutes_since_end
+from src.services.session_clock import STATUS_NOT_KNOWN, minutes_since_end
+from src.services.workout_categories import DAY_CATEGORY_WEIGHTS, category_for_workout_type
 
 log = structlog.get_logger(__name__)
 
@@ -66,6 +68,8 @@ def check_read_facts(
 def _check(markdown: str, packet: Mapping[str, Any]) -> tuple[str, list[dict[str, str | None]]]:
     record: list[dict[str, str | None]] = []
     text = markdown
+    if (names := _names_not_known(packet)) is not None:
+        text = _less_items_on(names, text, record)
     for name, rule in _rules(packet):
         text = apply_rule(name, rule, text, record)
     return text, record
@@ -96,7 +100,24 @@ def _rules(packet: Mapping[str, Any]) -> list[tuple[str, _Rule]]:
         rules.append(("offerNotTaken", _offer_not_taken))
     if (cause := _later_cause(morning, packet)) is not None:
         rules.append(("laterCause", cause))
+    if (names := _names_not_known(packet)) is not None:
+        rules.append(("notKnownDone", _NotKnownDone(names)))
     return rules
+
+
+def _less_items_on(
+    names: re.Pattern[str], markdown: str, record: list[dict[str, str | None]]
+) -> str:
+    """The read less each list item whose own label says the session is still to do."""
+
+    kept: list[str] = []
+    for line in markdown.splitlines(keepends=True):
+        label = _LABEL.match(line)
+        if label is not None and _WAITING.search(label.group()) and names.search(line):
+            record.append({"check": "notKnownDone", "was": line.strip(), "now": ""})
+        else:
+            kept.append(line)
+    return "".join(kept)
 
 
 # -- the read, a sentence at a time ------------------------------------------------------------
@@ -513,16 +534,106 @@ def _later_cause(morning: Mapping[str, Any], packet: Mapping[str, Any]) -> _Late
     since = iso_day(morning.get("hrvLowSince"))
     record = packet.get("recordedDisruptions")
     items = record.get("items") if isinstance(record, Mapping) else None
-    if since is None or not isinstance(items, list):
+    if not isinstance(items, list):
         return None
     later: list[str] = []
     first: list[str] = []
     for item in items:
         names = _CAUSE_NAMES.get(str(item.get("reason"))) if isinstance(item, Mapping) else None
         if names is not None:
-            (later if came_after(item, since) else first).append(names)
+            # A read that is not given the morning carries it on the record (Batch 422).
+            after = "cameAfter" in item or (since is not None and came_after(item, since))
+            (later if after else first).append(names)
     later = [names for names in later if names not in first]
     return _LaterCause(later, first) if later else None
+
+
+# -- a session the app cannot know about -----------------------------------------------------------
+
+#: Said to be waiting for him.
+_WAITING: Final = re.compile(
+    r"\bstill\s+(?:(?:to|left to)\s+(?:do|come|go|be done|complete|finish)|ahead|left|outstanding|"
+    r"waiting|planned|due|scheduled|pending|on\s+(?:(?:today['’]s|the|your)\s+)?"
+    r"(?:plate|list|plan|schedule|agenda|cards)|(?:have|got|need)\b[^.;\n]{0,60}?\bto "
+    r"(?:do|come|finish|complete))\b"
+    r"|\byet to (?:do|come|be done|complete)\b|\bto do (?:later )?(?:today|tonight)\b"
+    r"|\blater (?:today|on|this (?:afternoon|evening))\b|\b(?:is|are|comes?) (?:up )?next\b"
+    r"|\b(?:have|has)(?:n['’]t| not) (?:yet )?(?:done|finished|started|been done|completed)\b"
+    r"|\bnot (?:yet )?(?:been )?done\b|\bremains?\b",
+    re.IGNORECASE,
+)
+#: About another day. "Moved here from Saturday" is where it came from, not when it is.
+_OTHER_DAY: Final = re.compile(
+    rf"\b(?:tomorrow|next week)\b|(?<!from )\b(?:{'|'.join(_WEEKDAYS)})\b", re.IGNORECASE
+)
+#: A list item's bold label.
+_LABEL: Final = re.compile(r"\A\s*(?:[-*+]|\d+\.)\s+\*\*[^*\n]+?\*\*")
+#: What to do with it, in the sentence after: "Do it after a meal."
+_WITH_IT: Final = re.compile(
+    r"\A\W*(?:do|keep|treat|fit|leave|hold|save|get|use|start|make|go)\s+(?:it|them)\b"
+    r"(?!\s+(?:easy|simple|light on)\b)"
+    r"|\b(?:fine|fresh|ready|good) for (?:it|them)\b|\b(?:get|fit) (?:to |round to )?(?:it|them)\b",
+    re.IGNORECASE,
+)
+
+
+def _names_not_known(packet: Mapping[str, Any]) -> re.Pattern[str] | None:
+    """How a read names the sessions of the day the app could not tell were done."""
+
+    rows = packet.get("plannedWorkouts")
+    names: list[str] = []
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, Mapping) or row.get("status") != STATUS_NOT_KNOWN:
+            continue
+        if category_for_workout_type(str(row.get("workoutType"))) == DAY_CATEGORY_WEIGHTS:
+            names.append(r"dumbbells?|strength\s+(?:session|work|training)|weights")
+        elif packet.get("packetType") != "post_workout_analysis":
+            # In a read of a ride, "your ride" is the one he has done.
+            names.append(r"(?:today['’]s|the|your)\s+(?:[\w₂]+\s+){0,3}?ride")
+        # Its name less the bracket: "Sweet Spot (2 × 20 min)".
+        if title := str(row.get("title") or "").split("(")[0].strip():
+            names.append(rf"{re.escape(title)}(?!\w)")
+    return re.compile(rf"\b(?:{'|'.join(names)})", re.IGNORECASE) if names else None
+
+
+class _NotKnownDone:
+    """Takes out that a session is still to do, with what follows from it. The next sentence
+    can be about it too ("Do it after a meal"), so it remembers when it took one out."""
+
+    def __init__(self, names: re.Pattern[str]) -> None:
+        self.names = names
+        self.took_out = False
+
+    def __call__(self, said: str) -> str | None:
+        took_out, self.took_out = self.took_out, False
+        if took_out and _WITH_IT.search(said):
+            self.took_out = True
+            return None
+        claim = _WAITING.search(said)
+        if (
+            claim is None
+            or self.names.search(said) is None
+            or _OTHER_DAY.search(said)
+            or _IF.search(said[: claim.start()])
+        ):
+            return said
+        lead = _LEAD.match(said)
+        opening = lead.group() if lead is not None else ""
+        body, at = said[len(opening) :], claim.start() - len(opening)
+        if at < 0:
+            return said
+        left, right = body.rfind("(", 0, at), body.find(")", claim.end() - len(opening))
+        if left >= 0 and right >= 0 and ")" not in body[left:at]:
+            rest = f"{body[:left].rstrip()}{body[right + 1 :]}"
+            return f"{opening}{rest}" if rest.strip(" .!?") else None
+        starts = [mark for mark in _CLAUSE_START.finditer(body, 0, at)]
+        before = body[: starts[-1].start()] if starts else ""
+        # A sentence that opens on the session is about it all through.
+        if len(before.split()) < 3 or self.names.search(before) or _HANGS.match(before):
+            self.took_out = True
+            return None
+        rest = before + (body[len(body.rstrip(".!?")) :] or ".")
+        return said if rest.count("**") % 2 else f"{opening}{rest}"
 
 
 # -- the range of the peaks ------------------------------------------------------------------------

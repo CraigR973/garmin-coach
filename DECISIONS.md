@@ -3539,3 +3539,11 @@ less left for the model to work out.
 - **When a dip began is the run the call itself counted.** With no run counted, no day is given and nothing is checked.
 - **Something that came after may still have made a dip worse.** So a sentence that says "part of it", or that also names an earlier cause, is left alone.
 - **Taking the claim out adds caution:** a dip with no cause on record is no longer said to be nothing new.
+
+552. **A read after exercise is not given a planned session the app cannot tell was done, and every kind of read is told what came after a dip began (Batch 422; no prompt change).**
+
+- **"Still to do" needs a fresh look.** His watch's sessions come in once an hour and a read is written when he checks in, so a read could call a session still to do minutes after he had finished it. A session of the day with nothing on file is *not known* when more than five minutes have passed since the last successful look and he had time for it (its planned length) since the last thing on file ended.
+- **The read is not given that session at all.** Told only that the app could not know, trial reads still called it to do, or quoted the words. The stored read keeps it, marked, and `read_fact_check` takes out a line that calls it still to do.
+- **A true "still to do" is sometimes lost.** He still sees the session on his plan, and the wrong line is the one that costs his trust. With no look on file, nothing changes.
+- **Rejected:** looking at Garmin again as each read is written. It adds calls to a service that has refused us for calling too often, and a session still on his watch would be missed anyway.
+- **A dip's first day comes from the brief he read,** as in Decision #551. The strength, walk and stretching reads are given only the line beside what came later, never the HRV itself.

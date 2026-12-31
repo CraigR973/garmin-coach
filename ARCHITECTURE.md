@@ -1004,6 +1004,11 @@ session, and `thisMorning.hrvLowSince`, the morning a dip in his 7-day HRV began
 beside each disruption on record that came after it. The same check takes out a claim against
 either.
 
+A planned session of the day that he had time to do since the hourly look at his watch is
+*not known* (Batch 422, Decision #552): the stored packet marks it, the model is not sent it,
+and the check takes out a line that calls it still to do. The strength, walk and stretching
+reads carry the same line beside a disruption that came after the dip.
+
 A session note that worries about the plan (`services/plan_worry.py`) is filed in
 `improvement_items` as it is saved, by the route a written correction takes. The two saves of
 one note fold into one item. The read of that session then tells him so in one sentence
