@@ -541,6 +541,8 @@ class PostStrengthAnalysisService(PostActivityReadRunner[StrengthAnalysisResult]
                     "onWatch": on_watch.get(row.id, WATCH_NOT_ON),
                 }
                 for row in dumbbell_rows
+                # Batch 422: one he may have done since the app last heard from his watch.
+                if row.id not in notes.not_known
             ],
             # Batch 288: the only yardstick the read may use is his own range for
             # this workout. Resting heart rate and the gap to it are gone from the

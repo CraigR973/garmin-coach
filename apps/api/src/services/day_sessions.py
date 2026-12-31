@@ -36,7 +36,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Final
 
-from sqlalchemy import desc, or_, select
+from sqlalchemy import desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.coaching import (
@@ -47,11 +47,13 @@ from src.models.coaching import (
     PostActivityGenerationStatus,
     WorkoutDeliveryProposal,
 )
+from src.models.operations import JobRun
 from src.models.profile import Profile
 from src.services.activity_dates import timezone_or_utc
 from src.services.day_context_loaders import load_activities
 from src.services.move_provenance import AUDIT_TYPE_MOVED, SWAPPED_WORKOUT_KEY
 from src.services.recorded_disruptions import day_words
+from src.services.session_clock import STATUS_NOT_KNOWN
 from src.services.workout_categories import (
     DAY_CATEGORY_CYCLE,
     DAY_CATEGORY_WEIGHTS,
@@ -72,6 +74,18 @@ MOVE_LOOKBACK_DAYS: Final = 90
 
 STATUS_COMPLETED: Final = "completed"
 STATUS_PLANNED: Final = "planned"
+
+#: The hourly job that brings in what his watch recorded.
+ACTIVITY_LOOK_JOB: Final = "activity-poll"
+#: The app has looked this recently: long enough for the watch to send a session on.
+_JUST_LOOKED: Final = timedelta(minutes=5)
+#: The time a session with no planned length is taken to need.
+_SHORT_SESSION_MIN: Final = 20
+
+
+def _utcnow() -> datetime:
+    return datetime.now(UTC).replace(tzinfo=None)
+
 
 #: ``workout_delivery.STATUS_PUSHED``. A literal, so this leaf does not pull in the
 #: delivery service's HTTP client.
@@ -110,6 +124,8 @@ class DaySessions:
     accepted: frozenset[uuid.UUID] = frozenset()
     #: The activity being read, when the day was loaded for one.
     reading: uuid.UUID | None = None
+    #: When the last activity on file for the day ended (UTC).
+    busy_until: datetime | None = None
 
     def match_for(self, activity_id: uuid.UUID) -> SessionMatch | None:
         """The planned session this activity was matched to, if any."""
@@ -295,6 +311,7 @@ async def load_day(
         given=given,
         accepted=accepted,
         reading=activity.id if activity is not None else None,
+        busy_until=max((_ended(row) for row in on_file), default=None),
     )
 
 
@@ -523,16 +540,20 @@ def _clock(value: datetime, timezone_name: str) -> str:
     return value.replace(tzinfo=UTC).astimezone(timezone_or_utc(timezone_name)).strftime("%H:%M")
 
 
+def _ended(activity: Activity) -> datetime:
+    return activity.end_utc or activity.start_utc + timedelta(
+        seconds=activity.elapsed_duration_sec or activity.duration_sec or 0
+    )
+
+
 def activity_times(activity: Activity, timezone_name: str) -> str:
     """``12:25 to 13:25 (60 min)``, in his own clock."""
 
     start = _clock(activity.start_utc, timezone_name)
     if not activity.duration_sec:
         return f"at {start}"
-    end = activity.end_utc or activity.start_utc + timedelta(
-        seconds=activity.elapsed_duration_sec or activity.duration_sec
-    )
-    return f"{start} to {_clock(end, timezone_name)} ({round(activity.duration_sec / 60)} min)"
+    end = _clock(_ended(activity), timezone_name)
+    return f"{start} to {end} ({round(activity.duration_sec / 60)} min)"
 
 
 def session_facts(day: DaySessions, workout: PlannedWorkout) -> dict[str, str | None]:
@@ -577,6 +598,9 @@ class DayNotes:
     """What a read is told of the planned sessions it lists, beyond their rows."""
 
     day: DaySessions
+    #: When the app last heard from his watch, by his own clock, for each session of the day he
+    #: could have done since (:func:`could_have_done_it_since`).
+    not_known: Mapping[uuid.UUID, str] = field(default_factory=dict)
     #: Where a session was moved from (:func:`moved_here`), by plan row.
     moved: Mapping[uuid.UUID, str] = field(default_factory=dict)
 
@@ -590,12 +614,21 @@ class DayNotes:
             told["status"] = facts["status"]
             if facts["whatHappened"] is not None:
                 told["whatHappened"] = facts["whatHappened"]
+        if workout.id in self.not_known:
+            told["status"] = STATUS_NOT_KNOWN
+            told["whatHappened"] = (
+                "Not known when this was written: the app last heard from his watch at "
+                f"{self.not_known[workout.id]}."
+            )
         if workout.id in self.moved:
             told["moved"] = self.moved[workout.id]
         return told
 
     def still_to_do(self, workout: PlannedWorkout) -> bool:
-        return session_facts(self.day, workout)["status"] == STATUS_PLANNED
+        return (
+            workout.id not in self.not_known
+            and session_facts(self.day, workout)["status"] == STATUS_PLANNED
+        )
 
 
 async def load_day_notes(
@@ -610,16 +643,85 @@ async def load_day_notes(
     """The notes for ``workouts``, the sessions a read of ``activity`` lists: the day's and,
     for a ride's, the next days'."""
 
+    day = await load_day(
+        session,
+        user_id=user_id,
+        subject_date=subject_date,
+        activity=activity,
+        ftp_watts=ftp_watts,
+    )
     return DayNotes(
-        day=await load_day(
-            session,
-            user_id=user_id,
-            subject_date=subject_date,
-            activity=activity,
-            ftp_watts=ftp_watts,
-        ),
+        day=day,
+        not_known=await _not_known(session, day),
         moved=await moved_here(session, user_id, workouts),
     )
+
+
+def could_have_done_it_since(
+    *,
+    looked: datetime | None,
+    now: datetime,
+    busy_until: datetime | None,
+    minutes: int | None,
+    timezone_name: str,
+    day: date,
+) -> bool:
+    """Whether he had time to do a session of ``day`` that the app cannot have seen (Batch 422).
+
+    His watch's sessions come in once an hour, and a read is written when he checks in, so one
+    told him his dumbbells were still to do ten minutes after he had finished them. ``looked``
+    is when the app last heard from the watch; without it nothing is claimed. It is not known
+    when some of the day had passed since then, and there was room for the session after the
+    last thing on file ended.
+    """
+
+    if looked is None:
+        return False
+    midnight = datetime.combine(
+        day + timedelta(days=1), datetime.min.time(), tzinfo=timezone_or_utc(timezone_name)
+    )
+    until = min(now, midnight.astimezone(UTC).replace(tzinfo=None))
+    if until - looked <= _JUST_LOOKED:
+        return False
+    return busy_until is None or until - busy_until >= timedelta(
+        minutes=minutes or _SHORT_SESSION_MIN
+    )
+
+
+async def _not_known(session: AsyncSession, day: DaySessions) -> dict[uuid.UUID, str]:
+    still_planned = {"status": STATUS_PLANNED, "whatHappened": None}
+    waiting = [
+        row
+        for row in day.workouts
+        if category_for_workout_type(row.workout_type) in {DAY_CATEGORY_CYCLE, DAY_CATEGORY_WEIGHTS}
+        and session_facts(day, row) == still_planned
+    ]
+    if not waiting:
+        return {}
+    looked = await session.scalar(
+        select(func.max(JobRun.started_at_utc)).where(
+            JobRun.job_name == ACTIVITY_LOOK_JOB, JobRun.status == "succeeded"
+        )
+    )
+    if looked is None:
+        return {}
+    now = _utcnow()
+    heard = _clock(looked, day.timezone_name)
+    heard_on = looked.replace(tzinfo=UTC).astimezone(timezone_or_utc(day.timezone_name)).date()
+    if heard_on != day.subject_date:
+        heard = f"{heard} on {day_words(heard_on)}"
+    return {
+        row.id: heard
+        for row in waiting
+        if could_have_done_it_since(
+            looked=looked,
+            now=now,
+            busy_until=day.busy_until,
+            minutes=row.planned_duration_min,
+            timezone_name=day.timezone_name,
+            day=day.subject_date,
+        )
+    }
 
 
 async def moved_here(

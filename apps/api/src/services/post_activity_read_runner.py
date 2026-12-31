@@ -31,10 +31,11 @@ from __future__ import annotations
 
 import uuid
 from abc import ABC, abstractmethod
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any, Protocol
 
 import structlog
+from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.coaching import Activity, Analysis, ManualEntry
@@ -64,6 +65,7 @@ from src.services.post_activity_state import (
 from src.services.read_fact_check import check_read_facts
 from src.services.read_names import put_right_names
 from src.services.recorded_disruptions import load_for_session
+from src.services.ride_read_facts import hrv_low_since, told_what_came_after
 from src.services.session_clock import session_prompt_view
 from src.services.workload_budget import workload_slot
 
@@ -242,9 +244,14 @@ class PostActivityReadRunner[ResultT](ABC):
                 context_packet = await self.assemble_packet(player, activity)
                 # Batch 404: every read is given the brief's record of what has disturbed
                 # his recovery, for READ_DISRUPTION_RULE.
-                context_packet["recordedDisruptions"] = (
-                    await load_for_session(self.session, player, subject_date)
-                ).to_packet()
+                record = (await load_for_session(self.session, player, subject_date)).to_packet()
+                # Batch 422: a ride's read is given the morning, and with it the day a dip in
+                # his HRV began (Batch 421). The other three are given only what came after.
+                if "thisMorning" not in context_packet and record.get("items"):
+                    record = told_what_came_after(
+                        record, await self._dip_began(player.id, subject_date)
+                    )
+                context_packet["recordedDisruptions"] = record
                 stamp_generation_identity(
                     context_packet,
                     request_identity=request_identity,
@@ -369,6 +376,22 @@ class PostActivityReadRunner[ResultT](ABC):
             else:
                 await self.session.flush()
             return self.make_result(analysis, generated=True)
+
+    async def _dip_began(self, user_id: uuid.UUID, subject_date: date) -> date | None:
+        """The first morning of the dip the brief he read that day counted, if it counted one."""
+
+        verdict = await self.session.scalar(
+            select(Analysis.context_packet["verdict"])
+            .where(
+                Analysis.user_id == user_id,
+                Analysis.analysis_type == "morning",
+                Analysis.subject_date == subject_date,
+                func.length(Analysis.output_markdown) > 0,
+            )
+            .order_by(desc(Analysis.generated_at_utc))
+            .limit(1)
+        )
+        return hrv_low_since({"subjectDate": subject_date.isoformat(), "verdict": verdict})
 
     async def _reuse(
         self,

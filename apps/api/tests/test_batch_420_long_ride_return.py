@@ -356,7 +356,10 @@ async def test_on_postgres_the_morning_reads_and_offers_the_shorter_ride(
         ]
         assert [item["plannedDurationMin"] for item in week] == [105]
         # Nothing the model reads still gives the plan's length.
-        assert "135" not in str(morning_model_view(packet)["plannedWorkouts"])
+        # Less the ids, which are random and can hold any three figures.
+        shown = morning_model_view(packet)["plannedWorkouts"]
+        said = [{k: v for k, v in item.items() if "id" not in k.lower()} for item in shown]
+        assert said and "135" not in str(said)
         brief, _repair = await finish_brief(packet, BRIEF, call=None)
         assert brief.count(LINE) == 1
 

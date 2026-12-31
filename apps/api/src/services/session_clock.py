@@ -23,6 +23,10 @@ from typing import Any, Final
 from src.models.coaching import Activity
 from src.services.activity_dates import timezone_or_utc
 
+#: Batch 422: a planned session he could have done since the app last heard from his watch
+#: (``day_sessions``).
+STATUS_NOT_KNOWN: Final = "not known"
+
 _UTC: Final = "Utc"
 #: A walk's three durations, which ``sessionTime`` names instead.
 _WALK_DURATIONS: Final = ("durationMin", "elapsedDurationMin", "movingDurationMin")
@@ -179,6 +183,21 @@ def session_prompt_view(packet: Mapping[str, Any]) -> dict[str, Any]:
     profile = packet.get("profile")
     timezone_name = profile.get("timezone") if isinstance(profile, Mapping) else None
     view: dict[str, Any] = _with_local_stamps(packet, timezone_name)
+    # Batch 422: told it could not know whether a session was done, a trial read said it was
+    # still to do, or quoted the words. So the read is not given that session at all.
+    if isinstance(rows := view.get("plannedWorkouts"), list):
+        unseen = [
+            row
+            for row in rows
+            if isinstance(row, Mapping) and row.get("status") == STATUS_NOT_KNOWN
+        ]
+        view["plannedWorkouts"] = [row for row in rows if row not in unseen]
+        # Nor how his circuit differs from one, which names it.
+        match = view.get("plannedMatch")
+        if isinstance(match, Mapping) and match.get("plannedWorkoutId") in {
+            row.get("id") for row in unseen
+        }:
+            del view["plannedMatch"]
     if not isinstance(packet.get("sessionTime"), Mapping):
         return view
     activity = view.get("activity")
