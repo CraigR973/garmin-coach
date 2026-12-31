@@ -6,6 +6,15 @@
 
 ## Now
 
+**31 Dec — Batch 422 is live: a read says nothing of a session the app cannot have seen ([PR #539](https://github.com/CraigR973/garmin-coach/pull/539), `c253ecfd`, Decision #552).** His watch's sessions come in once an hour. A planned session he had time to do since the last look is marked *not known* on the stored read, is not sent to the model, and a line that calls it still to do is taken out. The strength, walk and stretching reads are now told what on record came after a dip in his HRV began, as a ride's is. No prompt change, no migration, nothing regenerated: a read already stored keeps its words.
+- *Replay (read-only), 317 stored reads:* two sentences would go. One was wrong. The other was probably true and could not be known, which is the cost of the rule. The hourly looks are kept 30 days, so the first part could be tried on only the last 32 reads.
+- *Free test through Craig's own Claude plan:* trial reads told that the app could not know still called the session to do, or quoted the words, so the session is now left out of what the model is sent. The final version had no trial: the plan's limit was reached. That the session is not sent is held by tests.
+- *What it cannot see:* a fault worded in a way the check does not know.
+- *Not fixed, listed:* the coach chat is not given the day a dip began.
+- *Gate:* pytest 5,641 passed, 0 skipped on a throwaway PostgreSQL; ruff, format and mypy clean; `pnpm -r test`, web build and lint clean. One CI run failed first on a Batch 420 test that a random id could break; the test is fixed.
+- *Merge:* 00:35 GMT, every check green on both waves, no loop PR open.
+- *Production:* both hosts serve `c253ecfd`; the release checks passed. No read had been written on this code when this was written.
+
 **30 Dec — Batch 421 is live: a ride read says what he did with the morning's call, and when a dip began ([PR #537](https://github.com/CraigR973/garmin-coach/pull/537), `7f7a53dc`, Decision #551).** The read is told the easier version the morning offered when he rode the planned session, and the first morning of a dip in his 7-day HRV, with a line beside anything on record that came after it. The finished read loses a claim that goes against either. No prompt change, no migration, nothing regenerated: a read already stored keeps its words.
 - *Replay (read-only), 186 stored ride reads:* the check changed only sentences that were wrong.
 - *Free test through Craig's own Claude plan:* five reads on the full input had neither fault. One worded the offer oddly.
@@ -3306,6 +3315,7 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 
 ## Log
 
+- **31 Dec — Shipped Batch 422** (PR #539, `c253ecfd`, Decision #552): a read says nothing of a session the app cannot have seen. No prompt change.
 - **30 Dec — Shipped Batch 421** (PR #537, `7f7a53dc`, Decision #551): a ride read says what he did with the morning's call, and when a dip began. No prompt change.
 - **30 Dec — Shipped Batch 419** (PR #533, `788cd063`, Decision #549): the morning brief gets five facts right. No prompt change.
 - **30 Dec — Shipped Batch 418** (PR #531, `1a3dc0ad`, Decision #548): a read says when his note about the plan has gone to Craig. No prompt change.
