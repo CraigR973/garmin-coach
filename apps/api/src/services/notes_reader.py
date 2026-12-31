@@ -467,16 +467,22 @@ def _with_reported_heart_rate(
 def day_effects(
     check_ins: Sequence[ManualEntry], readings: Sequence[CheckInReading]
 ) -> NotesEffects:
-    """The day's effects: the newest morning check-in carrying a note, and its reading."""
+    """The day's effects: the newest morning check-in carrying his words, and its reading."""
 
-    noted = next((entry for entry in check_ins if notes_hash(entry.notes) is not None), None)
+    noted = _to_read(check_ins)
     if noted is None:
         return NotesEffects(status=STATUS_NO_NOTES)
-    digest = notes_hash(noted.notes)
-    stored = next(
-        (row for row in readings if row.manual_entry_id == noted.id and row.notes_sha256 == digest),
-        None,
+    versions = reading_versions(noted.feel, noted.notes)
+    made = sorted(
+        (
+            row
+            for row in readings
+            if row.manual_entry_id == noted.id and row.notes_sha256 in versions
+        ),
+        # One that was read before one that failed, then the one made from both boxes.
+        key=lambda row: (row.status != STATUS_READ, versions.index(row.notes_sha256)),
     )
+    stored = made[0] if made else None
     if stored is None:
         return NotesEffects(status=STATUS_NOT_READ)
     if stored.status != STATUS_READ:
@@ -499,7 +505,10 @@ def day_effects(
         stored.reading or {}, answered_after_reading=answered, tapped_answer=noted.symptoms
     )
     effects = _with_reported_heart_rate(
-        effects, stored.reading or {}, noted.notes, answered=answered
+        effects,
+        stored.reading or {},
+        check_in_text(noted.feel, noted.notes),
+        answered=answered,
     )
     return replace(effects, model_name=stored.model_name, prompt_version=stored.prompt_version)
 
@@ -747,6 +756,39 @@ class AnthropicNotesReaderClient:
         return parse_reading(result.output_markdown)
 
 
+def check_in_text(feel: str | None, notes: str | None) -> str | None:
+    """Everything he typed in a check-in, as the reader is given it, or None (Batch 423).
+
+    The check-in has two boxes, a few words on how he feels and his notes, in that order on
+    the screen. The reader had the notes alone, so a symptom typed in the other did nothing.
+    """
+
+    return "\n".join(text for box in (feel, notes) if (text := (box or "").strip())) or None
+
+
+def reading_versions(feel: str | None, notes: str | None) -> tuple[str, ...]:
+    """The versions a stored reading may have been made from, the one to prefer first.
+
+    Until Batch 423 a reading was made from the notes alone. Those still speak for the notes,
+    so a holiday, a drink or an illness read before then stays on record.
+    """
+
+    versions = (notes_hash(check_in_text(feel, notes)), notes_hash(notes))
+    return tuple(dict.fromkeys(version for version in versions if version is not None))
+
+
+def _to_read(check_ins: Sequence[ManualEntry]) -> ManualEntry | None:
+    """The check-in the day is read from: the newest with a note, else with a few words.
+
+    A note comes first, so a later check-in with a few words alone never hides one.
+    """
+
+    noted = next((entry for entry in check_ins if notes_hash(entry.notes) is not None), None)
+    if noted is not None:
+        return noted
+    return next((entry for entry in check_ins if check_in_text(entry.feel, None)), None)
+
+
 def _usage_of(client: object) -> dict[str, Any] | None:
     """The token usage the client's last call reported, or None (Batch 341)."""
     usage = getattr(client, "last_usage", None)
@@ -790,7 +832,7 @@ class NotesReaderService:
         *,
         client: NotesReaderClient | None = None,
     ) -> CheckInReading | None:
-        """Read the day's newest noted morning check-in once, and store the reading.
+        """Read the day's newest morning check-in with words in it once, and store the reading.
 
         A reading already stored for this version of the note is reused; a failed one
         is retried in place. Without an API key and no injected client the reader is
@@ -805,10 +847,14 @@ class NotesReaderService:
         """
 
         check_ins = morning_check_ins(manual_entries)
-        noted = next((entry for entry in check_ins if notes_hash(entry.notes) is not None), None)
+        noted = _to_read(check_ins)
         if noted is None or noted.id is None:
             return None
-        return await self._ensure_entry(user_id, noted, client=client, text=str(noted.notes))
+        text = check_in_text(noted.feel, noted.notes)
+        assert text is not None
+        return await self._ensure_entry(
+            user_id, noted, client=client, text=text, digest=notes_hash(text)
+        )
 
     async def ensure_post_session_readings(
         self,
@@ -829,7 +875,11 @@ class NotesReaderService:
             if entry.id is None:
                 continue
             row = await self._ensure_entry(
-                user_id, entry, client=client, text=session_note_text(str(entry.notes))
+                user_id,
+                entry,
+                client=client,
+                text=session_note_text(str(entry.notes)),
+                digest=notes_hash(entry.notes),
             )
             if row is not None:
                 rows.append(row)
@@ -842,8 +892,8 @@ class NotesReaderService:
         *,
         client: NotesReaderClient | None,
         text: str,
+        digest: str | None,
     ) -> CheckInReading | None:
-        digest = notes_hash(noted.notes)
         assert digest is not None
         existing: CheckInReading | None = await self.session.scalar(
             select(CheckInReading).where(
