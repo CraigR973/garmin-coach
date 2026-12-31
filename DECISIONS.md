@@ -3547,3 +3547,13 @@ less left for the model to work out.
 - **A true "still to do" is sometimes lost.** He still sees the session on his plan, and the wrong line is the one that costs his trust. With no look on file, nothing changes.
 - **Rejected:** looking at Garmin again as each read is written. It adds calls to a service that has refused us for calling too often, and a session still on his watch would be missed anyway.
 - **A dip's first day comes from the brief he read,** as in Decision #551. The strength, walk and stretching reads are given only the line beside what came later, never the HRV itself.
+
+553. **Everything he types in a check-in is read, and a lever is named only for what it was measured against (Batch 423; no prompt change).**
+
+- **Two boxes, one reading.** A check-in has a few words on how he feels and his notes. The reader (Batch 297) was given the notes alone, so a symptom typed in the other box set no floor and asked no question. It is now given both, in the order he sees them, in one call.
+- **It can only add caution,** by the reader's own rules: a floor, a question, or one step on how he feels. A later check-in with a few words alone never hides an earlier note.
+- **Readings made from the notes alone still count,** for the check-in they were made from. Asking for the new version only would have taken past holidays, drinks and illnesses off the record.
+- **What it costs:** one more small call on a morning when only the few words are filled in.
+- **Rejected:** a word list for symptoms in the second box. Batch 297 replaced one because it took a cold bedroom for a cold.
+- **The resting heart rate has no lever.** No driver is measured against it. Its card had fallen back to the drivers of his sleep score and said one of them tracked his heart rate. Its card now says nothing measured tracks it closely enough, until something is measured against it.
+- **Not reached:** the few words left on a session after exercise, which are mostly a rating.

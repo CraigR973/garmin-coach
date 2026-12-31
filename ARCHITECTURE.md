@@ -1009,6 +1009,10 @@ A planned session of the day that he had time to do since the hourly look at his
 and the check takes out a line that calls it still to do. The strength, walk and stretching
 reads carry the same line beside a disruption that came after the dip.
 
+A check-in's two boxes, a few words on how he feels and his notes, are read together (Batch
+423, Decision #553). A reading made before then, from the notes alone, still speaks for its
+check-in.
+
 A session note that worries about the plan (`services/plan_worry.py`) is filed in
 `improvement_items` as it is saved, by the route a written correction takes. The two saves of
 one note fold into one item. The read of that session then tells him so in one sentence

@@ -103,6 +103,11 @@ FLAG_OUTCOMES: Mapping[str, str] = {
 }
 DEFAULT_FLAG_OUTCOME = OUTCOME_SLEEP_SCORE
 
+#: Batch 423: flags that are about no measured outcome and are not part of the sleep score
+#: either, so no driver can be said to track them. His resting heart rate had fallen back to
+#: the drivers of his sleep score, and the card said one of them tracked his heart rate.
+UNMEASURED_FLAGS = frozenset({"resting_heart_rate_bpm"})
+
 # Which way is bad. Overnight awake time is the one outcome where more is worse,
 # so an unfavourable driver there has a *positive* coefficient.
 OUTCOME_HIGHER_IS_BETTER: Mapping[str, bool] = {
@@ -206,6 +211,8 @@ def select_levers(
     reached Home, ``/sleep`` and a push while the careful version sat on the
     chronic card (HS240-11).
     """
+    if metric_key in UNMEASURED_FLAGS:
+        return []
     candidates = [
         correlation
         for correlation in outcomes.get(outcome_for_flag(metric_key), ())

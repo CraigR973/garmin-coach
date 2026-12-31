@@ -31,7 +31,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.coaching import CheckInReading, KnowledgeBase, ManualEntry
-from src.services.notes_reader import notes_hash
+from src.services.notes_reader import reading_versions
 
 #: The recorded contexts that place him somewhere other than his own bedroom.
 AWAY_REASONS: Final = frozenset({"holiday", "travel"})
@@ -88,17 +88,17 @@ def stored_holiday_windows(content: Mapping[str, Any] | None) -> list[tuple[date
 def current_readings(
     manual_rows: Sequence[ManualEntry], readings: Sequence[CheckInReading]
 ) -> dict[uuid.UUID, Mapping[str, Any]]:
-    """Each check-in's reading of the note it carries now, when one was read."""
+    """Each check-in's reading of the words it carries now, when one was read."""
 
     by_key = {
         (row.manual_entry_id, row.notes_sha256): row for row in readings if row.status == "read"
     }
     current: dict[uuid.UUID, Mapping[str, Any]] = {}
     for entry in manual_rows:
-        digest = notes_hash(entry.notes)
-        stored = by_key.get((entry.id, digest)) if digest is not None else None
-        if stored is not None:
-            current[entry.id] = stored.reading or {}
+        for version in reading_versions(entry.feel, entry.notes):
+            if (stored := by_key.get((entry.id, version))) is not None:
+                current[entry.id] = stored.reading or {}
+                break
     return current
 
 
@@ -135,6 +135,7 @@ async def recorded_away_wake_dates(
     rows = await session.execute(
         select(
             ManualEntry.entry_date,
+            ManualEntry.feel,
             ManualEntry.notes,
             CheckInReading.notes_sha256,
             CheckInReading.reading,
@@ -149,8 +150,8 @@ async def recorded_away_wake_dates(
             CheckInReading.status == "read",
         )
     )
-    for entry_date, notes, digest, reading in rows.all():
-        if notes_hash(notes) != digest or not isinstance(reading, Mapping):
+    for entry_date, feel, notes, digest, reading in rows.all():
+        if digest not in reading_versions(feel, notes) or not isinstance(reading, Mapping):
             continue
         if reading_reports_away(reading):
             away.add(entry_date)

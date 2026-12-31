@@ -116,12 +116,13 @@ def _canned_rows(user_id: uuid.UUID) -> dict[type, list[Any]]:
     }
 
 
-def _travel_reading_row() -> tuple[date, str, str | None, dict[str, Any]]:
-    """The joined (entry date, note, its hash, reading) row the loader reads."""
+def _travel_reading_row() -> tuple[date, None, str, str | None, dict[str, Any]]:
+    """The joined (entry date, few words, note, its hash, reading) row the loader reads."""
 
     note = "Synthetic: slept at a friend's last night."
     return (
         TRAVEL_NIGHT,
+        None,
         note,
         notes_hash(note),
         {"travel": {"state": "present", "when": "last_night"}},

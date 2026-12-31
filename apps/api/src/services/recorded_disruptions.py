@@ -62,7 +62,7 @@ from src.services.away_nights import holiday_wake_dates
 from src.services.chronic_patterns import reading_causes
 from src.services.holiday_pause import HolidayPauseService, HolidayWindow
 from src.services.note_days import day_it_happened
-from src.services.notes_reader import notes_hash
+from src.services.notes_reader import check_in_text, reading_versions
 from src.services.symptom_check import ILLNESS_SYMPTOM_ANSWERS, SYMPTOM_LABELS
 
 Reason = Literal["holiday", "travel", "alcohol", "illness"]
@@ -344,7 +344,13 @@ async def load_recorded_disruptions(
 
     entries = (
         await session.execute(
-            select(ManualEntry.id, ManualEntry.entry_date, ManualEntry.notes, ManualEntry.symptoms)
+            select(
+                ManualEntry.id,
+                ManualEntry.entry_date,
+                ManualEntry.feel,
+                ManualEntry.notes,
+                ManualEntry.symptoms,
+            )
             .where(
                 ManualEntry.user_id == user_id,
                 ManualEntry.entry_date >= window_start,
@@ -356,11 +362,11 @@ async def load_recorded_disruptions(
         )
     ).all()
     note_versions = {
-        entry_id: digest
-        for entry_id, _, notes, _ in entries
-        if (digest := notes_hash(notes)) is not None
+        entry_id: versions
+        for entry_id, _, feel, notes, _ in entries
+        if (versions := reading_versions(feel, notes))
     }
-    readings: dict[uuid.UUID, Mapping[str, Any]] = {}
+    made: dict[tuple[uuid.UUID, str], Mapping[str, Any]] = {}
     if note_versions:
         rows = await session.execute(
             select(
@@ -373,14 +379,21 @@ async def load_recorded_disruptions(
             )
         )
         for entry_id, digest, reading in rows.all():
-            # A reading counts only for the version of the note it was made from.
-            if note_versions.get(entry_id) == digest and isinstance(reading, Mapping):
-                readings[entry_id] = reading
+            if isinstance(reading, Mapping):
+                made[(entry_id, digest)] = reading
+    # A reading counts only for the version of his words it was made from.
+    readings = {
+        entry_id: next((made[key] for v in versions if (key := (entry_id, v)) in made), None)
+        for entry_id, versions in note_versions.items()
+    }
     check_ins = [
         CheckInRecord(
-            entry_date=entry_date, symptoms=symptoms, reading=readings.get(entry_id), note=notes
+            entry_date=entry_date,
+            symptoms=symptoms,
+            reading=readings.get(entry_id),
+            note=check_in_text(feel, notes),
         )
-        for entry_id, entry_date, notes, symptoms in entries
+        for entry_id, entry_date, feel, notes, symptoms in entries
     ]
     return build_recorded_disruptions(
         windows=windows, check_ins=check_ins, window_start=window_start, as_of=as_of
