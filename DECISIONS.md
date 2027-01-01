@@ -3564,3 +3564,13 @@ less left for the model to work out.
 - **The morning keeps how many mornings in a row his 7-day HRV has been low,** whichever reading the call took from it. Decision #551 had the first day only for a dip marked for lasting; a deeper one, or one marked for a low night, had none, so a read could still put it down to a later drink. This replaces "the run the call itself counted" in #551.
 - **The count changes no grade,** and is kept from the brief's writer and the chat. Both carry a signed-off rule (Decisions #430 and #432) to name what is on record as the likely cause and not argue from when a dip began. Changing that is a prompt change, and Craig's to make.
 - **A list of readings goes or stays whole** when a claim is taken out: "your HRV, resting heart rate, and sleep" had been cut at the last "and".
+
+555. **The morning brief says a later drink, trip or illness is probably adding to a dip it did not start (Batch 425; morning prompt v75, one added line).**
+
+- **One line, in Craig's words (signed off 1 Jan):** "If his 7-day HRV was already low before it (its cameAfter line then says so), say it is probably adding to the dip, not that it started it." It amends Decision #432 for the brief only. The rest of that rule stands: what is on record comes first, and the brief does not argue with him about when a dip began.
+- **The brief is given the line the rule points to.** Beside each thing on record that came after the dip had begun, the record it is sent says which came first, as the reads after exercise have had since Decision #551. It is added to what the model is sent, not to the stored morning. The count of low mornings is still kept from it (Decision #554).
+- **Nothing to say, nothing changes.** With no first day for the dip, or nothing on record after it, the brief is sent what it was sent before.
+- **The weekly review and the chat stay as they were,** to the character. The review shared the rule word for word; the brief now has its own version, built from the shared one, so a later change to the rule reaches both.
+- **Nothing is regenerated.** A stored brief keeps its words and is still served; the next one written uses v75.
+- **Rejected:** telling the brief to name what did start the dip. In the free trials it then named the wrong thing.
+- **The eval needed the count worked out.** A morning stored before Decision #554 has none, so its rewrite would not have tested the line. Its budget now also stops a run part-way through a pass.
