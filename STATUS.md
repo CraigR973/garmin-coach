@@ -6,6 +6,14 @@
 
 ## Now
 
+**1 Jan — Batch 424 is live: an eased sprint is not steady work, and every dip has a first morning ([PR #543](https://github.com/CraigR973/garmin-coach/pull/543), `86e965fc`, Decision #554).** A ride whose short sprints had been eased was told back as "a harder version", because the eased sprints were taken for steady work. They are now told by their length and rest. Every graded morning also keeps how many mornings in a row his 7-day HRV has been low, so no read after exercise puts a dip down to something that came after it began. No prompt change, no migration, nothing regenerated: a read already stored keeps its words.
+- *From the next morning on:* the count is stored when a morning is graded, so a read written on 1 Jan works as before.
+- *Replay (read-only):* the colour, actions and words of 93 stored mornings are the same. Over 78 stored reads since 1 Nov, the check took out only sentences that were wrong. It first left half a sentence behind on one of them, which is fixed.
+- *With Craig:* the morning brief still names a later drink as the cause of a dip. That is its signed-off rule (Decision #432), so changing it is a prompt change. The chat has the same rule (Decision #430), which Craig chose on 31 Dec to leave and watch.
+- *Gate:* pytest 5,678 passed, 0 skipped on a throwaway PostgreSQL; ruff, format and mypy clean; `pnpm -r test`, web build and lint clean.
+- *Merge:* 12:15 GMT, every check green on both waves, no loop PR open.
+- *Production:* both hosts serve `86e965fc`; the release checks passed. No read had been written on this code when this was written.
+
 **31 Dec — Batch 423 is live: everything he types in a check-in is read, and no lever is named for his resting heart rate ([PR #541](https://github.com/CraigR973/garmin-coach/pull/541), `04a9d091`, Decision #553).** A check-in has a few words on how he feels and his notes; the notes reader was given the notes alone, so a symptom typed in the other box did nothing. It is now given both, in one call. No driver is measured against his resting heart rate, and its card named one that was measured against his sleep score; it now names none. No prompt change, no migration, nothing regenerated: a brief already stored keeps its words.
 - *Replay (read-only), his check-ins since 20 Sep:* the disruptions on record at 13 dates, and the nights away, are the same.
 - *Not tested:* the reader's model on the new, joined text. The free trials through Craig's Claude plan were at their limit (it named 3 Jan, 17:00). The reader can only add caution. Read the first few mornings on it.
@@ -3324,6 +3332,7 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 
 ## Log
 
+- **1 Jan — Shipped Batch 424** (PR #543, `86e965fc`, Decision #554): an eased sprint is not steady work, and every dip has a first morning. No prompt change.
 - **31 Dec — Shipped Batch 423** (PR #541, `04a9d091`, Decision #553): everything he types in a check-in is read, and no lever is named for his resting heart rate. No prompt change.
 - **31 Dec — Shipped Batch 422** (PR #539, `c253ecfd`, Decision #552): a read says nothing of a session the app cannot have seen. No prompt change.
 - **30 Dec — Shipped Batch 421** (PR #537, `7f7a53dc`, Decision #551): a ride read says what he did with the morning's call, and when a dip began. No prompt change.
