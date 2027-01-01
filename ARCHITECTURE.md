@@ -1003,6 +1003,8 @@ A ride read is also told two things the app already knew (Batch 421, Decision #5
 session, and `thisMorning.hrvLowSince`, the morning a dip in his 7-day HRV began, with a line
 beside each disruption on record that came after it. The same check takes out a claim against
 either.
+The first morning comes from a count stored with every graded morning (Batch 424, Decision
+#554), which neither the brief's writer nor the chat is given.
 
 A planned session of the day that he had time to do since the hourly look at his watch is
 *not known* (Batch 422, Decision #552): the stored packet marks it, the model is not sent it,

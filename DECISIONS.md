@@ -3557,3 +3557,10 @@ less left for the model to work out.
 - **Rejected:** a word list for symptoms in the second box. Batch 297 replaced one because it took a cold bedroom for a cold.
 - **The resting heart rate has no lever.** No driver is measured against it. Its card had fallen back to the drivers of his sleep score and said one of them tracked his heart rate. Its card now says nothing measured tracks it closely enough, until something is measured against it.
 - **Not reached:** the few words left on a session after exercise, which are mostly a rating.
+
+554. **A short sprint is never a ride's steady work, and every dip in his HRV has a first morning on file (Batch 424; no prompt change).**
+
+- **A sprint is told by its length and its rest, not its power.** Short sprints with long rests were left out of "steady work" only while they were hard. Eased on a tired morning, they fell under that line, were taken for steady work and set against the easy riding, and the read called the easier ride he had accepted "a harder version".
+- **The morning keeps how many mornings in a row his 7-day HRV has been low,** whichever reading the call took from it. Decision #551 had the first day only for a dip marked for lasting; a deeper one, or one marked for a low night, had none, so a read could still put it down to a later drink. This replaces "the run the call itself counted" in #551.
+- **The count changes no grade,** and is kept from the brief's writer and the chat. Both carry a signed-off rule (Decisions #430 and #432) to name what is on record as the likely cause and not argue from when a dip began. Changing that is a prompt change, and Craig's to make.
+- **A list of readings goes or stays whole** when a claim is taken out: "your HRV, resting heart rate, and sleep" had been cut at the last "and".
