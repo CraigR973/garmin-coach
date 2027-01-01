@@ -3573,4 +3573,5 @@ less left for the model to work out.
 - **The weekly review and the chat stay as they were,** to the character. The review shared the rule word for word; the brief now has its own version, built from the shared one, so a later change to the rule reaches both.
 - **Nothing is regenerated.** A stored brief keeps its words and is still served; the next one written uses v75.
 - **Rejected:** telling the brief to name what did start the dip. In the free trials it then named the wrong thing.
+- **Not released: the paid check did not pass when the briefs were read.** The script's gate held (10 of 11 clean), but it does not look at causes. One brief still named a later cause as the most likely one for a dip already running, and one argued that his holiday did not fully explain a dip it covered. Both had been given the note, so neither is a fault in the code. What to do next is Craig's.
 - **The eval needed the count worked out.** A morning stored before Decision #554 has none, so its rewrite would not have tested the line. Its budget now also stops a run part-way through a pass.
