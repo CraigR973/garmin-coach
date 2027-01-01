@@ -6,10 +6,6 @@
 
 ## Now
 
-**1 Jan — Batch 425 is built and not released: the brief is to say a later cause adds to a dip it did not start (Decision #555).** One line in Craig's words in the morning brief's rule, and a note beside what came after the dip began. Morning prompt v75.
-- *Why it is held:* the paid check ($1.75 of the $2 agreed) held the script's gate, 10 of 11 clean. Read by eye, 2 of the 11 briefs failed Craig's test: one still put a running dip down to a later cause, and one argued that his holiday did not fully explain it. Both had the note.
-- *Next:* Craig's word. Any change to the prompt makes the recording stale and needs a new paid run.
-
 **1 Jan — Batch 424 is live: an eased sprint is not steady work, and every dip has a first morning ([PR #543](https://github.com/CraigR973/garmin-coach/pull/543), `86e965fc`, Decision #554).** A ride whose short sprints had been eased was told back as "a harder version", because the eased sprints were taken for steady work. They are now told by their length and rest. Every graded morning also keeps how many mornings in a row his 7-day HRV has been low, so no read after exercise puts a dip down to something that came after it began. No prompt change, no migration, nothing regenerated: a read already stored keeps its words.
 - *From the next morning on:* the count is stored when a morning is graded, so a read written on 1 Jan works as before.
 - *Replay (read-only):* the colour, actions and words of 93 stored mornings are the same. Over 78 stored reads since 1 Nov, the check took out only sentences that were wrong. It first left half a sentence behind on one of them, which is fixed.
