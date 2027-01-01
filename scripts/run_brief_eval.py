@@ -337,6 +337,8 @@ async def run(model: str, passes: int, budget: float) -> None:
     results: dict[str, list[dict[str, Any]]] = {case["id"]: [] for case in cases}
     spent = 0.0
     done = 0
+    dearest = 0.0
+    stopped = False
     # Batch 369: the fix-up call's tokens, so the recorded cost is the whole cost.
     repair_usage: list[dict[str, int]] = []
 
@@ -347,6 +349,13 @@ async def run(model: str, passes: int, budget: float) -> None:
 
     for index in range(passes):
         for case in cases:
+            # Batch 425: the budget holds inside a pass too, the first one included. A case
+            # is not started when one as dear as the dearest so far would pass it.
+            if spent + dearest > budget:
+                stopped = True
+                print(f"stopping before {case['id']}: ${spent:.2f} spent")
+                break
+            before_case = spent
             client = AnthropicMorningAnalysisClient(model_name=model)
             try:
                 generation = await client.generate(
@@ -403,8 +412,12 @@ async def run(model: str, passes: int, budget: float) -> None:
             }
             # Batch 407: the recording is public, so none of his words or figures go into it.
             results[case["id"]].append(recordable(result))
+            dearest = max(dearest, spent - before_case)
+            print(f"{case['id']}: ${spent - before_case:.2f}", flush=True)
         done = index + 1
         print(f"pass {done}: ${spent:.2f} so far")
+        if stopped:
+            break
         if spent + spent / done > budget and done < passes:
             print(f"stopping: another pass would pass the ${budget:.2f} budget")
             break
@@ -415,7 +428,8 @@ async def run(model: str, passes: int, budget: float) -> None:
         "passes": done,
         "recordedAt": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "costUsd": round(spent, 4),
-        "cases": results,
+        # A case the budget left out was never asked, so it is not recorded as a failure.
+        "cases": {case_id: passes for case_id, passes in results.items() if passes},
     }
     path = recording_path(model)
     path.parent.mkdir(parents=True, exist_ok=True)
