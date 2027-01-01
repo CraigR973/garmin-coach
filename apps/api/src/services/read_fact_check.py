@@ -482,6 +482,13 @@ _CLAUSE: Final = re.compile(
     r"\s+[–—-]\s+|\s*—\s*|;\s+|,\s+(?=which\b)|,\s+(?:and|but|so)\s+"
     r"|,?\s+(?=(?:given|since|because|as)\s+(?:that\s+)?(?:the|your)\b)"
 )
+#: A reading as a read names it, for telling a list of them from a new clause.
+_A_READING: Final = (
+    r"(?:your\s+|the\s+)?(?:\w+\s+)?(?:HRV|heart rate|Body Battery|readiness|sleep|stress"
+    r"|respiration|Pulse Ox)\b"
+)
+_LISTED: Final = re.compile(rf"{_A_READING}[^,]*,\s+{_A_READING}[^,]*\Z", re.IGNORECASE)
+_NEXT_LISTED: Final = re.compile(rf"\A{_A_READING}", re.IGNORECASE)
 _POINTS_BACK: Final = re.compile(r"\A(?:that|this|it|which|these)\b", re.IGNORECASE)
 
 
@@ -511,6 +518,13 @@ class _LaterCause:
         kept: list[tuple[str, str]] = []
         start, join, dropped = 0, "", False
         for gap in [*_CLAUSE.finditer(body), None]:
+            if (
+                gap is not None
+                and _LISTED.search(body[start : gap.start()])
+                and _NEXT_LISTED.match(body[gap.end() :])
+            ):
+                # "your HRV, resting heart rate, and sleep": one list, not a new clause.
+                continue
             clause = body[start : gap.start() if gap is not None else None]
             if _PUT_DOWN_TO.search(clause) and not _EASING.search(clause):
                 dropped = True

@@ -242,10 +242,15 @@ def ir_sustained_work_pct(ir: dict[str, Any] | None) -> int | None:
     for index in pool:
         step = typed[index]
         power = _step_power(step)
-        if power >= HIT_FLOOR_PCT:
-            following = typed[index + 1] if index + 1 < len(typed) else None
-            if _is_alactic_sprint(step, following):
-                continue
+        following = typed[index + 1] if index + 1 < len(typed) else None
+        # Batch 424: at any power, as long as it is harder than the rest after it. Eased to
+        # 94% on an Amber morning, the same sprints read as the ride's steady work.
+        if (
+            following is not None
+            and _step_power(following) < power
+            and _is_alactic_sprint(step, following)
+        ):
+            continue
         hardest = power if hardest is None else max(hardest, power)
     return hardest
 

@@ -47,6 +47,7 @@ from src.services.day_sessions import (
 from src.services.recorded_disruptions import day_words
 from src.services.ride_intervals import length_words, step_length, step_ridden
 from src.services.session_clock import local_minute, minutes_since_end, session_prompt_view
+from src.services.verdict_grading import HRV_LOW_MORNINGS
 from src.services.verdict_scaling import ir_sustained_work_pct
 from src.services.workout_categories import DAY_CATEGORY_CYCLE, category_for_workout_type
 
@@ -507,21 +508,33 @@ def hrv_low_since(packet: Mapping[str, Any]) -> date | None:
     """The first morning of the run his 7-day HRV average has been below his usual (Batch 421).
     ``packet`` is the morning's; only its ``verdict`` and ``subjectDate`` are read.
 
-    Only from the run the call itself counted: without one, the day it began is not on file.
+    Only from a run the verdict counted: without one, the day it began is not on file. Batch 424
+    counts one for every dip; a morning stored before it has one on a persistent dip alone.
     """
 
     verdict = packet.get("verdict")
     graded = verdict.get("graded") if isinstance(verdict, Mapping) else None
+    today = iso_day(packet.get("subjectDate"))
+    references = graded.get("references") if isinstance(graded, Mapping) else None
+    if isinstance(references, Mapping) and HRV_LOW_MORNINGS in references:
+        return _first_of(references[HRV_LOW_MORNINGS], today)
     domains = graded.get("domains") if isinstance(graded, Mapping) else None
     for domain in domains if isinstance(domains, list) else []:
         signals = domain.get("signals") if isinstance(domain, Mapping) else None
         for signal in signals if isinstance(signals, list) else []:
             if not isinstance(signal, Mapping) or signal.get("signal") != "hrv_7_day_persistent":
                 continue
-            streak, today = signal.get("streak"), iso_day(packet.get("subjectDate"))
-            if type(streak) is int and streak > 0 and today is not None:
-                return today - timedelta(days=streak - 1)
+            if (first := _first_of(signal.get("streak"), today)) is not None:
+                return first
     return None
+
+
+def _first_of(mornings: Any, today: date | None) -> date | None:
+    """The first of ``mornings`` in a row, the last of them ``today``."""
+
+    if type(mornings) is not int or mornings <= 0 or today is None:
+        return None
+    return today - timedelta(days=mornings - 1)
 
 
 def iso_day(value: Any) -> date | None:

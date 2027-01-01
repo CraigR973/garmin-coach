@@ -1019,6 +1019,10 @@ def _hrv_week_reading(inputs: GradingInputs, week: _HrvWeek) -> SignalReading:
     )
 
 
+#: Batch 424: in the stored references, how many mornings in a row, to this one, his 7-day HRV
+#: has been under his usual, whichever reading the call took from it.
+HRV_LOW_MORNINGS: Final = "hrvLowMornings"
+
 #: Batch 321.2: the reason lines for a reading missing inside a row that did arrive.
 MISSING_HRV_REASON: Final = "No overnight HRV reading last night: it counts neither way today."
 MISSING_SLEEP_SCORE_REASON: Final = "No sleep score last night: it counts neither way today."
@@ -1544,6 +1548,8 @@ def grade(inputs: GradingInputs) -> GradedVerdict:
             # Batch 304: graded with the HRV persistence rule. A morning stored without
             # this key was graded before it, and the replay grades it without the rule.
             "hrvPersistence": inputs.hrv_persistence,
+            # Batch 424: for the reads after exercise, which say what came after a dip began.
+            HRV_LOW_MORNINGS: _hrv_streak(inputs),
             # Batch 305: graded with the rule that a hard yesterday counts only before a
             # hard session. A morning stored without the key was graded before it.
             "yesterdayCountsOnHardDays": inputs.yesterday_counts_on_hard_days,

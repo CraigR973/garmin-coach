@@ -31,6 +31,7 @@ from src.services.age_norms import SLEEP_STAGE_PCT_BASIS_NOTE
 from src.services.dumbbell_line import PACKET_KEY as DUMBBELL_PACKET_KEY
 from src.services.metric_statements import personal_statement
 from src.services.return_floor_line import LONG_PACKET_KEY
+from src.services.verdict_grading import HRV_LOW_MORNINGS
 
 #: ``ageComparison.sleepRows`` that are stages; sleep length and restless moments are not.
 STAGE_KEYS: Final = frozenset(
@@ -115,10 +116,26 @@ def _yesterday(value: Any) -> Any:
     return {**value, "wholeDayCost": {**cost, "baselines": compared}}
 
 
+def without_low_mornings(packet: Mapping[str, Any]) -> dict[str, Any]:
+    """The stored morning less the count a dip's first day is worked out from (Batch 424).
+
+    It is for the reads after exercise. The brief and the chat have their own signed-off rule
+    for a dip and what is on record, so neither is given it."""
+
+    verdict = packet.get("verdict")
+    graded = verdict.get("graded") if isinstance(verdict, Mapping) else None
+    references = graded.get("references") if isinstance(graded, Mapping) else None
+    if not isinstance(references, Mapping) or HRV_LOW_MORNINGS not in references:
+        return dict(packet)
+    assert isinstance(verdict, Mapping) and isinstance(graded, Mapping)
+    kept = _without(references, HRV_LOW_MORNINGS)
+    return {**packet, "verdict": {**verdict, "graded": {**graded, "references": kept}}}
+
+
 def morning_model_view(packet: Mapping[str, Any]) -> dict[str, Any]:
     """The stored morning as the brief's model reads it. ``packet`` is never changed."""
 
-    view = dict(packet)
+    view = without_low_mornings(packet)
     # Batch 405: whether his dumbbells are on his watch is for the app's own line.
     view.pop(DUMBBELL_PACKET_KEY, None)
     # Batch 420: the sessions already carry the long ride at the length he is sent; the line

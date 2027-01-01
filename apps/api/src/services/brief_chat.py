@@ -123,6 +123,7 @@ from src.services.interval_workout_editor import (
     format_interval_block,
 )
 from src.services.learned_context import LEARNED_CONTEXT_PROMPT_GUARDRAIL
+from src.services.morning_model_view import without_low_mornings
 from src.services.plan_conversation import (
     APPLIED_ALREADY_WORDS,
     NOTHING_TO_APPLY_WORDS,
@@ -1976,7 +1977,7 @@ def _assembled_at_system_text(app_state: dict[str, Any]) -> str:
 
 def _packet_json(context_packet: dict[str, Any]) -> str:
     return json.dumps(
-        _packet_without_stored_system_prompt(context_packet),
+        _packet_without_stored_system_prompt(without_low_mornings(context_packet)),
         ensure_ascii=True,
         sort_keys=True,
         default=str,

@@ -252,6 +252,8 @@ def test_a_graded_packet_carries_none_of_the_ladders_working(
         "lightWeek",
         # Batch 304: whether the HRV persistence rule graded it.
         "hrvPersistence",
+        # Batch 424: how many mornings in a row the week has been low, for the reads after exercise.
+        "hrvLowMornings",
         # Batch 305: whether a hard yesterday counted only before a hard session.
         "yesterdayCountsOnHardDays",
         # Batch 306: whether a tired morning offered its choices.
