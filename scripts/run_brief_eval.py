@@ -51,7 +51,12 @@ async def prepare(count: int, dates: list[str] | None = None) -> None:
     from src import database
     from src.models.coaching import Analysis
     from src.models.profile import Profile
-    from src.services.brief_eval import select_cases, with_current_summary
+    from src.services.brief_eval import (
+        select_cases,
+        with_current_summary,
+        with_low_mornings,
+    )
+    from src.services.morning_model_view import morning_model_view
 
     @event.listens_for(database.engine.sync_engine, "connect")
     def _read_only(dbapi_connection: Any, _record: Any) -> None:
@@ -114,6 +119,7 @@ async def prepare(count: int, dates: list[str] | None = None) -> None:
     # Batch 384: a stored morning predates the next day's sessions in the packet, so each
     # case is given them the way a live morning is (read-only, from the plan as it stands).
     async with database.AsyncSessionLocal() as session:
+        low = await _low_mornings(session, player_id, [case["id"] for case in chosen])
         for case in chosen:
             case["packet"] = await _with_tomorrows_sessions(
                 session, player_id, case["id"], case["packet"]
@@ -121,11 +127,47 @@ async def prepare(count: int, dates: list[str] | None = None) -> None:
             case["packet"] = _with_brief_experiments(case["packet"])
             # Batch 408: the graded line as today's code writes it.
             case["packet"] = with_current_summary(case["packet"])
+            # Batch 425: a morning graded before Batch 424 has no count of low mornings.
+            case["packet"] = with_low_mornings(case["packet"], low.get(case["id"]))
         await session.rollback()
     WORK.mkdir(parents=True, exist_ok=True)
     CASES.write_text(json.dumps(chosen, default=str), encoding="utf-8")
     keys = sorted({str(case["todaysCall"].get("key")) for case in chosen})
     print(f"{len(chosen)} cases, calls: {', '.join(keys)}; kept in {CASES}")
+    told = [
+        case["id"]
+        for case in chosen
+        if any(
+            "cameAfter" in item
+            for item in (
+                morning_model_view(case["packet"]).get("recordedDisruptions") or {}
+            ).get("items")
+            or ()
+        )
+    ]
+    print(f"told what came after a dip began: {', '.join(told) or 'none'}")
+
+
+async def _low_mornings(session: Any, user_id: Any, days: list[str]) -> dict[str, int]:
+    """Each day's count of low mornings in a row, from today's grading (Batch 425)."""
+
+    from datetime import date as date_type
+
+    from src.models.profile import Profile
+    from src.services.verdict_grading import HRV_LOW_MORNINGS
+    from src.tools.verdict_replay import VerdictReplayService
+
+    if not days:
+        return {}
+    replayed = await VerdictReplayService(session).replay(
+        await session.get_one(Profile, user_id),
+        start=date_type.fromisoformat(min(days)),
+        end=date_type.fromisoformat(max(days)),
+    )
+    return {
+        morning.subject_date.isoformat(): morning.graded.references[HRV_LOW_MORNINGS]
+        for morning in replayed.mornings
+    }
 
 
 async def _refreshed_readiness(

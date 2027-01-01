@@ -68,7 +68,7 @@ from src.services.chronic_patterns import (
     ChronicPatternSuggestionService,
 )
 from src.services.coach_policy import (
-    KNOWN_DISRUPTION_RULE,
+    BRIEF_DISRUPTION_RULE,
     MODEL_HIDDEN_SECTIONS,
     PACKET_FIELD_NAMES_RULE,
     RECORDED_DATA_HONESTY_RULE,
@@ -485,7 +485,12 @@ def _normalize_verdict_status(value: Any) -> str | None:
 # step from what he rode is capped at that step (returnStep, the app's own line in the call),
 # and the brief says the step as the app does (RETURN_STEP_RULE). Self-healing, as v73 was:
 # nothing is withdrawn, and the next generation of any morning writes v74.
-PROMPT_VERSION = "morning-analysis-v74-2026-12-25"
+# Batch 425 (Craig's line, 1 Jan): when his 7-day HRV was already low before a drink, trip or
+# illness on record, the brief says it is probably adding to the dip, not that it started it
+# (BRIEF_DISRUPTION_RULE), and the record it is given says which came first
+# (morning_model_view). Self-healing, as v74 was: nothing is withdrawn or regenerated, and the
+# next generation of any morning writes v75.
+PROMPT_VERSION = "morning-analysis-v75-2027-01-02"
 ANALYSIS_TYPE = "morning"
 # Batch 231: the packet used to hand the model a sentence calling the twelfth
 # of thirteen drivers "the strongest measured lever". The packet no longer says
@@ -843,7 +848,7 @@ its denominator is the figure Mark cannot reconcile against his watch. {PACKET_F
 {MORNING_REM_RULE}
 {METRIC_STATEMENT_RULE}
 {CHRONIC_DRIVER_RULE}
-{KNOWN_DISRUPTION_RULE}
+{BRIEF_DISRUPTION_RULE}
 {DISRUPTION_RECORD_NOTE}
 {GRADED_VERDICT_RULE}
 {SYMPTOM_FLOOR_RULE}

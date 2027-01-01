@@ -13,7 +13,7 @@ from src.services.prompt_artifacts import PROMPT_ARTIFACTS
 
 
 def test_each_prompt_is_bumped_once() -> None:
-    assert morning_analysis.PROMPT_VERSION == "morning-analysis-v74-2026-12-25"
+    assert morning_analysis.PROMPT_VERSION == "morning-analysis-v75-2027-01-02"
     assert brief_chat.PROMPT_VERSION == "coach-chat-v36-2026-12-29"
     assert post_workout_analysis.PROMPT_VERSION == "post-workout-analysis-v25-2026-12-29"
     assert post_walk_analysis.PROMPT_VERSION == "post-walk-analysis-v9-2026-12-24"

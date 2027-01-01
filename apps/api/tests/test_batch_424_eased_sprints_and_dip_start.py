@@ -169,7 +169,7 @@ def test_a_reading_with_a_line_of_its_own_stays() -> None:
     assert text == "Your sleep was long and steady."
 
 
-# -- the brief and the chat are given nothing new -------------------------------------------
+# -- the brief and the chat are not given the count -------------------------------------------
 
 
 def test_the_count_reaches_neither_the_brief_nor_the_chat() -> None:

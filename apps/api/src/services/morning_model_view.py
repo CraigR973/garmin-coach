@@ -19,6 +19,10 @@ Batch 399 adds one thing the model is told: last night's total for the stage per
 prompt asks for that total, and the morning held no figure for it: on 2 Dec 2026 the brief
 gave the time asleep, which leaves the awake minutes out.
 
+Batch 425 adds another: beside each thing on record that came after a dip in his 7-day HRV had
+begun, a line saying so, as the reads after exercise have had since Batch 421. The count it is
+worked out from stays out of the view.
+
 Pure: no database, no model call.
 """
 
@@ -31,6 +35,7 @@ from src.services.age_norms import SLEEP_STAGE_PCT_BASIS_NOTE
 from src.services.dumbbell_line import PACKET_KEY as DUMBBELL_PACKET_KEY
 from src.services.metric_statements import personal_statement
 from src.services.return_floor_line import LONG_PACKET_KEY
+from src.services.ride_read_facts import hrv_low_since, told_what_came_after
 from src.services.verdict_grading import HRV_LOW_MORNINGS
 
 #: ``ageComparison.sleepRows`` that are stages; sleep length and restless moments are not.
@@ -119,8 +124,9 @@ def _yesterday(value: Any) -> Any:
 def without_low_mornings(packet: Mapping[str, Any]) -> dict[str, Any]:
     """The stored morning less the count a dip's first day is worked out from (Batch 424).
 
-    It is for the reads after exercise. The brief and the chat have their own signed-off rule
-    for a dip and what is on record, so neither is given it."""
+    The reads after exercise work the day out from it. The brief is given the line that comes of
+    it instead (Batch 425), and the chat neither: it has its own signed-off rule for a dip and
+    what is on record."""
 
     verdict = packet.get("verdict")
     graded = verdict.get("graded") if isinstance(verdict, Mapping) else None
@@ -141,6 +147,10 @@ def morning_model_view(packet: Mapping[str, Any]) -> dict[str, Any]:
     # Batch 420: the sessions already carry the long ride at the length he is sent; the line
     # that says why is the app's.
     view.pop(LONG_PACKET_KEY, None)
+    # Batch 425: what on record came after the dip had begun says so.
+    record = view.get("recordedDisruptions")
+    if isinstance(record, Mapping):
+        view["recordedDisruptions"] = told_what_came_after(record, hrv_low_since(packet))
     rows = view.get("metricsVsBaselines")
     if isinstance(rows, list):
         view["metricsVsBaselines"] = [_metric_row(row) for row in rows]

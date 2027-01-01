@@ -419,8 +419,9 @@ PACKET_FIELD_NAMES_RULE = (
 )
 
 #: Batch 347: v27's known-disruption rule (Decision #430) for the two stored reads Mark
-#: gets unasked, the weekly review and the graded morning brief, embedded **verbatim** in
-#: both as RECORDED_DATA_HONESTY_RULE is. It reads ``recordedDisruptions``
+#: gets unasked, the weekly review and the graded morning brief. The review embeds it
+#: **verbatim**, as RECORDED_DATA_HONESTY_RULE is; the brief has carried it with one line
+#: added since Batch 425 (:data:`BRIEF_DISRUPTION_RULE`). It reads ``recordedDisruptions``
 #: (``services.recorded_disruptions``), which both packets carry, because the review
 #: could not see a holiday at all. The chat keeps its own wording in its final reply
 #: rule: it cites his check-ins and own words, which the review never sees.
@@ -442,6 +443,19 @@ KNOWN_DISRUPTION_RULE = (
     "record does not hold unless his own words in front of you report it, such as a\n"
     "late meal. A disruption explains a number; it never changes the computed call, a\n"
     "floor or a warning."
+)
+
+#: Batch 425 (Craig's words, signed off 1 Jan 2027): a dip that was there before the drink, trip
+#: or illness is not that thing's doing, and the rule above let the brief say it was. The
+#: ``cameAfter`` line is put beside the disruption by ``morning_model_view`` on such a morning
+#: only. The weekly review is given no such line, so it keeps the rule as it was.
+EARLIER_DIP_LINE = (
+    "If his 7-day HRV was already low before it (its cameAfter line then says so), say it is\n"
+    "probably adding to the dip, not that it started it."
+)
+_PART_OF_A_DIP = "If only part of a dip falls in those days"
+BRIEF_DISRUPTION_RULE = KNOWN_DISRUPTION_RULE.replace(
+    _PART_OF_A_DIP, f"{EARLIER_DIP_LINE} {_PART_OF_A_DIP}", 1
 )
 
 #: Batch 404: the same rule for the four post-session reads (ride, walk, strength,

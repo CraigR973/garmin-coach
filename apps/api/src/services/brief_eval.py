@@ -29,6 +29,7 @@ from typing import Any, Final
 from src.services import morning_analysis
 from src.services.brief_check import MISS_COLOUR_WORDS, MISS_STAGE_TOTAL, MISS_UNKNOWN_FIGURES
 from src.services.morning_output_contract import TODAYS_CALL_INSTRUCTION
+from src.services.verdict_grading import HRV_LOW_MORNINGS
 
 RECORD_DIR: Final = (
     Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "brief_eval_recorded"
@@ -194,6 +195,25 @@ def with_current_summary(packet: Mapping[str, Any]) -> dict[str, Any]:
             CURRENT_SUMMARY if reason == RETIRED_SUMMARY else reason for reason in reasons
         ]
     return {**packet, "verdict": refreshed}
+
+
+def with_low_mornings(packet: Mapping[str, Any], mornings: int | None) -> dict[str, Any]:
+    """``packet`` with how many mornings in a row his 7-day HRV had been low, where it was stored
+    without it (Batch 425).
+
+    A morning graded before Batch 424 has no count, so its rewrite would lack the line beside
+    what came after the dip began, and the run would not test the rule that reads it.
+    ``mornings`` is the count today's code gives that morning. ``packet`` is never changed.
+    """
+
+    verdict = packet.get("verdict")
+    graded = verdict.get("graded") if isinstance(verdict, Mapping) else None
+    references = graded.get("references") if isinstance(graded, Mapping) else None
+    if mornings is None or not isinstance(references, Mapping) or HRV_LOW_MORNINGS in references:
+        return dict(packet)
+    assert isinstance(verdict, Mapping) and isinstance(graded, Mapping)
+    counted = {**references, HRV_LOW_MORNINGS: mornings}
+    return {**packet, "verdict": {**verdict, "graded": {**graded, "references": counted}}}
 
 
 def recordable(result: Mapping[str, Any]) -> dict[str, Any]:
