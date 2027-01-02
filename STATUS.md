@@ -6,6 +6,17 @@
 
 ## Now
 
+**2 Jan — Batch 427 is live: a drink gets the day he had it, and his numbers are not called no reason to ease ([PR #548](https://github.com/CraigR973/garmin-coach/pull/548), `3a07c3c1`, Decision #557).** A brief and a coach answer dated his drinks by the morning after, with the right day in front of the model. The finished text is now put right in code, in the brief and in the chat. And a coach answer that says his numbers give no reason to shorten a ride, on a morning the call was cautious because of them, is sent back once; a claim still there is taken out. No prompt change, no migration, nothing regenerated: a brief or an answer already stored keeps its words.
+- *Replay (read-only), 212 stored briefs and 426 coach answers:* three briefs and one answer had a drink on the wrong day, and one answer made the claim. Nothing else would change.
+- *Cost:* one more coach call on an answer that is sent back.
+- *What it cannot see:* a weekday with no date, and a claim worded in a way the check does not know.
+- *Not tested on the model:* whether its second go, told with the note an all clear already gets, names the reading. If it does not, the app takes the claim out.
+- *Not changed:* the first morning a drink covers stays in the model's input, because the signed-off rule counts from it.
+- *Gate:* pytest 5,770 passed, 0 skipped on a throwaway PostgreSQL; ruff, format and mypy clean; `pnpm -r test`, web build and lint clean.
+- *Merge:* 11:39 GMT, every check green on both waves, no loop PR open.
+- *Production:* both hosts serve `3a07c3c1`; the release checks passed. No brief or answer had been written on this code when this was written.
+- *Next:* read the next answer the check sends back. Queue point 4ee4e0bf is fixed by this and waits for Craig's yes to close.
+
 **2 Jan — Batch 426 is live: a strength trend is named only when the 12 weeks agree ([PR #547](https://github.com/CraigR973/garmin-coach/pull/547), `d4d8a8da`, Decision #556).** The Trends card and the handover called two ordinary weeks after a quiet fortnight a rise. They now say "mixed" and why, as the strength read has since Batch 417; the check sits in the shared rollup. The card's words were signed off by Craig. No prompt change, no migration, nothing regenerated.
 - *Corrected:* Batch 417 listed the Reviews page and the weekly review too. Neither had it any more (Batches 415 and 413).
 - *Also:* the card could give two rates for the same four weeks, one rounded up and one down. Both now round up.
@@ -3349,6 +3360,7 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 
 ## Log
 
+- **2 Jan — Shipped Batch 427** (PR #548, `3a07c3c1`, Decision #557): a drink gets the day he had it, and his numbers are not called no reason to ease. No prompt change.
 - **2 Jan — Shipped Batch 426** (PR #547, `d4d8a8da`, Decision #556): a strength trend is named only when the 12 weeks agree. No prompt change.
 - **2 Jan — Shipped Batch 425** (PR #545, `46d1bfcc`, Decision #555): the morning brief says a later cause adds to a dip it did not start. Morning prompt v75.
 - **1 Jan — Shipped Batch 424** (PR #543, `86e965fc`, Decision #554): an eased sprint is not steady work, and every dip has a first morning. No prompt change.
