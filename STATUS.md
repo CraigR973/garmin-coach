@@ -6,6 +6,14 @@
 
 ## Now
 
+**2 Jan — Batch 426 is live: a strength trend is named only when the 12 weeks agree ([PR #547](https://github.com/CraigR973/garmin-coach/pull/547), `d4d8a8da`, Decision #556).** The Trends card and the handover called two ordinary weeks after a quiet fortnight a rise. They now say "mixed" and why, as the strength read has since Batch 417; the check sits in the shared rollup. The card's words were signed off by Craig. No prompt change, no migration, nothing regenerated.
+- *Corrected:* Batch 417 listed the Reviews page and the weekly review too. Neither had it any more (Batches 415 and 413).
+- *Also:* the card could give two rates for the same four weeks, one rounded up and one down. Both now round up.
+- *Not fixed, listed:* the walking and breathwork cards compare two fortnights in the same way; the breathwork trend is also in the brief's input. The weekly review's own rule compares the last two fortnights of dumbbells, which is its prompt.
+- *Gate:* pytest 5,707 passed, 0 skipped on a throwaway PostgreSQL; ruff, format and mypy clean; `pnpm -r test`, web build and lint clean.
+- *Merge:* 11:16 GMT, every check green on both waves, no loop PR open.
+- *Production:* both hosts serve `d4d8a8da`; the release checks passed. The merged code, run read-only on production's rows, gives the card's new answer. Not looked at on a screen.
+
 **2 Jan — Batch 425 is live: the morning brief says a later cause adds to a dip it did not start ([PR #545](https://github.com/CraigR973/garmin-coach/pull/545), `46d1bfcc`, Decision #555).** When his 7-day HRV was already low before a drink, a trip or an illness, the brief is told so, and told to say it is probably adding to the dip, not that it started it. Morning prompt v75, one added line in Craig's words. No migration, nothing regenerated: a stored brief keeps its words, and the next one written uses v75.
 - *Released with two known slips, on Craig's word:* the paid check held the script's gate (10 of 11 clean), but 2 of the 11 briefs failed when read. One still named a later cause as the most likely; one argued that his holiday did not fully explain a dip. Both had the note, so neither is a code fault.
 - *Spend:* $1.75 of the $2 agreed. Any further change to the morning prompt needs a new paid run.
@@ -3341,6 +3349,7 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 
 ## Log
 
+- **2 Jan — Shipped Batch 426** (PR #547, `d4d8a8da`, Decision #556): a strength trend is named only when the 12 weeks agree. No prompt change.
 - **2 Jan — Shipped Batch 425** (PR #545, `46d1bfcc`, Decision #555): the morning brief says a later cause adds to a dip it did not start. Morning prompt v75.
 - **1 Jan — Shipped Batch 424** (PR #543, `86e965fc`, Decision #554): an eased sprint is not steady work, and every dip has a first morning. No prompt change.
 - **31 Dec — Shipped Batch 423** (PR #541, `04a9d091`, Decision #553): everything he types in a check-in is read, and no lever is named for his resting heart rate. No prompt change.
