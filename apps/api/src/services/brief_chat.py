@@ -75,9 +75,12 @@ from src.services.anthropic_text import (
     generate_anthropic_text_with_tools,
 )
 from src.services.chat_answer_check import (
+    FAULT_NO_REASON,
     AnswerFault,
     answer_fault,
     promises_a_pass_on,
+    put_answer_right,
+    readings_denied,
     words_fault,
 )
 from src.services.chat_context import (
@@ -1673,6 +1676,23 @@ class BriefChatService:
         answer_for_mark, plan_payload, model_offered_plan_change = extract_plan_change(
             answer_for_mark
         )
+        # Batch 427: a date or a claim the record says is wrong, put right in the words he reads.
+        answer_for_mark, put_right = put_answer_right(answer_for_mark, context.this_morning)
+        if put_right:
+            log.info(
+                "coach_answer_put_right",
+                profile_id=str(player.id),
+                checks=sorted({str(change["check"]) for change in put_right}),
+            )
+            if isinstance(usage, dict):
+                usage["factCheck"] = put_right
+        if (
+            checked is not None
+            and checked["fault"] == FAULT_NO_REASON
+            and not readings_denied(answer_for_mark, context.this_morning)
+        ):
+            # ``usage`` holds this same record, so what is stored says so too.
+            checked["putRight"] = True
         answer_for_mark = _guard_mark_answer(answer_for_mark, player.id)
         answer_for_mark, server_pass_on = await _pass_on_acknowledged_error(
             answer_for_mark, toolbox

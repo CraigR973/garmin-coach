@@ -1032,6 +1032,8 @@ in `raw_response.plainWordsRepair.factCheck`. In `recordedDisruptions`, `startDa
 `endDay` are the days a drink or a trip happened, read from his note
 (`services/note_days.py`) and left out when it does not say; `firstMorning` to `lastMorning`
 are the mornings it can show in his numbers.
+Since Batch 427 (Decision #557) the same step puts a drink the text dates by its first morning
+on the day he had it (`services/drink_day_check.py`); the coach chat does the same.
 
 **A move on offer comes first, on every screen (Batch 415, Decision #545).**
 `services/move_offer.py` says whether a morning's move can still be taken, for a session
@@ -1125,6 +1127,12 @@ ending on a lookup, a wrong all clear, or a word he must never be shown sends it
 (`generate_anthropic_text_with_tools(check_answer=…)`), inside the 180 seconds the answer
 already had. `generation_usage.answerCheck` records what was found and whether it was put
 right; one that was not raises `coach_answer_check_missed`.
+
+**Batch 427 — no reason in his numbers, and a drink's own day (Decision #557).** The same check
+sends back an answer that says his numbers give no reason to ease, on a morning the call was
+cautious because of a reading, when it names none of the readings that count against him. The
+answer used is then put right in code (`put_answer_right`): a drink gets the day he had it, and
+a claim still there is taken out. `generation_usage.factCheck` keeps both wordings.
 
 The computed training call and safety floors remain outside the model's
 control. The history lookups remain read-only and profile-scoped. The existing

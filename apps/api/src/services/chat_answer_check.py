@@ -8,12 +8,17 @@ Two faults the reviewer found can be seen from the words alone, against what the
 * **an all clear that isn't.** The morning's signals were called all clear when the app's own
   record had some of them outside his usual range. The call was clear; the readings were not.
 
-A third costs him the answer today: a word he must never be shown (``brief_chat``'s list) has
+Batch 427 adds a third: **no reason in his numbers to ease**, said on a morning the call had
+eased because of them. It goes back with the same note as an all clear, since it is one in
+other words, and a claim still there afterwards is taken out (:func:`put_answer_right`). That
+also gives a drink the day he had it, as in the brief (``drink_day_check``).
+
+Another costs him the answer today: a word he must never be shown (``brief_chat``'s list) has
 the whole answer refused. It is sent back first, and a second answer with one is not used.
 
 A fault sends the answer back once, with what was wrong, and the second answer is used only
 if it passes (``anthropic_text.generate_anthropic_text_with_tools``). Nothing here writes a
-word to Mark, moves the call or reads the database.
+sentence to Mark, moves the call or reads the database.
 
 It errs towards saying nothing. A claim about another day, a claim with a condition on it
 ("if your readings are clear tomorrow"), a claim the answer goes on to qualify by naming the
@@ -26,14 +31,21 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Final
+from typing import Any, Final
+
+import structlog
 
 from src.services.brief_check import range_claims
 from src.services.chat_this_morning import OffReading, ThisMorning
+from src.services.drink_day_check import drink_day_rule
+from src.services.read_fact_check import apply_rule, without_claim
+
+log = structlog.get_logger(__name__)
 
 FAULT_WORDS: Final = "refused_words"
 FAULT_UNFINISHED: Final = "unfinished"
 FAULT_ALL_CLEAR: Final = "all_clear"
+FAULT_NO_REASON: Final = "no_reason"
 
 #: What the coach is told when its answer holds a word that would have it refused.
 WORDS_NOTE: Final = (
@@ -179,6 +191,43 @@ _ANOTHER_DAY: Final = re.compile(
 )
 _PAST: Final = re.compile(r"\b(?:was|were|had been)\b", re.IGNORECASE)
 
+# -- no reason in his numbers to ease ----------------------------------------------------------
+
+_HIS_NUMBERS: Final = (
+    r"(?:your|the|these|this morning['’]s|today['’]s)\s+(?:\w+\s+){0,2}?"
+    r"(?:numbers|readings|signals|metrics|markers|figures|data)\b"
+)
+#: Resting or skipping is not here: a cautious call does not ask for either.
+_EASE: Final = (
+    r"(?:short(?:en(?:ing)?|er)|eas(?:e|ing|ier)|cut(?:ting)?|trim(?:ming)?|reduc(?:e|ing)"
+    r"|back(?:ing)? off|hold(?:ing)? back|caution|be(?:ing)? c(?:areful|autious))\b"
+)
+_CALLS_FOR: Final = (
+    r"(?:say|suggest|point|call|ask|tell|argue|give|show|support|back|justif(?:y|ies)|warrant|mean)"
+    r"(?:s|es)?\b"
+)
+_NO_REASON: Final = re.compile(
+    # "no reason from your numbers to trim it"
+    rf"\bno\s+(?:\w+\s+)?(?:reason|case|need|cause)\s+(?:at all\s+)?(?:from|in|on)\s+"
+    rf"{_HIS_NUMBERS}\s+(?:to|for)\s+(?:you\s+to\s+)?{_EASE}"
+    # "no reason to shorten it in your numbers"
+    rf"|\bno\s+(?:\w+\s+)?(?:reason|case|need|cause)\s+(?:to|for)\s+(?:you\s+to\s+)?{_EASE}"
+    rf"[^.,;–—\n]{{0,40}}?\s(?:from|in|on)\s+{_HIS_NUMBERS}"
+    # "nothing in your numbers says to cut it"
+    rf"|\bnothing\s+(?:in|from|about|on)\s+{_HIS_NUMBERS}\s+{_CALLS_FOR}"
+    rf"[^.,;–—\n]{{0,30}}?\b{_EASE}"
+    # "your numbers don't give you a reason to ease it"
+    rf"|\b{_HIS_NUMBERS}\s+(?:do|does)(?:n['’]t|\s+not)\s+(?:\w+\s+)?{_CALLS_FOR}"
+    rf"[^.,;–—\n]{{0,40}}?\b{_EASE}",
+    re.IGNORECASE,
+)
+#: No more than the call already asks, which can be so.
+_BEYOND_THE_CALL: Final = re.compile(
+    r"\b(?:further|more|extra|beyond|even|again|as well|on top|than)\b", re.IGNORECASE
+)
+#: The most words that can stand before the claim in its clause and go with it: "so there's".
+_WORDS_WITH_IT: Final = 3
+
 
 @dataclass(frozen=True, slots=True)
 class AnswerFault:
@@ -206,7 +255,102 @@ def answer_fault(answer: str, this_morning: ThisMorning | None) -> AnswerFault |
     if wrong:
         readings = "\n".join(f"- {reading.line}" for reading in wrong)
         return AnswerFault(FAULT_ALL_CLEAR, ALL_CLEAR_NOTE.format(readings=readings))
+    denied = readings_denied(answer, this_morning)
+    if denied:
+        readings = "\n".join(f"- {reading.line}" for reading in denied)
+        return AnswerFault(FAULT_NO_REASON, ALL_CLEAR_NOTE.format(readings=readings))
     return None
+
+
+def put_answer_right(
+    answer: str, this_morning: ThisMorning | None
+) -> tuple[str, list[dict[str, str | None]]]:
+    """``(what he reads, what was changed)`` of an answer already written (Batch 427).
+
+    Never raises: the answer as written stands.
+    """
+
+    if this_morning is None:
+        return answer, []
+    try:
+        record: list[dict[str, str | None]] = []
+        text = answer
+        drink = drink_day_rule(this_morning.packet.get("recordedDisruptions"))
+        if drink is not None:
+            text = apply_rule("drinkDay", drink, text, record)
+        if readings_denied(text, this_morning):
+            text = apply_rule("noReason", _without_no_reason, text, record).rstrip()
+        return text, record
+    except Exception:  # noqa: BLE001 - a check never costs him the answer
+        log.warning("coach_answer_put_right_failed", exc_info=True)
+        return answer, []
+
+
+def readings_denied(answer: str, this_morning: ThisMorning | None) -> tuple[OffReading, ...]:
+    """The readings that count against him, when the reply says his numbers give no reason to
+    ease on a morning the call rests on them.
+
+    A reply that names one of them has told him, and is left alone.
+    """
+
+    if this_morning is None or not _call_rests_on_his_numbers(this_morning.packet):
+        return ()
+    clearly = tuple(
+        reading for reading in this_morning.off if reading.position == _WORSE.get(reading.key)
+    )
+    if any(_names(reading.key, answer) for reading in clearly):
+        return ()
+    return clearly if any(_no_reason(said) for said in _sentences(answer)) else ()
+
+
+def _call_rests_on_his_numbers(packet: Mapping[str, Any]) -> bool:
+    """Was this morning's call cautious because of a reading, and not his own words alone?"""
+
+    verdict = packet.get("verdict")
+    verdict = verdict if isinstance(verdict, Mapping) else {}
+    graded = verdict.get("graded")
+    if not isinstance(graded, Mapping) or verdict.get("status") not in ("Amber", "Red"):
+        return False
+    domains = graded.get("domains")
+    return any(
+        isinstance(domain, Mapping)
+        and domain.get("domain") != "subjective"
+        and domain.get("rating") in ("mild", "marked")
+        for domain in (domains if isinstance(domains, list) else [])
+    )
+
+
+def _no_reason(sentence: str) -> re.Match[str] | None:
+    """Where a sentence claims it of this morning, or ``None``."""
+
+    claim = _NO_REASON.search(sentence)
+    if (
+        claim is None
+        or not _about_this_morning(sentence)
+        or _BEYOND_THE_CALL.search(sentence, claim.start())
+    ):
+        return None
+    before = _clause_before(sentence, claim.start())
+    if _NOT_CLAIMED.search(before) or _in_the_past(sentence, before):
+        return None
+    return claim
+
+
+def _without_no_reason(said: str) -> str | None:
+    """The sentence less the claim, where the claim has a clause to itself."""
+
+    claim = _no_reason(said)
+    if claim is None:
+        return said
+    # "... ready for the Z2. Nothing in ...": a full stop after a figure does not part two
+    # sentences for ``apply_rule``, so they can come as one.
+    ends = [mark.end() for mark in _SENTENCES.finditer(said, 0, claim.start())]
+    first, rest = (said[: ends[-1]], said[ends[-1] :]) if ends else ("", said)
+    clause = re.split(r"[;:,]\s+|\s[–—-]\s|—", said[len(first) : claim.start()])[-1]
+    if len(clause.split()) > _WORDS_WITH_IT:
+        return said
+    less = without_claim(rest, _NO_REASON)
+    return f"{first}{less}" if less is not None else first.rstrip() or None
 
 
 def ends_on_a_lookup(answer: str) -> bool:
