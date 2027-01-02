@@ -337,7 +337,7 @@ def test_the_brief_prompt_reads_eased_and_dropped() -> None:
         "When verdict.weeklyMix.shortfall is present, today's hard session is being eased:"
     )
 
-    assert PROMPT_VERSION == "morning-analysis-v74-2026-12-25"
+    assert PROMPT_VERSION == "morning-analysis-v75-2027-01-02"
     assert ladder_sentence not in SYSTEM_PROMPT
     flat = " ".join(SYSTEM_PROMPT.split())
     assert (

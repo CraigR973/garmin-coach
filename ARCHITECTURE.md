@@ -1004,7 +1004,10 @@ session, and `thisMorning.hrvLowSince`, the morning a dip in his 7-day HRV began
 beside each disruption on record that came after it. The same check takes out a claim against
 either.
 The first morning comes from a count stored with every graded morning (Batch 424, Decision
-#554), which neither the brief's writer nor the chat is given.
+#554), which neither the brief's writer nor the chat is given. The brief's writer is given the
+line beside what came after the dip instead (Batch 425, Decision #555), in
+`morning_model_view`, and its rule says such a thing is adding to the dip and did not start it
+(`coach_policy.BRIEF_DISRUPTION_RULE`). The chat is given neither.
 
 A planned session of the day that he had time to do since the hourly look at his watch is
 *not known* (Batch 422, Decision #552): the stored packet marks it, the model is not sent it,

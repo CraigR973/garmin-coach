@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, async_sessionmaker
 from src.models.coaching import CheckInReading, KnowledgeBase, ManualEntry, PlannedWorkout
 from src.models.profile import Profile, UserRole
 from src.services.coach_policy import (
+    BRIEF_DISRUPTION_RULE,
     KNOWN_DISRUPTION_RULE,
     PACKET_FIELD_NAMES_RULE,
     READ_PROMPT_FLOORS,
@@ -427,11 +428,12 @@ def test_the_record_is_the_holiday_and_one_night_away() -> None:
 # -- the rule, shared verbatim ---------------------------------------------------------
 
 
-def test_both_stored_reads_carry_the_rule_verbatim() -> None:
+def test_the_review_carries_the_rule_verbatim_and_the_brief_with_its_line() -> None:
     assert REVIEW_SYSTEM_PROMPT.count(KNOWN_DISRUPTION_RULE) == 1
-    assert GRADED_SYSTEM_PROMPT.count(KNOWN_DISRUPTION_RULE) == 1
+    # Batch 425: the brief has one line more.
+    assert GRADED_SYSTEM_PROMPT.count(BRIEF_DISRUPTION_RULE) == 1
     assert GRADED_SYSTEM_PROMPT.count(DISRUPTION_RECORD_NOTE) == 1
-    assert GRADED_PROMPT_VERSION == "morning-analysis-v74-2026-12-25"
+    assert GRADED_PROMPT_VERSION == "morning-analysis-v75-2027-01-02"
     assert REVIEW_PROMPT_VERSION == "reviews-v18-2026-12-28"
     assert REVIEW_PACKET_VERSION == 5
 

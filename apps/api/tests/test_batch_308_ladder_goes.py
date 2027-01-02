@@ -28,6 +28,7 @@ from src.config import Settings, settings
 from src.models.coaching import Analysis
 from src.services import morning_analysis, morning_verdict
 from src.services.age_norms import REM_FRAMING_RULE
+from src.services.coach_policy import EARLIER_DIP_LINE
 from src.services.daily_loop_envelope import _serialize_analysis
 from src.services.executable_coaching import MorningContext, morning_ir
 from src.services.morning_verdict import (
@@ -272,12 +273,15 @@ def test_the_brief_prompt_is_v61s_text_byte_for_byte() -> None:
     # to v63 by adding another (SYMPTOM_ANYWHERE_RULE); Batches 318 and 320 (v64,
     # v65) moved only the contract in the user prompt. Without the two rules the prompt is still
     # v61's text, byte for byte.
-    assert morning_analysis.PROMPT_VERSION == "morning-analysis-v74-2026-12-25"
+    assert morning_analysis.PROMPT_VERSION == "morning-analysis-v75-2027-01-02"
     # Batch 364 (v66) added a third (FEVER_FOLLOW_UP_RULE).
     # Batch 386 (v71): the app's own words reworded out of the rules; undone first, because
     # the lines below match v70's text.
     # Batch 409 (v74): one rule added, and Batch 408 (v73): two; all taken out first.
-    v72 = morning_analysis.SYSTEM_PROMPT
+    # Batch 425 (v75): one line added to the disruption rule, taken out before those.
+    v74 = morning_analysis.SYSTEM_PROMPT
+    assert f"{EARLIER_DIP_LINE} " in v74
+    v72 = v74.replace(f"{EARLIER_DIP_LINE} ", "", 1)
     for rule in (
         morning_analysis.RETURN_STEP_RULE,
         morning_analysis.RETURN_FLOOR_RULE,

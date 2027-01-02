@@ -1123,7 +1123,7 @@ def test_the_review_is_told_how_to_read_the_week_and_the_version_moved() -> None
     # What the review used to be told, and told him.
     assert "Duration column" not in prompt
     assert "threshold-type and long rides" not in prompt
-    # The rule the morning brief shares word for word has not moved.
+    # The rule the morning brief has with one line more (Batch 425) has not moved.
     assert reviews.SYSTEM_PROMPT.count(KNOWN_DISRUPTION_RULE) == 1
 
 

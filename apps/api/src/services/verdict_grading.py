@@ -1548,7 +1548,8 @@ def grade(inputs: GradingInputs) -> GradedVerdict:
             # Batch 304: graded with the HRV persistence rule. A morning stored without
             # this key was graded before it, and the replay grades it without the rule.
             "hrvPersistence": inputs.hrv_persistence,
-            # Batch 424: for the reads after exercise, which say what came after a dip began.
+            # Batch 424: for the reads after exercise and, since Batch 425, the brief, which
+            # say what came after a dip began.
             HRV_LOW_MORNINGS: _hrv_streak(inputs),
             # Batch 305: graded with the rule that a hard yesterday counts only before a
             # hard session. A morning stored without the key was graded before it.

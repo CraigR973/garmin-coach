@@ -649,7 +649,7 @@ def test_the_graded_brief_speaks_in_the_calls_words() -> None:
     from src.services.morning_analysis import PROMPT_VERSION, SYSTEM_PROMPT
     from src.services.todays_call import TODAYS_CALL_RULE
 
-    assert PROMPT_VERSION == "morning-analysis-v74-2026-12-25"
+    assert PROMPT_VERSION == "morning-analysis-v75-2027-01-02"
     assert TODAYS_CALL_RULE in SYSTEM_PROMPT
     assert "restDay.reason planned_rest" in SYSTEM_PROMPT
     assert "frame today's verdict as a rest day" not in SYSTEM_PROMPT
