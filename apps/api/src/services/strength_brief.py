@@ -23,6 +23,8 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Final
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -38,6 +40,9 @@ from src.services.bulk_history_reads import without_activity_raw_summary
 WINDOW_4W_DAYS = 28
 WINDOW_12W_DAYS = 84
 RECENT_SESSIONS_MAX = 10
+
+#: Two weekly rates closer than this are the same rate.
+_LEVEL_RATES: Final = 0.05
 
 
 # ---------------------------------------------------------------------------
@@ -86,7 +91,7 @@ class StrengthBriefResult:
     window_4w: WindowStats
     window_12w: WindowStats
     recent_sessions: list[StrengthSession]
-    trend: str  # "increasing" | "stable" | "decreasing" | "insufficient_data"
+    trend: str  # "increasing" | "stable" | "decreasing" | "mixed" | "insufficient_data"
     trend_reason: str
     #: Batch 413: the loaded sessions alone, in the last fortnight and in the one before.
     #: ``trend`` and its reason count his circuits too, so neither says how often he lifts.
@@ -132,6 +137,47 @@ def _window_stats(sessions: Sequence[StrengthSession], window_days: int) -> Wind
     )
 
 
+def rate_words(rate: float) -> str:
+    """A weekly rate to one decimal, a half rounded up as the card's own figure is.
+
+    Python rounds 2.25 to 2.2 and the browser to 2.3, so the card gave him both.
+    """
+
+    return str(Decimal(str(rate)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+
+def against_twelve_weeks(trend: str, four: float, twelve: float) -> tuple[bool, str]:
+    """Whether the twelve weeks go against a fortnight's rise or fall, and the comparison."""
+
+    side = (
+        "level with"
+        if abs(four - twelve) <= twelve * _LEVEL_RATES
+        else "above"
+        if four > twelve
+        else "below"
+    )
+    against = {"increasing": "below", "decreasing": "above"}.get(trend) == side
+    return against, (
+        f"Circuits included, the 4-week rate ({rate_words(four)}/wk) is "
+        f"{'still ' if against else ''}{side} the 12-week rate ({rate_words(twelve)}/wk)"
+    )
+
+
+def _whole_trend(trend: str, reason: str, four: float, twelve: float) -> tuple[str, str]:
+    """A rise or a fall over two fortnights, named as one only when the 12 weeks agree.
+
+    After a quiet fortnight two ordinary weeks read as "increasing", however far below his
+    usual rate they left him. Batch 417 put that right in the strength read alone; the
+    Trends card and the handover take it from here (Batch 426).
+    """
+
+    against, compared = against_twelve_weeks(trend, four, twelve)
+    if not against:
+        return trend, reason
+    direction = "rise" if trend == "increasing" else "fall"
+    return "mixed", f"{reason} {compared}, so this is not a {direction} overall."
+
+
 def compute_strength_rollup(
     all_sessions: Sequence[StrengthSession],
     *,
@@ -142,8 +188,9 @@ def compute_strength_rollup(
     """Compute rolling frequency / volume / load rollups over two windows.
 
     Trend is derived by comparing the first-half vs second-half of the 4-week
-    window (two 2-week halves).  Takes plain ``StrengthSession`` sequences so
-    the function is testable without a database.
+    window (two 2-week halves), then held against the 12-week rate (Batch 426).
+    Takes plain ``StrengthSession`` sequences so the function is testable without
+    a database.
     """
     cutoff_4w = as_of_date - timedelta(days=window_4w_days)
     cutoff_12w = as_of_date - timedelta(days=window_12w_days)
@@ -187,11 +234,19 @@ def compute_strength_rollup(
                     f"from prior 2-week rate ({prior_rate:.1f}/wk)."
                 )
             else:
-                overall_rate = round(len(sessions_4w) / (window_4w_days / 7), 1)
+                overall_rate = rate_words(len(sessions_4w) / (window_4w_days / 7))
                 trend = "stable"
                 trend_reason = (
                     f"Frequency holding at ~{overall_rate}/wk over {window_4w_days} days."
                 )
+
+    stats_4w = _window_stats(sessions_4w, window_4w_days)
+    stats_12w = _window_stats(sessions_12w, window_12w_days)
+    # With nothing before the four weeks, the longer rate is only the same sessions spread thin.
+    if len(sessions_12w) > len(sessions_4w):
+        trend, trend_reason = _whole_trend(
+            trend, trend_reason, stats_4w.sessions_per_week, stats_12w.sessions_per_week
+        )
 
     recent_sessions = sorted(sessions_4w, key=lambda s: s.session_date, reverse=True)[
         :RECENT_SESSIONS_MAX
@@ -199,8 +254,8 @@ def compute_strength_rollup(
 
     return StrengthBriefResult(
         as_of_date=as_of_date,
-        window_4w=_window_stats(sessions_4w, window_4w_days),
-        window_12w=_window_stats(sessions_12w, window_12w_days),
+        window_4w=stats_4w,
+        window_12w=stats_12w,
         recent_sessions=list(recent_sessions),
         trend=trend,
         trend_reason=trend_reason,
