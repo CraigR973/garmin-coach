@@ -14,13 +14,13 @@ from datetime import date, timedelta
 import pytest
 
 from src.services.daily_loop_envelope import _serialize_strength_brief
+from src.services.frequency_trend import rate_words
 from src.services.handover import _render_strength, _strength_packet
 from src.services.post_strength_analysis import _consistency_packet
 from src.services.strength_brief import (
     StrengthBriefResult,
     StrengthSession,
     compute_strength_rollup,
-    rate_words,
 )
 
 DAY = date(2026, 6, 23)

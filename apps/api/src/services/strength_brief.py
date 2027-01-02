@@ -23,7 +23,6 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
-from decimal import ROUND_HALF_UP, Decimal
 from typing import Final
 
 from sqlalchemy import select
@@ -32,6 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.models.coaching import Activity
 from src.models.profile import Profile
 from src.services.bulk_history_reads import without_activity_raw_summary
+from src.services.frequency_trend import rate_words, whole_trend
 
 # ---------------------------------------------------------------------------
 # Rolling window sizes
@@ -41,8 +41,8 @@ WINDOW_4W_DAYS = 28
 WINDOW_12W_DAYS = 84
 RECENT_SESSIONS_MAX = 10
 
-#: Two weekly rates closer than this are the same rate.
-_LEVEL_RATES: Final = 0.05
+#: The rates in the trend count his bodyweight circuits too, and its sentence says so.
+RATES_COUNT: Final = "Circuits included, the"
 
 
 # ---------------------------------------------------------------------------
@@ -137,47 +137,6 @@ def _window_stats(sessions: Sequence[StrengthSession], window_days: int) -> Wind
     )
 
 
-def rate_words(rate: float) -> str:
-    """A weekly rate to one decimal, a half rounded up as the card's own figure is.
-
-    Python rounds 2.25 to 2.2 and the browser to 2.3, so the card gave him both.
-    """
-
-    return str(Decimal(str(rate)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
-
-
-def against_twelve_weeks(trend: str, four: float, twelve: float) -> tuple[bool, str]:
-    """Whether the twelve weeks go against a fortnight's rise or fall, and the comparison."""
-
-    side = (
-        "level with"
-        if abs(four - twelve) <= twelve * _LEVEL_RATES
-        else "above"
-        if four > twelve
-        else "below"
-    )
-    against = {"increasing": "below", "decreasing": "above"}.get(trend) == side
-    return against, (
-        f"Circuits included, the 4-week rate ({rate_words(four)}/wk) is "
-        f"{'still ' if against else ''}{side} the 12-week rate ({rate_words(twelve)}/wk)"
-    )
-
-
-def _whole_trend(trend: str, reason: str, four: float, twelve: float) -> tuple[str, str]:
-    """A rise or a fall over two fortnights, named as one only when the 12 weeks agree.
-
-    After a quiet fortnight two ordinary weeks read as "increasing", however far below his
-    usual rate they left him. Batch 417 put that right in the strength read alone; the
-    Trends card and the handover take it from here (Batch 426).
-    """
-
-    against, compared = against_twelve_weeks(trend, four, twelve)
-    if not against:
-        return trend, reason
-    direction = "rise" if trend == "increasing" else "fall"
-    return "mixed", f"{reason} {compared}, so this is not a {direction} overall."
-
-
 def compute_strength_rollup(
     all_sessions: Sequence[StrengthSession],
     *,
@@ -244,8 +203,12 @@ def compute_strength_rollup(
     stats_12w = _window_stats(sessions_12w, window_12w_days)
     # With nothing before the four weeks, the longer rate is only the same sessions spread thin.
     if len(sessions_12w) > len(sessions_4w):
-        trend, trend_reason = _whole_trend(
-            trend, trend_reason, stats_4w.sessions_per_week, stats_12w.sessions_per_week
+        trend, trend_reason = whole_trend(
+            trend,
+            trend_reason,
+            stats_4w.sessions_per_week,
+            stats_12w.sessions_per_week,
+            opening=RATES_COUNT,
         )
 
     recent_sessions = sorted(sessions_4w, key=lambda s: s.session_date, reverse=True)[

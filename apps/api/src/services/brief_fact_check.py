@@ -11,7 +11,9 @@ its own words, and three of its explanations kept coming out wrong:
 * little cooling said to have been left to do before bed on a night the room stopped short of
   his pre-cool target.
 
-Batch 427 adds the day he had a drink, given as the morning after (``drink_day_check``).
+Batch 427 adds the day he had a drink, given as the morning after (``drink_day_check``), and
+Batch 428 a drink, trip or illness said to be past its settle date too soon
+(``settle_date_check``).
 
 :func:`check_brief_facts` runs last on the brief, after the one repair call, which can bring
 a fault in. It writes no sentence of its own: it puts the right day in, or takes the
@@ -33,6 +35,7 @@ import structlog
 from src.services.brief_app_sections import section_span
 from src.services.drink_day_check import drink_day_rule
 from src.services.read_fact_check import apply_rule, without_claim
+from src.services.settle_date_check import settle_date_rule
 from src.services.thermal_lines import (
     BELOW_ALL_NIGHT,
     REACHED,
@@ -57,6 +60,8 @@ def check_brief_facts(markdown: str, packet: Mapping[str, Any]) -> tuple[str, _R
             text = apply_rule("swapDay", swap, text, record)
         if (drink := drink_day_rule(packet.get("recordedDisruptions"))) is not None:
             text = apply_rule("drinkDay", drink, text, record)
+        if (settle := settle_date_rule(packet.get("recordedDisruptions"))) is not None:
+            text = apply_rule("settleDate", settle, text, record)
         for name, claim in _bedroom_claims(packet):
             text = _bedroom_checked(name, claim, text, record)
         return text, record

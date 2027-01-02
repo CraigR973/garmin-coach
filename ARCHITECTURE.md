@@ -1034,6 +1034,8 @@ in `raw_response.plainWordsRepair.factCheck`. In `recordedDisruptions`, `startDa
 are the mornings it can show in his numbers.
 Since Batch 427 (Decision #557) the same step puts a drink the text dates by its first morning
 on the day he had it (`services/drink_day_check.py`); the coach chat does the same.
+Since Batch 428 (Decision #558) both also take out a claim that a drink, a trip or an illness is
+past its settle date before that date has come (`services/settle_date_check.py`).
 
 **A move on offer comes first, on every screen (Batch 415, Decision #545).**
 `services/move_offer.py` says whether a morning's move can still be taken, for a session

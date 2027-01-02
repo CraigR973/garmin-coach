@@ -11,7 +11,8 @@ Two faults the reviewer found can be seen from the words alone, against what the
 Batch 427 adds a third: **no reason in his numbers to ease**, said on a morning the call had
 eased because of them. It goes back with the same note as an all clear, since it is one in
 other words, and a claim still there afterwards is taken out (:func:`put_answer_right`). That
-also gives a drink the day he had it, as in the brief (``drink_day_check``).
+also gives a drink the day he had it, as in the brief (``drink_day_check``), and takes out a
+settle date said to have passed before it has (``settle_date_check``, Batch 428).
 
 Another costs him the answer today: a word he must never be shown (``brief_chat``'s list) has
 the whole answer refused. It is sent back first, and a second answer with one is not used.
@@ -39,6 +40,7 @@ from src.services.brief_check import range_claims
 from src.services.chat_this_morning import OffReading, ThisMorning
 from src.services.drink_day_check import drink_day_rule
 from src.services.read_fact_check import apply_rule, without_claim
+from src.services.settle_date_check import settle_date_rule
 
 log = structlog.get_logger(__name__)
 
@@ -278,6 +280,9 @@ def put_answer_right(
         drink = drink_day_rule(this_morning.packet.get("recordedDisruptions"))
         if drink is not None:
             text = apply_rule("drinkDay", drink, text, record)
+        settle = settle_date_rule(this_morning.packet.get("recordedDisruptions"))
+        if settle is not None:
+            text = apply_rule("settleDate", settle, text, record).rstrip()
         if readings_denied(text, this_morning):
             text = apply_rule("noReason", _without_no_reason, text, record).rstrip()
         return text, record

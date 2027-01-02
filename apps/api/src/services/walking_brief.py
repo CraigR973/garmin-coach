@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.models.coaching import Activity
 from src.models.profile import Profile
 from src.services.bulk_history_reads import without_activity_raw_summary
+from src.services.frequency_trend import rate_words, whole_trend
 
 WINDOW_4W_DAYS = 28
 WINDOW_12W_DAYS = 84
@@ -113,19 +114,27 @@ def compute_walking_rollup(
                     f"from prior 2-week rate ({prior_rate:.1f}/wk)."
                 )
             else:
-                overall_rate = round(len(sessions_4w) / (window_4w_days / 7), 1)
+                overall_rate = rate_words(len(sessions_4w) / (window_4w_days / 7))
                 trend = "stable"
                 trend_reason = (
                     f"Frequency holding at ~{overall_rate}/wk over {window_4w_days} days."
                 )
+
+    stats_4w = _window_stats(sessions_4w, window_4w_days)
+    stats_12w = _window_stats(sessions_12w, window_12w_days)
+    # With nothing before the four weeks, the longer rate is only the same walks spread thin.
+    if len(sessions_12w) > len(sessions_4w):
+        trend, trend_reason = whole_trend(
+            trend, trend_reason, stats_4w.sessions_per_week, stats_12w.sessions_per_week
+        )
 
     recent_sessions = sorted(sessions_4w, key=lambda s: s.session_date, reverse=True)[
         :RECENT_SESSIONS_MAX
     ]
     return WalkingBriefResult(
         as_of_date=as_of_date,
-        window_4w=_window_stats(sessions_4w, window_4w_days),
-        window_12w=_window_stats(sessions_12w, window_12w_days),
+        window_4w=stats_4w,
+        window_12w=stats_12w,
         recent_sessions=list(recent_sessions),
         trend=trend,
         trend_reason=trend_reason,

@@ -65,6 +65,7 @@ from src.services.coach_policy import (
 )
 from src.services.coaching_state import CoachingStateService
 from src.services.day_sessions import DaySessions, load_day_notes
+from src.services.frequency_trend import against_twelve_weeks
 from src.services.garmin_strength_export import (
     app_move,
     app_workout_session,
@@ -93,10 +94,10 @@ from src.services.post_workout_analysis import (
 from src.services.prompt_metadata import prompt_system_hash
 from src.services.session_clock import session_prompt_view, with_local_times
 from src.services.strength_brief import (
+    RATES_COUNT,
     WINDOW_12W_DAYS,
     StrengthBriefResult,
     StrengthSession,
-    against_twelve_weeks,
     compute_strength_rollup,
     is_strength_activity,
 )
@@ -351,7 +352,10 @@ def _trend(rollup: StrengthBriefResult) -> tuple[str, str]:
     if rollup.trend in ("insufficient_data", "mixed"):
         return rollup.trend, rollup.trend_reason
     _, compared = against_twelve_weeks(
-        rollup.trend, rollup.window_4w.sessions_per_week, rollup.window_12w.sessions_per_week
+        rollup.trend,
+        rollup.window_4w.sessions_per_week,
+        rollup.window_12w.sessions_per_week,
+        opening=RATES_COUNT,
     )
     return rollup.trend, f"{rollup.trend_reason} {compared}."
 
