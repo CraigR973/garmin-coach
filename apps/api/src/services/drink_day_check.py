@@ -47,7 +47,7 @@ _DATE: Final = (
 )
 _DATES: Final = rf"(?P<dates>{_DATE}(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+|\s*&\s*){_DATE})*)"
 #: The same date, taken apart.
-_ONE: Final = re.compile(
+ONE_DATE: Final = re.compile(
     rf"(?:(?P<weekday>{_WEEKDAY})(?P<gap>,?\s+))?(?P<the>the\s+)?"
     rf"(?:(?P<number>\d{{1,2}})(?P<suffix>st|nd|rd|th)?(?P<of>\s+(?:of\s+)?)(?P<month>{_MONTH})"
     rf"|(?P<month_first>{_MONTH})\s+(?P<number_last>\d{{1,2}})(?P<suffix_last>st|nd|rd|th)?)",
@@ -161,19 +161,19 @@ def _put_right(match: re.Match[str], said: str, wrong: Mapping[date, date], as_o
     ):
         return whole
     # The right day is there already, so the other date is there for a reason.
-    named = {_day(part, as_of) for part in _ONE.finditer(said)}
+    named = {day_named(part, as_of) for part in ONE_DATE.finditer(said)}
 
     def right(part: re.Match[str]) -> str:
-        day = _day(part, as_of)
+        day = day_named(part, as_of)
         drank = wrong.get(day) if day is not None else None
         return part.group() if drank is None or drank in named else _written_like(part, drank)
 
     at = match.start("dates") - match.start()
-    now = _ONE.sub(right, match["dates"])
+    now = ONE_DATE.sub(right, match["dates"])
     return f"{whole[:at]}{now}{whole[at + len(match['dates']) :]}"
 
 
-def _day(part: re.Match[str], as_of: date) -> date | None:
+def day_named(part: re.Match[str], as_of: date) -> date | None:
     """The date it names: the latest up to ``as_of``."""
 
     month = _MONTHS.index((part["month"] or part["month_first"])[:3].lower()) + 1

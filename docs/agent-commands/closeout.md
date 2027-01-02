@@ -80,4 +80,9 @@ the gate this depends on and the short list of steps that stay explicit.
 - A prompt-version bump is a user-visible change, not bookkeeping: it withdraws
   every stored analysis at the old version. Never bump one without deciding, in
   writing, what gets regenerated.
+- Never release a change to the morning prompt between the day's brief and 11:15
+  London. A stored morning on another prompt version does not stand
+  (`_stored_morning_stands` in `services/morning_analysis.py`), so the 11:00 job
+  writes that day's brief again, and Mark finds other words in one he has read.
+  Batch 425 merged at 09:54 and did this.
 - Never use shell `cd`; use absolute paths and `git -C`.

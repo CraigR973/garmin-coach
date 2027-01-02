@@ -123,7 +123,7 @@ def _less_items_on(
 # -- the read, a sentence at a time ------------------------------------------------------------
 
 #: What opens a list item: its bullet or number, and a bold label.
-_LEAD: Final = re.compile(r"\A(?:(?:[-*+]|\d+\.)\s+)?(?:\*\*[^*\n]+?\*\*\s*:?\s*(?=\S))?")
+LEAD: Final = re.compile(r"\A(?:(?:[-*+]|\d+\.)\s+)?(?:\*\*[^*\n]+?\*\*\s*:?\s*(?=\S))?")
 
 
 def apply_rule(name: str, rule: _Rule, markdown: str, record: list[dict[str, str | None]]) -> str:
@@ -133,7 +133,7 @@ def apply_rule(name: str, rule: _Rule, markdown: str, record: list[dict[str, str
     changed = False
     kept: list[list[str]] = []
     for index, (said, gap) in enumerate(parts):
-        lead = _LEAD.match(said)
+        lead = LEAD.match(said)
         opening = lead.group() if lead is not None else ""
         now = said if said.startswith("#") else rule(said)
         if now == said:
@@ -361,7 +361,7 @@ def without_claim(
     match = claim.search(said)
     if match is None or _IF.search(said[: match.start()]):
         return said
-    lead = _LEAD.match(said)
+    lead = LEAD.match(said)
     opening = lead.group() if lead is not None else ""
     body, at, end = said[len(opening) :], match.start() - len(opening), match.end() - len(opening)
     if at < 0:
@@ -502,7 +502,7 @@ class _LaterCause:
         self.named = False
 
     def __call__(self, said: str) -> str | None:
-        lead = _LEAD.match(said)
+        lead = LEAD.match(said)
         opening = lead.group() if lead is not None else ""
         body = said[len(opening) :]
         names_it = self.later.search(said) is not None
@@ -631,7 +631,7 @@ class _NotKnownDone:
             or _IF.search(said[: claim.start()])
         ):
             return said
-        lead = _LEAD.match(said)
+        lead = LEAD.match(said)
         opening = lead.group() if lead is not None else ""
         body, at = said[len(opening) :], claim.start() - len(opening)
         if at < 0:
