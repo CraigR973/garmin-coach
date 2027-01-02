@@ -302,7 +302,7 @@ def test_a_claim_inside_his_answer_is_not_cut_out_with_it() -> None:
 
 
 def test_the_sentence_before_it_stays_when_it_ends_on_a_figure() -> None:
-    first = "Do the dumbbells after, so your legs are fresh for the Z2."
+    first = "Stretch first, then settle into the Z2."
     answer = f"{first} No reason in your numbers to shorten it - ride it as planned."
     assert put_answer_right(answer, _morning())[0] == first
 
