@@ -130,8 +130,9 @@ const dailyLoopEnvelope: DailyLoopEnvelope = {
     },
     strengthBrief: {
       asOfDate: '2026-07-15',
-      trend: 'increasing',
-      trendReason: 'Recent 2-week rate (2.0/wk) up from prior 2-week rate (1.0/wk).',
+      trend: 'mixed',
+      trendReason:
+        'Recent 2-week rate (2.0/wk) up from prior 2-week rate (1.0/wk). Circuits included, the 4-week rate (1.5/wk) is still below the 12-week rate (1.9/wk), so this is not a rise overall.',
       window4w: {
         sessionCount: 6,
         totalDurationMin: 132,
@@ -139,10 +140,10 @@ const dailyLoopEnvelope: DailyLoopEnvelope = {
         sessionsPerWeek: 1.5,
       },
       window12w: {
-        sessionCount: 14,
-        totalDurationMin: 308,
-        totalLoadProxy: 421.0,
-        sessionsPerWeek: 1.2,
+        sessionCount: 23,
+        totalDurationMin: 506,
+        totalLoadProxy: 691.0,
+        sessionsPerWeek: 1.92,
       },
       recentSessions: [],
     },
@@ -184,6 +185,7 @@ describe('TrendsPage', () => {
     expect(screen.getByText('Strength trend')).toBeTruthy();
     expect(screen.getByText(/6 sessions · 132 min · 1.5\/wk in 4 weeks/i)).toBeTruthy();
     expect(screen.getByText(/Recent 2-week rate \(2\.0\/wk\) up/i)).toBeTruthy();
+    expect(screen.getByText('mixed')).toBeTruthy();
     expect(screen.getByText(/No summary written/)).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Write summary' }));

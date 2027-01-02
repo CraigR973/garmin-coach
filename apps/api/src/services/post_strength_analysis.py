@@ -96,6 +96,7 @@ from src.services.strength_brief import (
     WINDOW_12W_DAYS,
     StrengthBriefResult,
     StrengthSession,
+    against_twelve_weeks,
     compute_strength_rollup,
     is_strength_activity,
 )
@@ -340,37 +341,19 @@ class AnthropicStrengthAnalysisClient:
         )
 
 
-#: Two weekly rates closer than this are the same rate.
-_LEVEL_RATES: Final = 0.05
-
-
 def _trend(rollup: StrengthBriefResult) -> tuple[str, str]:
-    """The rollup's trend, held against his 12-week rate (Batch 417).
+    """The rollup's trend, with his 12-week rate beside it (Batch 417).
 
-    The rollup compares the last fortnight with the one before. After a quiet fortnight two
-    ordinary weeks read as "increasing", whatever the twelve weeks say. The rollup itself is
-    shared with the Trends and Reviews cards and is left as it is.
+    The rollup itself turns a fortnight's rise or fall the twelve weeks go against into
+    "mixed" (Batch 426). The read is given the comparison for every other trend too.
     """
 
-    if rollup.trend == "insufficient_data":
+    if rollup.trend in ("insufficient_data", "mixed"):
         return rollup.trend, rollup.trend_reason
-    four, twelve = rollup.window_4w.sessions_per_week, rollup.window_12w.sessions_per_week
-    side = (
-        "level with"
-        if abs(four - twelve) <= twelve * _LEVEL_RATES
-        else "above"
-        if four > twelve
-        else "below"
+    _, compared = against_twelve_weeks(
+        rollup.trend, rollup.window_4w.sessions_per_week, rollup.window_12w.sessions_per_week
     )
-    against = {"increasing": "below", "decreasing": "above"}.get(rollup.trend) == side
-    compared = (
-        f"Circuits included, the 4-week rate ({four:.1f}/wk) is "
-        f"{'still ' if against else ''}{side} the 12-week rate ({twelve:.1f}/wk)"
-    )
-    if not against:
-        return rollup.trend, f"{rollup.trend_reason} {compared}."
-    direction = "rise" if rollup.trend == "increasing" else "fall"
-    return "mixed", f"{rollup.trend_reason} {compared}, so this is not a {direction} overall."
+    return rollup.trend, f"{rollup.trend_reason} {compared}."
 
 
 def _consistency_packet(rollup: StrengthBriefResult) -> dict[str, Any]:

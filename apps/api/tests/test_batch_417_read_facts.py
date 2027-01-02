@@ -427,8 +427,6 @@ def _rollup(trend: str, four: float, twelve: float) -> StrengthBriefResult:
 @pytest.mark.parametrize(
     ("trend", "four", "twelve", "said", "ends"),
     [
-        ("increasing", 2.0, 4.0, "mixed", "is still below the 12-week rate (4.0/wk), so"),
-        ("decreasing", 4.0, 2.0, "mixed", "is still above the 12-week rate (2.0/wk), so"),
         ("increasing", 4.0, 3.0, "increasing", "is above the 12-week rate (3.0/wk)."),
         ("increasing", 3.0, 3.1, "increasing", "is level with the 12-week rate (3.1/wk)."),
         ("stable", 2.0, 4.0, "stable", "is below the 12-week rate (4.0/wk)."),
@@ -437,6 +435,8 @@ def _rollup(trend: str, four: float, twelve: float) -> StrengthBriefResult:
 def test_a_fortnight_s_rise_is_held_against_the_twelve_weeks(
     trend: str, four: float, twelve: float, said: str, ends: str
 ) -> None:
+    """Since Batch 426 a rise the 12 weeks go against is "mixed" before it gets here."""
+
     packet = _consistency_packet(_rollup(trend, four, twelve))
     assert packet["trend"] == said
     assert packet["trendReason"].startswith("Recent 2-week rate (3.0/wk)")

@@ -3575,3 +3575,12 @@ less left for the model to work out.
 - **Rejected:** telling the brief to name what did start the dip. In the free trials it then named the wrong thing.
 - **Released with two known slips, on Craig's word (1 Jan).** The paid check did not pass when the briefs were read. The script's gate held (10 of 11 clean), but it does not look at causes. One brief still named a later cause as the most likely one for a dip already running, and one argued that his holiday did not fully explain a dip it covered. Both had been given the note, so neither is a fault in the code. The first slip happens on today's wording too. The line was right on every morning it was written for, so Craig released it as it is rather than reword it. What to watch for is a brief that argues with him about a holiday, which Decision #432 was made to stop.
 - **The eval needed the count worked out.** A morning stored before Decision #554 has none, so its rewrite would not have tested the line. Its budget now also stops a run part-way through a pass.
+
+556. **A strength trend is named only when the 12 weeks agree, on every surface (Batch 426; no prompt change).**
+
+- **Changes one point of Decision #547.** That put the check in the strength read alone, because "mixed" on a card Mark sees needs Craig's sign-off. The check now sits in the shared rollup, so the Trends card, the handover and the read give one answer.
+- **Why.** The trend compares the last fortnight with the one before. After a quiet fortnight, two ordinary weeks read as "increasing", however far below his usual rate they left him.
+- **The card says what the read already said:** both fortnights, then the 4-week rate beside the 12-week one, and that it is not a rise (or a fall) overall.
+- **Rejected:** calling it "stable" with the words the card already has. It needs no sign-off, and it is not true: the rate did move.
+- **With nothing before the four weeks the trend stands.** The 12-week rate is then the same sessions spread thinner, and would turn every fall into "mixed".
+- **A half rounds up,** as the browser does it, so the card does not give two rates for the same four weeks.
