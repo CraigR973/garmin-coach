@@ -6,6 +6,17 @@
 
 ## Now
 
+**2 Jan — Batch 428 is live: nothing is called past its settle date early, and a walking trend needs the 12 weeks ([PR #551](https://github.com/CraigR973/garmin-coach/pull/551), `9e44a130`, Decision #558).** A brief said a drink was past its settle date before that date had come, with the right date in front of the model. The finished text now loses such a claim, in the brief and in the chat, and keeps what it is right about. The walking card says "mixed" when the 12-week rate goes against a fortnight's rise or fall, through the code the strength card uses. No prompt change, no migration, nothing regenerated: a brief already stored keeps its words.
+- *Docs corrected:* Batch 425's release did have that day's brief rewritten, by the 11:00 job. `closeout.md` now says when a morning prompt change may not be released.
+- *Replay (read-only), 212 stored briefs and 426 coach answers:* one sentence would change, and it was wrong. Over 120 days of walks, each label that changed was a rise the 12-week rate went against.
+- *What it cannot see:* a claim worded in a way the check does not know.
+- *Not fixed, listed:* the breathwork card compares two fortnights in the same way, and its trend is in the brief's input. Something said to be settling still after its date is left alone.
+- *Gate:* pytest 5,796 passed, 0 skipped on a throwaway PostgreSQL; ruff, format and mypy clean; `pnpm -r test`, web build and lint clean.
+- *Merge:* 14:51 GMT, every check green on both waves, no loop PR open.
+- *Production:* both hosts serve `9e44a130`; the release checks passed. The merged code, run read-only on production's rows, gives both cards an answer. Not looked at on a screen. No brief or answer had been written on this code when this was written.
+- *Gotcha, not from this batch:* `/health/jobs` is "alert" since 12:15 on 2 Jan: the monthly whole-history analysis failed (`longitudinal_analysis_failed`). Not looked into.
+- *Next:* read the 3 Jan brief for any settle date it names.
+
 **2 Jan — Batch 427 is live: a drink gets the day he had it, and his numbers are not called no reason to ease ([PR #548](https://github.com/CraigR973/garmin-coach/pull/548), `3a07c3c1`, Decision #557).** A brief and a coach answer dated his drinks by the morning after, with the right day in front of the model. The finished text is now put right in code, in the brief and in the chat. And a coach answer that says his numbers give no reason to shorten a ride, on a morning the call was cautious because of them, is sent back once; a claim still there is taken out. No prompt change, no migration, nothing regenerated: a brief or an answer already stored keeps its words.
 - *Replay (read-only), 212 stored briefs and 426 coach answers:* three briefs and one answer had a drink on the wrong day, and one answer made the claim. Nothing else would change.
 - *Cost:* one more coach call on an answer that is sent back.
@@ -3360,6 +3371,7 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 
 ## Log
 
+- **2 Jan — Shipped Batch 428** (PR #551, `9e44a130`, Decision #558): nothing is called past its settle date early, and a walking trend needs the 12 weeks. No prompt change.
 - **2 Jan — Shipped Batch 427** (PR #548, `3a07c3c1`, Decision #557): a drink gets the day he had it, and his numbers are not called no reason to ease. No prompt change.
 - **2 Jan — Shipped Batch 426** (PR #547, `d4d8a8da`, Decision #556): a strength trend is named only when the 12 weeks agree. No prompt change.
 - **2 Jan — Shipped Batch 425** (PR #545, `46d1bfcc`, Decision #555): the morning brief says a later cause adds to a dip it did not start. Morning prompt v75.
