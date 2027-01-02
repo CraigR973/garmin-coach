@@ -6,10 +6,19 @@
 
 ## Now
 
+**2 Jan — Batch 425 is live: the morning brief says a later cause adds to a dip it did not start ([PR #545](https://github.com/CraigR973/garmin-coach/pull/545), `46d1bfcc`, Decision #555).** When his 7-day HRV was already low before a drink, a trip or an illness, the brief is told so, and told to say it is probably adding to the dip, not that it started it. Morning prompt v75, one added line in Craig's words. No migration, nothing regenerated: a stored brief keeps its words, and the next one written uses v75.
+- *Released with two known slips, on Craig's word:* the paid check held the script's gate (10 of 11 clean), but 2 of the 11 briefs failed when read. One still named a later cause as the most likely; one argued that his holiday did not fully explain a dip. Both had the note, so neither is a code fault.
+- *Spend:* $1.75 of the $2 agreed. Any further change to the morning prompt needs a new paid run.
+- *Unchanged:* the weekly review's and the chat's prompts.
+- *Gate:* pytest 5,695 passed, 0 skipped on a throwaway PostgreSQL; ruff, format and mypy clean; `pnpm -r test`, web build and lint clean.
+- *Merge:* 09:54 GMT, every check green on both waves, no loop PR open. Earlier than the usual 11:15, on Craig's word, once the morning's check-in and brief were in.
+- *Production:* both hosts serve `46d1bfcc`; the release checks passed. The merged commit's code, run read-only on production's stored mornings: the prompt is v75 with the line in it once, and a past morning's input carries the note. Not run inside the container: this Mac does not hold Railway's SSH host key.
+- *Next:* read the first v75 brief (3 Jan). A later cause should be "probably adding", and the brief must not argue with him about a holiday.
+
 **1 Jan — Batch 424 is live: an eased sprint is not steady work, and every dip has a first morning ([PR #543](https://github.com/CraigR973/garmin-coach/pull/543), `86e965fc`, Decision #554).** A ride whose short sprints had been eased was told back as "a harder version", because the eased sprints were taken for steady work. They are now told by their length and rest. Every graded morning also keeps how many mornings in a row his 7-day HRV has been low, so no read after exercise puts a dip down to something that came after it began. No prompt change, no migration, nothing regenerated: a read already stored keeps its words.
 - *From the next morning on:* the count is stored when a morning is graded, so a read written on 1 Jan works as before.
 - *Replay (read-only):* the colour, actions and words of 93 stored mornings are the same. Over 78 stored reads since 1 Nov, the check took out only sentences that were wrong. It first left half a sentence behind on one of them, which is fixed.
-- *With Craig:* the morning brief still names a later drink as the cause of a dip. That is its signed-off rule (Decision #432), so changing it is a prompt change. The chat has the same rule (Decision #430), which Craig chose on 31 Dec to leave and watch.
+- *Since done:* the morning brief named a later drink as the cause of a dip, by its signed-off rule (Decision #432); Batch 425 changed that. The chat has the same rule (Decision #430), which Craig chose on 31 Dec to leave and watch.
 - *Gate:* pytest 5,678 passed, 0 skipped on a throwaway PostgreSQL; ruff, format and mypy clean; `pnpm -r test`, web build and lint clean.
 - *Merge:* 12:15 GMT, every check green on both waves, no loop PR open.
 - *Production:* both hosts serve `86e965fc`; the release checks passed. No read had been written on this code when this was written.
@@ -3332,6 +3341,7 @@ Also open, and **all needing Craig rather than code**: the Group A operational i
 
 ## Log
 
+- **2 Jan — Shipped Batch 425** (PR #545, `46d1bfcc`, Decision #555): the morning brief says a later cause adds to a dip it did not start. Morning prompt v75.
 - **1 Jan — Shipped Batch 424** (PR #543, `86e965fc`, Decision #554): an eased sprint is not steady work, and every dip has a first morning. No prompt change.
 - **31 Dec — Shipped Batch 423** (PR #541, `04a9d091`, Decision #553): everything he types in a check-in is read, and no lever is named for his resting heart rate. No prompt change.
 - **31 Dec — Shipped Batch 422** (PR #539, `c253ecfd`, Decision #552): a read says nothing of a session the app cannot have seen. No prompt change.
