@@ -3584,3 +3584,14 @@ less left for the model to work out.
 - **Rejected:** calling it "stable" with the words the card already has. It needs no sign-off, and it is not true: the rate did move.
 - **With nothing before the four weeks the trend stands.** The 12-week rate is then the same sessions spread thinner, and would turn every fall into "mixed".
 - **A half rounds up,** as the browser does it, so the card does not give two rates for the same four weeks.
+
+557. **A drink is given the day he had it in the finished text, and his numbers are not called no reason to ease when the call rests on them (Batch 427; no prompt change).**
+
+- **The right day was in front of the model.** Since Decision #549 the record gives the day he drank and, apart from it, the first morning it could show. A brief and a coach answer still took the morning for the day. So the finished text is put right in code, in the brief and in the chat (`services/drink_day_check.py`).
+- **Only a date the text plainly gives to the drink,** and only where the record has one day for it. Left alone: a date said as a morning, a stretch of days, the day he wrote it down, advice, a sentence that gives the right day too, and a weekday with no date, which can be a day to come.
+- **Only drinks.** A trip's last morning can be the day he travelled, so a date beside one is not plainly wrong.
+- **`firstMorning` stays in what the model is sent.** The signed-off disruption rule counts from it ("between a disruption's firstMorning and its settleBy"). Taking it out is a prompt change, and Craig's to make.
+- **"No reason in your numbers to shorten it" is an all clear in other words.** It is a fault only on a cautious morning whose call rests on a reading, and only when the answer names none of the readings that count against him. The advice itself is not touched: a cautious call does keep easy riding as planned.
+- **It goes back with the note an all clear already gets** (Decision #546), so no new words reach the model. That costs one more call on such an answer. If the claim is still there, the app takes it out where it has a clause to itself. Where it does not, the answer stands and Craig is told, as before.
+- **Rejected:** only taking the claim out. He would read nothing false, but he had asked about his numbers, and an answer that names them is the better one.
+- **Not reached:** the weekly review and the reads after exercise, which are given the same record and have not made this mistake since Decision #549; and a claim worded in a way the check does not know.
